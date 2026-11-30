@@ -46,3 +46,15 @@ Headless, Playwright on swiftshader, 1280x720, Mac Mini M4. Real GPUs run far fa
 
 The island is 10 buildings, 84 frontages and 69 tenant signs drawn at start-up from one spec, with no binary assets. The same spec exports an 8.7 MB glTF for Unreal in one headless Blender run.
 
+## Native build (Godot)
+
+An engine light enough for an 8 GB iMac. It loads the real downtown from the same data as the web build: 17,659 buildings and 19,483 streets. It opens on a fly-over, then Continue, New game, Settings and Quit. Run `~/Applications/Godot.app/Contents/MacOS/Godot --path godot`, build the app with `sh tools/godot_app.sh`, and test with no window with `Godot --headless --path godot -- --qa /tmp/qa` (opening, title, walking, street names, switching characters, pause, save and continue).
+
+| iMac 2017, i5, 8 GB, Radeon Pro 570 | |
+|---|---|
+| City build | 1.8 s |
+| Frame (process) | 4.9 ms, 60 fps capped |
+| Memory | 155 MB |
+| City geometry | 546 meshes, 629k triangles |
+
+The Unreal build on Google's photoreal 3D Vancouver will be rebuilt from `tools/` and `unreal/` on the Mac Mini.
