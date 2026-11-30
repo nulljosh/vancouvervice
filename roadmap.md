@@ -156,3 +156,9 @@ Open Claude Code in `~/Documents/Code/vancouvervice` and paste:
 - [ ] Next: multiple people, and the entire city fully mapped out.
 - [ ] Hella QA, testing, no crashing.
 - [ ] Probably better menu design, plus tutorial and onboarding.
+
+## Ingested 2026-11-29
+- [ ] Refresh promo art in README; simplify README (too wordy)
+- [ ] Find a better name: shorter, one word, Vancouver related
+- [ ] Higgsfield credits reset; see what we can generate
+- [ ] Game QA'd on our machine: lots of little notes, pretty good
