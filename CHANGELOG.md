@@ -2,6 +2,10 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.9.1
+The engine no longer sounds like a siren. It was a pure tone that wailed as you sped up; now it's a low rumble that climbs with speed. Sirens only play when cruisers are actually after you (2 stars and up), and they're a proper rise-and-fall wail now.
+Ben's cap has an interlocked white LA, like his real Dodgers cap.
+
 ## 2.9.0
 Joshua's first mission is now Genius Bar: his MacBook is ready at the Apple Store on Robson, but a guy in a vest picked it up first. Get it back from FastFollow by the Steam Clock and upload the build on the store's free Wi-Fi. No more crypto anywhere in the story.
 Ben gets his first job, No Pay, No Door: take Dad's work van to Harlan Vance's showhome, fix the garage door, and take the remote when he won't pay.

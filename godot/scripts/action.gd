@@ -291,7 +291,7 @@ func _drive(dt: float) -> void:
 	h.speed_kick = minf(absf(car_v) * 0.45, 14.0)
 	if h.look_t > 1.5 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car unless you're looking around
 		h.yaw = lerp_angle(h.yaw, car_h, minf(1.0, 2.5 * dt)); h.pitch = lerpf(h.pitch, -0.22, minf(1.0, 1.5 * dt))
-	engine.global_position = car.global_position; engine.pitch_scale = 0.7 + absf(car_v) / 18.0
+	engine.global_position = car.global_position; engine.pitch_scale = 0.75 + absf(car_v) / 40.0  # a rumble that climbs, not a wail
 
 # --- police --------------------------------------------------------------------------------
 

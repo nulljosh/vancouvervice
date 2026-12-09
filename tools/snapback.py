@@ -106,14 +106,14 @@ bpy.context.active_object.scale = (0.085, 0.004, 0.016)
 for i in range(5):
     add("Stud%d" % i, bpy.ops.mesh.primitive_cylinder_add, STRAP, (-0.028 + i * 0.014, sy + 0.003, 0.009), (math.pi / 2, 0, 0), radius=0.0032, depth=0.003, vertices=10)
 
-# Logo: an interlocked "VV" (Vancouver Vice, our own mark) stitched on the front panels in white, Dodgers-cap style.
+# Logo: an interlocked white "LA", Dodgers-cap style (Joshua asked for the real cap), stitched on the front panels.
 # Each letter is filled, triangulated, subdivided so it can bend, then every vertex is shot onto the crown and
 # lifted 1.5 mm off the cloth.
 LOGO = mat("Logo", srgb("#f2f4f6"), 0.8)
 bvh = BVHTree.FromObject(crown, bpy.context.evaluated_depsgraph_get())
 font_file = "/System/Library/Fonts/Supplemental/Georgia Bold.ttf"
-for i, (dx, dz, lift) in enumerate([(-0.0115, 0.008, 0.0015), (0.0115, -0.006, 0.0019)]):
-    cu = bpy.data.curves.new("V%d" % i, "FONT"); cu.body = "V"; cu.size = 0.052; cu.align_x = "CENTER"; cu.align_y = "CENTER"
+for i, (ch, dx, dz, lift) in enumerate([("L", -0.008, -0.003, 0.0015), ("A", 0.0045, 0.004, 0.0019)]):
+    cu = bpy.data.curves.new("V%d" % i, "FONT"); cu.body = ch; cu.size = 0.052; cu.align_x = "CENTER"; cu.align_y = "CENTER"
     if os.path.exists(font_file): cu.font = bpy.data.fonts.load(font_file)
     ob = bpy.data.objects.new("Logo%d" % i, cu); bpy.context.collection.objects.link(ob)
     ob.location = (dx, -0.4, 0.05 + dz); ob.rotation_euler = (math.pi / 2, 0, 0)

@@ -21,6 +21,7 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 ## Round log
 - v2.5.0: Seed Round, missions per hero, GPS fixes.
 - v2.6.0: traffic, camera and tree fade fixes, grid lookups, interior-mapped windows, brick, frames, tower names, pause banner fix, QA clock clamp.
+- v2.9.1: engine was a pure tone that wailed like a siren with speed; tools/make_car_audio.py makes a rumble engine and a real wail siren. Cap logo is an interlocked LA (Joshua wants the real Dodgers cap; MLB trademark risk if sold, swap before a store launch).
 - v2.9.0: Genius Bar replaces Seed Round (Apple Store start and finish, FastFollow app-cloner villain); Ben's first job No Pay, No Door (van body for mission cars, demo prefers the mission car); Dodger-blue cap with a white VV logo; STORY de-crypto'd. Site deploy works from here when Joshua asks.
 - v2.8.1: Blender installed (~/Applications, 4.5 LTS Intel); tools/snapback.py builds the cap; Ben wears it backwards (hat_back); BEN_ROAM demo for Ben (Yaletown to English Bay, about 3.5 min, passes 2 of 2).
 - v2.8.0: Ben, third hero (Meshy rigged GLB from his face scan, 44 credits, about 57 left), blue snapback built in code, Tab cycles three heroes, QA close-up shot s_8.
