@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.3.1
+New app icon: Harbour Centre against a sunset over the North Shore. Fuller trees, clouds and seagulls overhead, twice the pedestrians, and a two-handed shooting stance. Fixed black trees and the radar showing on the title screen.
+
 ## 2.3.0
 A radar in the corner, like the real thing: the streets, parks, water and buildings around you, turned to the camera, with your arrow, the mission marker, the targets and flashing cop dots. It pulls out as you drive faster.
 The big map: press M, or Map in the pause menu, for all of Vancouver north up. Wheel to zoom, drag to move.
