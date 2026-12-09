@@ -83,6 +83,8 @@ var body: SystemFont
 var hud: Label
 var cross: Label
 var money: Label
+var hp_bg: ColorRect
+var hp: ColorRect
 var toast: Label
 var stars: Label
 var goal: Label
@@ -108,6 +110,9 @@ func _ready() -> void:
 	hud.add_theme_font_override("font", display); hud.add_theme_font_size_override("font_size", 26)
 	stars = _label("", 40, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_RIGHT, display); stars.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); stars.offset_left = -420; stars.offset_right = -24; stars.offset_top = 12
 	money = _label("", 34, Color("#8fe38a"), HORIZONTAL_ALIGNMENT_RIGHT, display); money.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); money.offset_left = -420; money.offset_right = -24; money.offset_top = 64
+	hp_bg = ColorRect.new(); hp_bg.color = Color(0, 0, 0, 0.6); hp_bg.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	hp_bg.offset_left = 26; hp_bg.offset_right = 246; hp_bg.offset_top = -20; hp_bg.offset_bottom = -12; hp_bg.visible = false; add_child(hp_bg)
+	hp = ColorRect.new(); hp.color = Color("#5fd35a"); hp.position = Vector2(1, 1); hp.size = Vector2(218, 6); hp_bg.add_child(hp)
 	goal = _label("", 26, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
 	big = _label("", 76, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_CENTER, display); big.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); big.offset_top = 150
 	keys = _label("", 14, Color(1, 1, 1, .7)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
@@ -121,12 +126,16 @@ func _ready() -> void:
 ## In-game HUD: wanted stars top right, the objective along the bottom, mission banners across the middle.
 func street_hud(wanted: int, objective: String, banner: String, hint: String) -> void:
 	var on := hud.visible
-	for l in [stars, goal, big, keys, money]: l.visible = on
+	for l in [stars, goal, big, keys, money, hp_bg]: l.visible = on
 	stars.text = "★".repeat(wanted) if wanted > 0 else ""
 	goal.text = objective; keys.text = hint
 	var parts := banner.split("\n")
 	big.text = parts[0] if banner != "" else ""
 	if parts.size() > 1 and banner != "": goal.text = parts[1]
+
+## Health bar under the radar: green, red when low.
+func set_health(f: float) -> void:
+	hp.size.x = 218.0 * clampf(f, 0.0, 1.0); hp.color = Color("#5fd35a") if f > 0.3 else Color("#ff3b30")
 
 ## Money the way the HUD shows it: $1,234.
 func dollars(n: int) -> String:

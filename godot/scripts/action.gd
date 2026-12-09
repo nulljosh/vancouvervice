@@ -156,6 +156,19 @@ func kill(p: Dictionary, from: Vector3) -> void:
 			var d: Vector3 = o.node.global_position - n.global_position; o.dir = Vector2(d.x, d.z).normalized(); o.speed = 4.5
 			if o.anim and o.anim.has_animation("Run_02"): o.anim.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; o.anim.play("Run_02")
 
+## Health: cruisers that ram you hurt; at zero you're WASHED OUT and wake up at VGH, $100 lighter, no stars.
+const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -123.1233
+func hurt(n: float) -> void:
+	main.health = maxf(0.0, main.health - n)
+	if main.health > 0.0: return
+	if car: use()
+	var h := hero(); var spot: Vector2 = city.open_spot(VGH)
+	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO
+	main.health = 100.0; main.cash = maxi(0, main.cash - 100); wanted = 0
+	for c in cops: c.node.queue_free()
+	cops.clear()
+	_say("WASHED OUT", "Vancouver General patched you up. -$100")
+
 func crime(stars: int) -> void:
 	wanted = mini(5, wanted + stars); wanted_t = 0.0
 
@@ -257,6 +270,7 @@ func _police(dt: float) -> void:
 		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
 		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
+		if dist < 2.6 and c.v > 6.0: hurt(c.v * 1.5); c.v = 0.0  # rammed
 		var top := 0.0 if dist < 7.0 else minf(27.0, dist * 0.8)
 		if absf(off) > 0.9: top = minf(top, 7.0)
 		c.v = move_toward(c.v, top, 12.0 * dt)

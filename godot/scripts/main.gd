@@ -26,6 +26,7 @@ var spots := {}
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true}
 var map: Control   # radar + big map (minimap.gd)
 var cash := 0      # dollars: mission rewards, saved with the game
+var health := 100.0
 var played := 0.0
 var drone_t := 0.0
 var qa := ""
@@ -98,7 +99,7 @@ func show_title() -> void:
 
 func new_game() -> void:
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at))
-	who = "Joshua"; played = 0.0; cash = 0; _start()
+	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; _start()
 
 func continue_game() -> void:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
@@ -124,7 +125,7 @@ func pause_game() -> void:
 ## The big map: M in the street, or Map in the pause menu. Time stops while you read it.
 func open_map() -> void:
 	ui.clear(); state = "map"; _freeze(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; map.show_full(true)
-	for l in [ui.hud, ui.stars, ui.goal, ui.big, ui.keys, ui.cross, ui.money]: l.visible = false
+	for l in [ui.hud, ui.stars, ui.goal, ui.big, ui.keys, ui.cross, ui.money, ui.hp_bg]: l.visible = false
 
 func close_map() -> void:
 	map.show_full(false); ui.hud.visible = true; resume()
@@ -206,7 +207,7 @@ func _process(dt: float) -> void:
 		var st: String = city.street(action.here())   # the car's street while driving
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
-		ui.money.text = ui.dollars(cash)
+		ui.money.text = ui.dollars(cash); ui.set_health(health / 100.0)
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
 		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
@@ -295,6 +296,9 @@ func _qa(dt: float) -> void:
 		set_setting("fov", settings.fov, false)
 	if at.call(15.0):
 		shot.call("_7.png"); close_map(); check.call(state == "play" and not map.full, "the map closes back to the street")
+		cash = 500; action.hurt(40.0); check.call(health == 60.0, "damage lowers health (60)")
+		action.hurt(100.0); var at_v := Vector2(player.global_position.x, player.global_position.z)
+		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "WASHED OUT: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
 		var tris := 0; var meshes := 0
 		for c in city.get_children():
 			if c is MeshInstance3D and c.mesh is ArrayMesh: meshes += 1; tris += c.mesh.surface_get_array_len(0) / 3

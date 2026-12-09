@@ -4,6 +4,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 
 ## Unreleased
 Cash: a green dollar counter under the wanted stars. Dad's Hard Drive pays $500, and your money is saved with the game.
+Health: a bar under the radar. Cop cars that ram you hurt, and at zero you're WASHED OUT and wake up at Vancouver General, $100 lighter and with no stars.
 
 ## 2.3.2
 The new icon with clean rounded corners (2.3.1 had a faint white edge).

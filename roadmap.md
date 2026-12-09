@@ -12,10 +12,19 @@ Done: two playable heroes (Joshua, Dad) on Tab; walk, run, jump, shoot; steal an
 
 Honest grade: GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F.
 
+### Timeline (set 2026-12-09, nightly loops)
+| Level | What it means | Target |
+|---|---|---|
+| GTA 3 | Missions, cash, health, arrests, traffic, guns, radio, one city | Spring 2027 |
+| Vice City / San Andreas | 15 to 20 missions, day and night, weather, shops, side jobs, bigger map | End of 2027 |
+| GTA 4 | Detailed city, reactive people, physics, phone, story cutscenes | 2 to 3 years, needs art help |
+| GTA 5 | Three heroes, heists, the whole Lower Mainland, online | 5+ years, needs a small team |
+| GTA 6 | Photoreal crowds, motion capture, a $2B budget | Not a solo goal |
+
 ### Godot next, in order
 Ranked from docs/GAP-MATRIX.md, cheapest high-impact first. Each item is one pass and proves itself with `--qa` (and `--demo` where a mission is involved).
 1. [x] Cash: a cash counter on the HUD, mission rewards from docs/STORY.md ($500 for Dad's Hard Drive), saved with the game. QA: the demo ends with cash up by 500 and it survives save and Continue.
-2. [ ] Health and WASHED OUT: a health bar on the HUD, damage from car hits and falls (gunfire once cops shoot, item 8), a WASHED OUT screen, respawn at VGH (or the mission marker) with a small cash fee. QA: set health to 0, assert the respawn spot and the fee.
+2. [x] Health and WASHED OUT: a health bar on the HUD, damage from car hits and falls (gunfire once cops shoot, item 8), a WASHED OUT screen, respawn at VGH (or the mission marker) with a small cash fee. QA: set health to 0, assert the respawn spot and the fee.
 3. [ ] BOOKED: at 2+ stars, on foot within 8 m of a stopped cruiser for 3 s (cruisers stop at 7 m today), ends in BOOKED; on-foot arrests at 4+ stars come with item 8, respawn at VPD on Cambie, lose some cash and stars. QA: park the hero by a cruiser, assert BOOKED within 4 s.
 4. [ ] Waypoints and GPS: click the big map to set a waypoint, a road route drawn on the radar, and missions use the same route to their marker. QA: set a waypoint, assert a route of road points that ends within 20 m of it.
 5. [ ] Mission table and step runner in `action.gd`: move Dad's Hard Drive onto data steps with no change in play, then add `timer`, `lose_stars` and `hold`. QA: the demo still passes step by step.
