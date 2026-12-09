@@ -1,17 +1,50 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="900" height="420" viewBox="0 0 900 420" font-family="-apple-system, Helvetica, Arial, sans-serif">
-<rect width="900" height="420" fill="#fff"/>
-<g font-size="14" fill="#111" text-anchor="middle">
-<g stroke="#c8c8cc" stroke-width="2" fill="none">
-<path d="M170 110 L330 110"/><path d="M170 210 L330 210"/><path d="M170 310 L330 310"/>
-<path d="M470 110 L600 210"/><path d="M470 210 L600 210"/><path d="M470 310 L600 210"/><path d="M740 210 L810 120"/><path d="M740 210 L810 300"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="540" viewBox="0 0 1000 540" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<rect width="1000" height="540" fill="#ffffff"/>
+<text x="500" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Vancouver Vice: how it fits together (v2.3)</text>
+<g stroke="#b9c0c8" stroke-width="2" fill="none">
+<path d="M190 110 L260 110"/><path d="M190 200 L260 200"/><path d="M190 290 L260 290"/>
+<path d="M410 110 L470 200"/><path d="M410 200 L470 200"/><path d="M410 290 L470 200"/>
+<path d="M740 200 L790 110"/><path d="M740 200 L790 200"/><path d="M740 200 L790 290"/>
+<path d="M605 330 L605 380"/><path d="M410 110 L420 110 L420 470 L790 470"/>
 </g>
-<g fill="#f5f5f7" stroke="#111" stroke-width="1.5">
-<rect x="30" y="85" width="140" height="50" rx="10"/><rect x="30" y="185" width="140" height="50" rx="10"/><rect x="30" y="285" width="140" height="50" rx="10"/>
-<rect x="330" y="85" width="140" height="50" rx="10"/><rect x="330" y="185" width="140" height="50" rx="10"/><rect x="330" y="285" width="140" height="50" rx="10"/>
-<rect x="600" y="185" width="140" height="50" rx="10"/><rect x="760" y="95" width="120" height="50" rx="10"/><rect x="760" y="275" width="120" height="50" rx="10"/>
+<g stroke-width="1.5">
+<g fill="#eef2f6" stroke="#5d7489">
+<rect x="30" y="85" width="160" height="50" rx="10"/><rect x="30" y="175" width="160" height="50" rx="10"/><rect x="30" y="265" width="160" height="50" rx="10"/>
 </g>
-<text x="100" y="115">OpenStreetMap</text><text x="100" y="215">Google 3D tiles</text><text x="100" y="315">People and cars</text>
-<text x="400" y="115">tools/osm.py</text><text x="400" y="215">Cesium</text><text x="400" y="315">Blender</text>
-<text x="670" y="215">site/ game</text><text x="820" y="125">Native apps</text><text x="820" y="305">Online worker</text>
-<text x="450" y="40" font-size="18" font-weight="600">Vancouver Vice</text>
-</g></svg>
+<g fill="#eef2f6" stroke="#5d7489">
+<rect x="260" y="85" width="150" height="50" rx="10"/><rect x="260" y="175" width="150" height="50" rx="10"/><rect x="260" y="265" width="150" height="50" rx="10"/>
+</g>
+<rect x="470" y="70" width="270" height="260" rx="14" fill="#1a0b3d" stroke="#1a0b3d"/>
+<rect x="490" y="380" width="230" height="56" rx="10" fill="#eaf7ea" stroke="#3f8a3a"/>
+<g fill="#fdeef4" stroke="#c2186b">
+<rect x="790" y="85" width="180" height="50" rx="10"/><rect x="790" y="175" width="180" height="50" rx="10"/><rect x="790" y="265" width="180" height="50" rx="10"/><rect x="790" y="445" width="180" height="50" rx="10"/>
+</g>
+</g>
+<g font-size="13" fill="#111" text-anchor="middle">
+<text x="110" y="107" font-weight="600">OpenStreetMap</text><text x="110" y="124" fill="#555">streets, buildings, shops</text>
+<text x="110" y="197" font-weight="600">Higgsfield + Meshy</text><text x="110" y="214" fill="#555">Dad, peds, loading art</text>
+<text x="110" y="287" font-weight="600">ffmpeg synth</text><text x="110" y="304" fill="#555">gunshot, engine, siren</text>
+<text x="335" y="107" font-weight="600">tools/osm.py</text><text x="335" y="124" fill="#555">site/data/downtown.json</text>
+<text x="335" y="197" font-weight="600">godot/assets</text><text x="335" y="214" fill="#555">rigged GLBs, 24 bones</text>
+<text x="335" y="287" font-weight="600">godot/assets/audio</text><text x="335" y="304" fill="#555">ogg loops and hits</text>
+</g>
+<g font-size="13" fill="#ffffff" text-anchor="middle">
+<text x="605" y="98" font-size="16" font-weight="700">Godot 4.7 game</text>
+<text x="605" y="126">city.gd: map to chunked meshes</text>
+<text x="605" y="150">props.gd: trees, landmarks, sky</text>
+<text x="605" y="174">player.gd + aim.gd: heroes</text>
+<text x="605" y="198">action.gd: guns, cars, cops,</text>
+<text x="605" y="216">peds, missions, cash, health</text>
+<text x="605" y="240">minimap.gd: radar and big map</text>
+<text x="605" y="264">ui.gd: loading, title, HUD</text>
+<text x="605" y="288">engine_pick.gd: Godot or Unreal</text>
+<text x="605" y="312" fill="#ffd36b">real Vancouver, 1 m = 1 unit</text>
+</g>
+<g font-size="13" fill="#111" text-anchor="middle">
+<text x="605" y="403" font-weight="600">Headless QA</text><text x="605" y="421" fill="#555">--qa, --demo, GodotQA video</text>
+<text x="880" y="107" font-weight="600">Mac, Windows, Linux</text><text x="880" y="124" fill="#555">tag v* builds in Actions</text>
+<text x="880" y="197" font-weight="600">Unreal 5.8</text><text x="880" y="214" fill="#555">Apple Silicon, 16 GB+</text>
+<text x="880" y="287" font-weight="600">Saves and settings</text><text x="880" y="304" fill="#555">user:// JSON</text>
+<text x="880" y="467" font-weight="600">Web (three.js)</text><text x="880" y="484" fill="#555">phones, Cloudflare Worker</text>
+</g>
+</svg>
