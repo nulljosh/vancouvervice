@@ -318,23 +318,42 @@ func _cruiser(q: Vector2) -> Dictionary:
 
 # --- missions ----------------------------------------------------------------------------------
 
-## Missions are data, and one runner walks their steps. Places are named once, when the mission starts:
-## "here" (the street spot where you stand), "down_street" (straight down that street to the first building, 60 m
-## or more, else 120 m), or [x, z] in map metres. Step types (the docs/STORY.md vocabulary):
+## Missions are data, and one runner walks their steps. Each belongs to a hero, in story order; becoming a hero starts
+## their next unfinished one, and switching heroes mid-mission drops it (it starts over next time). Places are named
+## once, when the mission starts: "home" (the hero's own spawn), "here" (the street spot where you stand),
+## "down_street" (from home straight down that street to the first building, 60 m or more, else 120 m), or [x, z] in
+## map metres ([x, z, "curb"] puts it on the sidewalk). Step types (the docs/STORY.md vocabulary):
 ##   steal       you're in a car ("this": true means it has to be the mission car)
 ##   drive_to    within r of at, slower than "slow" m/s if given
 ##   walk_to     on foot within r of at
 ##   kill        n red-tagged targets at "at" are down; they show up once you're within 30 m, and drop a prop
-##   pickup      on foot within 2.2 m of the dropped prop
+##   pickup      on foot within 2.2 m of the dropped prop ("color" tints its light)
 ##   stars       wanted goes up to n
 ##   lose_stars  wanted is back to 0
 ##   hold        stay within r of at for s seconds; stepping out resets it
 ## Any step can add "time" (seconds to finish it, or MISSION FAILED and back to step one), "say" ([title, sub],
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
+	"seed_round": {
+		"hero": "Joshua", "title": "SEED ROUND", "sub": "Bring Pierce the wallet. Try not to mention your dad's hard drive.",
+		"places": {"start": "home", "clock": [715, -129], "loft": [715, -129, "curb"], "hotel": [116, -546]},  # Apple Store, Steam Clock, Fairmont Pacific Rim
+		"car": ["start", "clock"], "reward": 1200, "passed": "Half the rent. Pierce asked about the hard drive anyway.",
+		"fail": ["WASHED OUT", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Steal a car (E)"},
+			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to the Steam Clock in Gastown"},
+			{"type": "walk_to", "at": "loft", "r": 3.0, "text": "Walk to Pierce's loft door"},
+			{"type": "steal", "text": "Get back in a car (E)", "say": ["PIERCE", "\"We're not a currency, Josh. We're a weather-backed community.\""]},
+			{"type": "drive_to", "at": "hotel", "r": 16.0, "text": "Drive to the Fairmont Pacific Rim"},
+			{"type": "kill", "at": "hotel", "n": 2, "text": "Take out the rival's security (red tags)", "say": ["FAIRMONT PACIFIC RIM", "The rival's security. Two of them."]},
+			{"type": "pickup", "at": "drop", "color": "#f2a900", "text": "Pick up the hardware wallet", "say": ["THEY'RE DOWN", "Grab the wallet."]},
+			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "One hardware wallet. Pierce is at the Steam Clock."]},
+			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Bring Pierce the wallet at the Steam Clock"},
+		],
+	},
 	"dads_drive": {
-		"title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
-		"places": {"garage": "here", "pawn": "down_street"},
+		"hero": "Brian", "title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
+		"places": {"garage": "home", "pawn": "down_street"},
 		"car": ["garage", "pawn"],   # a car waits at the garage, nose toward the pawn shop
 		"reward": 500, "passed": "Dad's hard drive is home",
 		"steps": [
@@ -348,26 +367,45 @@ const MISSIONS := {
 	},
 }
 
-func start_mission(id := "dads_drive") -> void:
-	run_mission(MISSIONS[id])
+var done: Array = []          # ids of passed missions, saved with the game
 
-func run_mission(def: Dictionary) -> void:
+func start_mission(id := "dads_drive") -> void:
+	run_mission(MISSIONS[id], id)
+
+## The hero's next mission in story order, or "".
+func next_for(hero_name: String) -> String:
+	for id in MISSIONS:
+		if MISSIONS[id].get("hero", "") == hero_name and not id in done: return id
+	return ""
+
+## Called as a hero takes over: drop the other hero's unfinished mission, start this one's next.
+func hero_changed(hero_name: String) -> void:
+	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not mission.get("passed", false): end_mission()
+	if mission.is_empty() or mission.get("passed", false):
+		var id := next_for(hero_name)
+		if id != "": start_mission(id)
+
+func run_mission(def: Dictionary, id := "") -> void:
 	end_mission()
-	var home: Vector2 = city.open_spot(here())
+	var home: Vector2 = city.open_spot(main.HEROES[def.hero].at if def.has("hero") else here())
 	var at := {}
 	for k in def.get("places", {}): at[k] = _place(def.places[k], home)
-	mission = {"def": def, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": 0}
+	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": 0}
 	if def.has("car"):
-		var a: Vector2 = at[def.car[0]]; var b: Vector2 = at[def.car[1]]; var d := (b - a).normalized()
+		var a: Vector2 = at[def.car[0]]; var b: Vector2 = at[def.car[1]]; var d := street_dir(a)
+		if d.dot(b - a) < 0.0: d = -d  # along the street, nose toward where you're going
 		var mc := add_car(a, d); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
 		mission.car = mc
 	_enter(0)
 	_say(def.title, def.get("sub", ""))
 
 func _place(spec, home: Vector2) -> Vector2:
-	if spec is Array: return city.open_spot(Vector2(spec[0], spec[1]))
+	if spec is Array:
+		var q: Vector2 = city.open_spot(Vector2(spec[0], spec[1]))
+		return preload("res://scripts/player.gd").curb(city, q) if spec.size() > 2 and spec[2] == "curb" else q
+	if spec == "here": return city.open_spot(here())
 	if spec == "down_street":
-		var dir := street_dir(here()); var best := home; var far := 0.0
+		var dir := street_dir(home); var best := home; var far := 0.0
 		for sgn in [1.0, -1.0]:
 			var p := home
 			for i in 50:
@@ -408,6 +446,8 @@ func _enter(i: int) -> void:
 		for m in mission.markers: m.queue_free()
 		mission.markers = []
 		_say("MISSION PASSED", ("+%s   " % main.ui.dollars(pay) if pay > 0 else "") + mission.def.get("passed", ""))
+		if mission.id != "" and not mission.id in done: done.append(mission.id)
+		main.save_game()  # autosave on a pass
 		return
 	var st: Dictionary = steps[i]
 	mission.left = float(st.get("time", -1.0))
@@ -415,7 +455,7 @@ func _enter(i: int) -> void:
 		"stars": crime(maxi(0, int(st.n) - wanted))
 		"kill": _spawn_targets(st)
 		"pickup":
-			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y))
+			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y), Color(st.get("color", "#3aa0ff")))
 	var to := Vector2.INF  # the marker goes on the next place you need to be
 	for j in range(i, steps.size()):
 		var s: Dictionary = steps[j]
@@ -437,10 +477,10 @@ func _complete(st: Dictionary) -> void:
 
 ## Out of time, washed out or booked: MISSION FAILED, and it starts over from step one with the same places.
 func _fail(why: String) -> void:
-	var def: Dictionary = mission.def; var at: Dictionary = mission.at; var mc = mission.get("car"); var fails: int = mission.fails + 1
+	var def: Dictionary = mission.def; var id: String = mission.id; var at: Dictionary = mission.at; var mc = mission.get("car"); var fails: int = mission.fails + 1
 	end_mission()
 	at.erase("drop")
-	mission = {"def": def, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails}
+	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails}
 	if mc != null and is_instance_valid(mc): mission.car = mc
 	_enter(0)
 	_say("MISSION FAILED", why)
@@ -502,9 +542,9 @@ func _mission(dt: float) -> void:
 	if done: _complete(st)
 
 ## A prop to pick up: a small black box with a blue light, spinning where the last target fell.
-func _prop(at: Vector3) -> void:
+func _prop(at: Vector3, glow := Color("#3aa0ff")) -> void:
 	var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.42, 0.1, 0.3)
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#15161a"); mat.emission_enabled = true; mat.emission = Color("#3aa0ff"); mat.emission_energy_multiplier = 1.5
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#15161a"); mat.emission_enabled = true; mat.emission = glow; mat.emission_energy_multiplier = 1.5
 	bx.material = mat; m.mesh = bx; add_child(m); m.global_position = at + Vector3(0, 0.9, 0); mission.prop = m
 	var tw := create_tween().set_loops(); tw.tween_property(m, "rotation:y", TAU, 2.0).from(0.0)
 

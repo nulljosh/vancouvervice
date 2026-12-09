@@ -24,7 +24,7 @@ GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F. Strong: real map, two heroes, a full missi
 Full ranking (13 items) is in roadmap.md "Godot next, in order"; the reasons and the genre research are in `docs/GAP-MATRIX.md`.
 1. (done, v2.4.0) Cash, health, BOOKED, GPS.
 2. (done) Mission table and step runner: `action.MISSIONS`, Dad's Hard Drive on data steps, plus `walk_to`, `stars`, `lose_stars`, `hold` and a `time` limit on any step. See docs/GODOT-ARCHITECTURE.md "The step runner".
-3. Seed Round (Joshua) on the runner, then Burrard Bridge, Rush Hour, then Repo. Each a `MISSIONS` entry; `--demo` plays steps by type.
+3. (done, v2.5.0) Seed Round for Joshua; missions belong to a hero, start on becoming them, save when passed. Next: Burrard Bridge, Rush Hour, then Repo. Each a `MISSIONS` entry; `--demo` plays steps by type.
 4. Traffic, then police tiers, then guns and fists.
 
 ## Restart prompt

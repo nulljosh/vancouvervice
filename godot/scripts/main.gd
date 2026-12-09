@@ -99,12 +99,12 @@ func show_title() -> void:
 
 func new_game() -> void:
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at))
-	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; _start()
+	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; action.done = []; _start()
 
 func continue_game() -> void:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
-	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0))
+	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", [])
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	_start()
 
@@ -155,14 +155,14 @@ func _become(name: String, keep := true) -> void:
 	player.global_position = Vector3(p.x, 0.2, p.y); player.velocity = Vector3.ZERO; player.face_open(city)
 	player.cam_pivot.global_position = player.global_position + Vector3(0, 1.6, 0)
 	player.arm.get_child(0).current = true
-	if name == "Brian" and action.mission.is_empty(): action.start_mission()
+	action.hero_changed(name)
 
 # --- saves and settings --------------------------------------------------------
 
 func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
-	var out := {"who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash}
+	var out := {"who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -256,6 +256,12 @@ func _qa(dt: float) -> void:
 		shot.call("_3.png"); new_game(); player.qa_forward = true; set_meta("p0", player.global_position)
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
 		for h in spots: check.call(_off_road(spots[h]) > 3.0, "%s spawns off the road centre (%.1f m)" % [h, _off_road(spots[h])])
+		var sr: Dictionary = action.mission
+		check.call(sr.get("id", "") == "seed_round" and action.objective() == "Steal a car (E)", "new game starts Seed Round for Joshua")
+		var sc: Vector2 = sr.at.clock; var ho: Vector2 = sr.at.hotel; var lo: Vector2 = sr.at.loft
+		check.call(sc.distance_to(Vector2(715, -129)) < 40.0 and ho.distance_to(Vector2(116, -546)) < 40.0 and lo.distance_to(sc) < 30.0, "Seed Round places: Steam Clock %s, Fairmont %s, loft %.0f m from the clock" % [sc.round(), ho.round(), lo.distance_to(sc)])
+		var leg: PackedVector2Array = map.astar.get_point_path(map.astar.get_closest_point(sr.at.start), map.astar.get_closest_point(sc))
+		check.call(leg.size() > 3, "GPS has a road route from the Apple Store to the Steam Clock (%d points)" % leg.size())
 	if at.call(9.5): _qa_body(check)
 	if at.call(10.0): player.qa_jump = true; set_meta("y0", player.global_position.y)
 	if at.call(10.3): check.call(player.global_position.y - get_meta("y0") > 0.4, "Space jumps (%.2f m up)" % (player.global_position.y - get_meta("y0")))
@@ -265,6 +271,7 @@ func _qa(dt: float) -> void:
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
 		check.call(city.street(Vector2(player.global_position.x, player.global_position.z)) != "", "HUD names the street")
 		_become("Brian"); check.call(who == "Brian" and player.model != null, "Tab switches to Dad")
+		check.call(action.mission.get("id", "") == "dads_drive", "switching to Dad drops Seed Round and starts Dad's Hard Drive")
 	if at.call(12.0):
 		_qa_body(check)
 		# walk Dad straight at the nearest wall: he should stop at it, not pass through
@@ -283,13 +290,14 @@ func _qa(dt: float) -> void:
 		var wp := Vector2(player.global_position.x, player.global_position.z); var cp: Vector3 = player.cam.global_position
 		if get_meta("wall") != Vector2.ZERO: check.call(not city.blocked(wp), "Dad stops at a building wall (%.1f m away at start)" % get_meta("wall").length())
 		check.call(not city.blocked(Vector2(cp.x, cp.z)), "camera stays outside buildings")
-		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position); cash = 1234
+		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position); cash = 1234; action.done = ["seed_round"]
 		save_game(); check.call(FileAccess.file_exists(SAVE) and _save_summary().begins_with("Dad"), "save writes Dad's position")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
 		check.call(who == "Brian" and state == "play", "continue restores the save")
 		check.call(cash == 1234 and ui.dollars(cash) == "$1,234", "cash survives save and Continue ($1,234)")
+		check.call(action.done == ["seed_round"] and action.next_for("Joshua") == "", "passed missions survive Continue and don't start again")
 		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		set_setting("fov", 80.0, false); check.call(player.base_fov == 80.0, "field of view setting applies")
@@ -346,6 +354,8 @@ func _demo(dt: float) -> void:
 		var as_who := "Brian"; var ai := OS.get_cmdline_user_args().find("--as")
 		if ai >= 0: as_who = OS.get_cmdline_user_args()[ai + 1]
 		new_game(); _become(as_who); demo_t = 0.0
+		var mi := OS.get_cmdline_user_args().find("--mission")
+		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
 		if action.mission.is_empty(): action.start_mission()
 		set_meta("p0", player.global_position)
 		check.call(who == as_who and not action.mission.is_empty(), "the mission starts as %s" % as_who)
@@ -362,19 +372,48 @@ func _demo(dt: float) -> void:
 			var d: float = p.node.global_position.distance_to(player.global_position)
 			if d < bd: bd = d; best = p
 		return best
-	var steer_to := func(to: Vector2):  # drive there: brake early, slow for turns, back out if the bumper is on a wall
+	var steer_to := func(to: Vector2, left: float, cap: float):  # drive at `to`, `left` metres from the end: brake early, slow for turns, back out if the bumper is on a wall
 		var c: Vector3 = A.car.global_position; var d := to - Vector2(c.x, c.z); var off := angle_difference(A.car_h, atan2(-d.x, -d.y))
 		if absf(A.car_v) < 0.4 and get_meta("stuck", 0.0) <= 0.0: set_meta("still", get_meta("still", 0.0) + dt)
 		else: set_meta("still", 0.0)
 		if get_meta("still", 0.0) > 0.8: set_meta("stuck", 1.6); set_meta("still", 0.0)
 		if get_meta("stuck", 0.0) > 0.0:
 			set_meta("stuck", get_meta("stuck") - dt); A.auto.throttle = -0.6; A.auto.steer = -signf(off); return
-		var want := minf(22.0, d.length() * 0.45)
+		var want := minf(cap, left * 0.45)
 		if absf(off) > 0.5: want = minf(want, 6.0)
 		A.auto.steer = clampf(off * 2.5, -1.0, 1.0)
-		A.auto.throttle = 0.0 if d.length() < 9.0 else (1.0 if A.car_v < want else -1.0)
+		A.auto.throttle = 0.0 if left < 9.0 else (1.0 if A.car_v < want else -1.0)
 		if want > 19.0: Input.action_press("run")
 		else: Input.action_release("run")
+	var follow := func(to: Vector2):  # pure pursuit on the GPS road route: aim 9 m down the line, slow before corners
+		var c: Vector3 = A.car.global_position; var me := Vector2(c.x, c.z); var aim := to; var cap := 22.0
+		set_meta("path_t", get_meta("path_t", 0.0) - dt)
+		if get_meta("path_to", Vector2.INF) != to or get_meta("path_t") <= 0.0:
+			set_meta("path", map.astar.get_point_path(map.nearest(me), map.nearest(to))); set_meta("path_to", to); set_meta("path_t", 2.0)
+		var path: PackedVector2Array = get_meta("path")
+		if me.distance_to(to) > 25.0 and path.size() > 1:
+			var k := 0; var bd := INF; var pr := path[0]
+			for i in path.size() - 1:
+				var q := Geometry2D.get_closest_point_to_segment(me, path[i], path[i + 1])
+				if q.distance_to(me) < bd: bd = q.distance_to(me); k = i; pr = q
+			var along := func(from: Vector2, j: int, need: float) -> Vector2:  # the point `need` metres down the line
+				var p := from
+				while j < path.size():
+					var seg := p.distance_to(path[j])
+					if seg >= need: return p + (path[j] - p).normalized() * need
+					need -= seg; p = path[j]; j += 1
+				return path[path.size() - 1]
+			aim = along.call(pr, k + 1, 9.0)
+			var d0 := (path[k + 1] - path[k]).normalized(); var ahead: Vector2 = along.call(pr, k + 1, 28.0) - along.call(pr, k + 1, 14.0)
+			if ahead.length() > 1.0 and absf(d0.angle_to(ahead)) > 0.5: cap = 8.0  # a corner is coming
+			if bd > 5.0: aim = pr; cap = minf(cap, 8.0)  # off the line: get back on it first
+		steer_to.call(aim, me.distance_to(to), cap)
+	var car_near := func() -> Node3D:  # the mission car, or the nearest car if it's far off
+		var best: Node3D = m.get("car"); var bd: float = best.global_position.distance_to(player.global_position) if best else INF
+		if bd < 60.0: return best
+		for c in A.cars:
+			if c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
+		return best
 	var run_to := func(to: Vector3) -> float:  # on foot: face it and run
 		var d := to - player.global_position; d.y = 0
 		player.yaw = lerp_angle(player.yaw, atan2(-d.x, -d.z), 0.2)
@@ -385,18 +424,29 @@ func _demo(dt: float) -> void:
 	var st: Dictionary = A.step(); var typ: String = "passed" if m.get("passed", false) else st.get("type", "")
 	var seen: Array = get_meta("seen", [])
 	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)
-	if t < 3.5:
+	var spree: bool = m.get("id", "") == "dads_drive"
+	if int(t / 5.0) != int((t - dt) / 5.0):
+		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size()])
+		if has_meta("path") and t < 30.0: print("  path ", (get_meta("path") as PackedVector2Array).slice(0, 8))
+	if t < 3.5 and spree:
 		Input.action_press("forward"); Input.action_press("run")
-	elif t < 8.0:
+	elif t < 8.0 and spree:
 		stop.call()
 		var p = nearest.call("")
 		if p != null: aim_at.call(p)
 	elif typ == "steal":
-		if not has_meta("jacked"):
-			set_meta("jacked", true); check.call(A.kills >= 1, "Dad shoots people (%d down)" % A.kills)
+		if not has_meta("jacked") and spree:
+			set_meta("jacked", true); check.call(A.kills >= 1, "%s shoots people (%d down)" % [who, A.kills])
 			check.call(A.wanted >= 1, "the cops notice (%d stars)" % A.wanted)
-		if run_to.call(m.car.global_position) < 3.5: stop.call(); A.auto.use = true
-	elif typ == "drive_to" and A.car: steer_to.call(A.goal())
+		if not A.car:
+			var mc: Node3D = car_near.call()
+			if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
+	elif typ == "drive_to" and A.car: follow.call(A.goal())
+	elif typ == "walk_to":
+		if A.car:
+			A.auto.throttle = 0.0; A.auto.steer = 0.0
+			if absf(A.car_v) < 1.0: A.auto.use = true
+		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))
 	elif typ == "kill":
 		A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
 		if A.car and absf(A.car_v) < 1.0: A.auto.use = true
@@ -408,12 +458,14 @@ func _demo(dt: float) -> void:
 		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))
 	elif typ == "passed" and not has_meta("done"):
 		set_meta("done", t); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
-	if has_meta("done") and t - get_meta("done") > 3.0 or t > 120.0:
-		var n: int = A.MISSIONS.dads_drive.steps.size()
-		check.call(m.get("passed", false), "MISSION PASSED: Dad's Hard Drive (%.0f s)" % t)
-		check.call(get_meta("seen", []) == range(n + 1), "the runner took every step in order (%s)" % str(get_meta("seen", [])))
-		check.call(cash >= 500, "mission pays $500 (cash $%d)" % cash)
+	if has_meta("done") and t - get_meta("done") > 3.0 or t > 300.0:
+		var steps: Array = m.def.steps; var pay: int = m.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
+		var end: Vector2 = m.at[last.at]; var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
+		check.call(m.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [m.def.title, t, m.fails])
+		check.call(get_meta("seen", []) == range(steps.size() + 1), "the runner took every step in order (%s)" % str(get_meta("seen", [])))
+		check.call(cash >= pay, "mission pays %s (cash %s)" % [ui.dollars(pay), ui.dollars(cash)])
+		check.call(m.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
-		check.call(player.global_position.distance_to(get_meta("p0")) < 40.0, "Dad drove the drive home")
+		check.call(off < 30.0, "%s ends at the last marker (%.0f m)" % [who, off])
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
 		get_tree().quit(1 if has_meta("failed") else 0)

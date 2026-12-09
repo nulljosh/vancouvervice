@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.5.0
+Seed Round, Joshua's first mission: Pierce pays half your rent to fetch a hardware wallet. Drive from the Apple Store to the Steam Clock in Gastown, see Pierce at his loft, hit the Fairmont Pacific Rim, take out the rival's security and bring the wallet back. $1,200. Getting WASHED OUT or BOOKED fails it and it starts over.
+Each hero has their own missions now: a new game starts Seed Round, Tab to Dad for Dad's Hard Drive. Finished missions are saved, and the game saves when you pass one.
+GPS: the route no longer cuts through buildings (some map roads run under them), and it starts from a street you can actually drive to.
+Under the hood: missions are data run by one step runner, with steps for walking somewhere, gaining and losing stars, holding a spot, and time limits.
+
 ## 2.4.0
 Cash: a green dollar counter under the wanted stars. Dad's Hard Drive pays $500, and your money is saved with the game.
 Health: a bar under the radar. Cop cars that ram you hurt, and at zero you're WASHED OUT and wake up at Vancouver General, $100 lighter and with no stars.

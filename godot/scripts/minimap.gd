@@ -105,7 +105,7 @@ func _roads(n: Node2D, roads: Array) -> void:
 			for q in r.p: pts.append(_px(q[0], q[1]))
 			if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / MPP, 1.6), true)
 
-## Streets as a graph: OSM roads share their junction points, so equal coordinates join up.
+## Streets as a graph: OSM roads share their junction points, so equal coordinates join up. Pieces through buildings are left out.
 func _graph(roads: Array) -> void:
 	var ids := {}
 	for r in roads:
@@ -115,8 +115,29 @@ func _graph(roads: Array) -> void:
 			var key := Vector2i(roundi(q[0] * 10.0), roundi(q[1] * 10.0))
 			var id: int = ids.get(key, -1)
 			if id < 0: id = ids.size(); ids[key] = id; astar.add_point(id, Vector2(q[0], q[1]))
-			if prev >= 0 and prev != id: astar.connect_points(prev, id)
+			if prev >= 0 and prev != id and _clear(astar.get_point_position(prev), astar.get_point_position(id)): astar.connect_points(prev, id)
 			prev = id
+	for id in astar.get_point_ids():  # points left with no road out never get picked as start or end
+		if astar.get_point_connections(id).is_empty(): astar.set_point_disabled(id, true)
+
+## The nearest road-graph point you can drive to in a straight line from p (else the plain nearest one).
+func nearest(p: Vector2) -> int:
+	var near := []
+	for id in astar.get_point_ids():
+		if astar.is_point_disabled(id): continue
+		var d := astar.get_point_position(id).distance_squared_to(p)
+		if d < 14400.0: near.append([d, id])
+	near.sort_custom(func(x, y): return x[0] < y[0])
+	for c in near.slice(0, 24):
+		if _clear(p, astar.get_point_position(c[1])): return c[1]
+	return astar.get_closest_point(p)
+
+## A road piece a car can actually drive: no building on it (OSM service roads and ramps can run under one).
+func _clear(a: Vector2, b: Vector2) -> bool:
+	var n := maxi(1, ceili(a.distance_to(b) / 3.0))
+	for i in range(1, n):
+		if main.city.blocked(a.lerp(b, float(i) / n)): return false
+	return true
 
 func _set_waypoint(screen: Vector2) -> void:
 	var here: Vector2 = main.action.here()
@@ -135,7 +156,7 @@ func update_route() -> void:
 			if is_instance_valid(m): goal = Vector2(m.global_position.x, m.global_position.z)
 	if goal == Vector2.INF: return
 	if waypoint != Vector2.INF and here.distance_to(waypoint) < 25.0: waypoint = Vector2.INF; return
-	route = astar.get_point_path(astar.get_closest_point(here), astar.get_closest_point(goal))
+	route = astar.get_point_path(nearest(here), nearest(goal))
 
 func _layout() -> void:
 	var s := get_viewport_rect().size

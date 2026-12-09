@@ -45,7 +45,7 @@ Every step below is one of these. Types 1 to 9 run on the step runner in `action
 
 ## Act one: Rent Is Due
 
-**1. Seed Round** (Joshua)
+**1. Seed Round** (Joshua) *built, `seed_round` in `action.MISSIONS`*
 Pierce pays half of Joshua's rent to collect a hardware wallet from a rival bro's hotel suite.
 Where: Apple Store POI (8, 16) start; Steam Clock (715, -129), Pierce's loft; Fairmont Pacific Rim POI (116, -546).
 Steps: steal; drive_to Steam Clock; walk_to the loft door (briefing banner); steal; drive_to Fairmont Pacific Rim;
