@@ -13,14 +13,20 @@ Done: two playable heroes (Joshua, Dad) on Tab; walk, run, jump, shoot; steal an
 Honest grade: GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F.
 
 ### Godot next, in order
-- [ ] Mission table and step runner, then Seed Round, Burrard Bridge Rush Hour and Repo from docs/STORY.md.
-- [ ] Fail states: health, WASTED and BUSTED, cops that shoot back and arrest.
-- [ ] Traffic: cars driving the lanes, stopping at lights.
-- [ ] Waypoints: click the big map to set one, a GPS line on the radar.
-- [ ] City look: building facades with window textures, roofs, street furniture, rain and night lighting.
-- [ ] Gun pickups, ammo and a weapon wheel; melee.
-- [ ] Radio in cars (original music), and a phone menu.
-- [ ] Settings: key rebinding, graphics presets, subtitles.
+Ranked from docs/GAP-MATRIX.md, cheapest high-impact first. Each item is one pass and proves itself with `--qa` (and `--demo` where a mission is involved).
+1. [ ] Health and WASHED OUT: a health bar on the HUD, damage from car hits, falls and gunfire, a WASHED OUT screen, respawn at VGH (or the mission marker) with a small cash fee. QA: set health to 0, assert the respawn spot and the fee.
+2. [ ] Cash: a cash counter on the HUD, mission rewards from docs/STORY.md ($500 for Dad's Hard Drive), saved with the game. QA: the demo ends with cash up by 500 and it survives save and Continue.
+3. [ ] BOOKED: at 1+ stars, standing still within 3 m of a cruiser for 3 s, or 4+ stars caught on foot, ends in BOOKED, respawn at VPD on Cambie, lose some cash and stars. QA: park the hero by a cruiser, assert BOOKED within 4 s.
+4. [ ] Waypoints and GPS: click the big map to set a waypoint, a road route drawn on the radar, and missions use the same route to their marker. QA: set a waypoint, assert a route of road points that ends within 20 m of it.
+5. [ ] Mission table and step runner in `action.gd`: move Dad's Hard Drive onto data steps with no change in play, then add `timer`, `lose_stars` and `hold`. QA: the demo still passes step by step.
+6. [ ] Seed Round (Joshua) on the runner, then Burrard Bridge, Rush Hour. QA: a `--demo` per mission reaches its last step.
+7. [ ] Traffic: 12 to 20 cars that follow the road lanes, slow for the car ahead and the hero, and honk; E pulls the driver out. Parked cars stay. QA: after 10 s every traffic car has moved and none sits inside a building.
+8. [ ] Police tiers: at 3 stars cops leave the car and shoot (low damage, real tracers), at 4 a roadblock on the route ahead, stars only fade out of sight of every cop. QA: health drops at 3 stars; stars hold while a cop can see the hero.
+9. [ ] Guns and fists: ammo and R to reload, a shotgun and SMG as spinning pickups, Q to switch, a punch on F that knocks peds down. QA: empty mag blocks shooting until reload; a punch drops a ped.
+10. [ ] Rain and night: a day clock (one game day per 48 min), sun and sky follow it, lamps and windows light up at night, rain that comes and goes with wet-road shine, peds open umbrellas. QA: at 22:00 the sun is down and lamps are lit; rain on makes umbrellas show.
+11. [ ] Facades: a window and floor-band shader on building boxes, lit windows at night, roof caps, awnings on shop fronts. QA: screenshot at street level shows window rows; frame time stays under budget at view 1800.
+12. [ ] Car radio: three stations of original loops plus short Vancouver talk bits, Q and E to change station in a car, the station name as a toast. QA: entering a car starts a station; changing it swaps the stream.
+13. [ ] Living streets: 4+ ped looks, peds who film or call the cops so stars come from being seen, and hydrants, benches and poles that fly when hit. QA: a crime with no witness adds no star; a car hit knocks a pole over.
 
 ## v2: the list (ships as 3.0.0)
 

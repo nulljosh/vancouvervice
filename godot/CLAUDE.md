@@ -1,0 +1,44 @@
+# Vancouver Vice, Godot build
+
+Godot 4.7, Mobile renderer, GL fallback. `main.tscn` is one Node3D running `main.gd`; every other node is built in code at runtime.
+Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. Missions to build: `docs/STORY.md`.
+
+## Scripts (godot/scripts)
+- `main.gd`: root. Flow states (`boot`, `intro`, `title`, `play`, `pause`, `map`), sky, sun and fog, the `HEROES` table, input actions, saves and settings, the title fly-over camera, and the QA harness (`_qa`, `_demo`).
+- `city.gd`: turns `data/downtown.json` into ground, water, parks, lots, roads with sidewalks and paint, and chunked building meshes with collision. Answers `blocked(p)`, `street(p)`, `open_spot(p)`, `road_points_near(p, r)`.
+- `building.gdshader`: procedural facades (windows, shopfronts, cornices) from world position. No textures.
+- `props.gd`: MultiMesh trees and lamps, landmarks (Harbour Centre, Canada Place, BC Place, Science World), North Shore mountains, real shop signs from `pois`, clouds and gulls. `props.at(lat, lon)` converts to map metres.
+- `action.gd`: everything on the street. Pedestrians, parked cars, driving, pistol, wanted stars, VPD cruisers, and Dad's mission (`mission.step` 0 to 6). The `auto` dict fakes input for the demo.
+- `player.gd`: the hero CharacterBody3D. Camera rig (SpringArm), `wear()` a GLB, foot grounding, arm fix, pistol on the hand bone. Static helpers `curb()` and `face_open()`.
+- `aim.gd`: SkeletonModifier3D that lays a two-handed pistol stance over any clip.
+- `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader.
+- `ui.gd`: CanvasLayer for loading card, opening, title, pause, settings and HUD labels. Holds the COMIC ink shader.
+- `audio.gd`: Master, Music and SFX buses, title theme, rain bed, footsteps, gulls, UI clicks.
+- `engine_pick.gd`: autoload. Hands off to the Unreal app on Apple Silicon with 16 GB if it is installed. Skipped with `-- --engine=godot` or `--qa`.
+
+## Conventions
+- Map coords: metres, +x east, +z south, origin 49.2833, -123.1187. `x = (lon + 123.1187) * 72614`, `z = -(lat - 49.2833) * 111200`. 2D positions are `Vector2(x, z)`.
+- Yaw: 0 faces north (-z). Forward is `Vector2(-sin(yaw), -cos(yaw))`. To face direction `d`: `yaw = atan2(-d.x, -d.y)`. Same for `player.yaw`, `action.car_h` and cop headings. Hero GLBs face +z, so `model.rotation.y = yaw + PI + turn`. The sedan's nose points down -X (`CAR_TURN = -PI/2`).
+- `data/downtown.json` (copied from `site/data/`, gitignored): `origin [lat, lon]`; `buildings [{p, h, n}]`; `roads [{p, w, n, k}]` (`k` is the OSM highway kind); `parks`, `water`, `lots` as lists of rings `[[x, z], ...]`; `pois [x, z, kind, name]`; `rail [{p, n}]`; `stations [x, z, name]`.
+- Flat layers sit a few cm apart (`Y_WATER` to `Y_PAINT` in city.gd) so they never z-fight.
+
+## Test (headless, no window)
+- Logic: `perl -e 'alarm 150; exec @ARGV' ~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -- --qa /tmp/x`. Prints `PASS`/`FAIL` lines, `BENCH`, then `QA ALL PASS`. Exit code 1 on any fail.
+- Add `--demo` after the qa path to play Dad's whole mission by script. Add `--as Joshua` to play it as Joshua.
+- Video off-screen: `~/Library/Caches/GodotQA.app/Contents/MacOS/Godot --path godot --position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. GodotQA.app is `LSUIElement`, so no Dock icon and no focus. Without `--demo` it also writes `out/s_0.png` to `s_7.png`.
+- Full pass with shots, video and an audio check: `sh tools/qa_capture.sh` (or the `/gameqa` skill).
+- New or changed assets: `~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --import` first.
+- Every new feature gets a `check.call(ok, "what")` in `_qa()` or `_demo()`.
+
+## Build and release
+- Local app: `sh tools/godot_app.sh` makes `godot/export/Vancouver Vice.app` (no export templates needed).
+- Release: bump `application/short_version`, `version`, `file_version` and `product_version` in `godot/export_presets.cfg`, add a `CHANGELOG.md` entry, then push a `v*` tag. `.github/workflows/release.yml` exports Mac, Windows and Linux with Godot 4.7.2, reruns the headless QA and attaches the zips.
+
+## Rules
+- Never pop a window, take the cursor or steal focus. Headless or off-screen only. `_grab()` never captures the mouse in QA runs, and audio is muted in QA unless recording a movie.
+- One Godot at a time. The target Mac has 8 GB.
+- Type GDScript vars explicitly when the value comes from an untyped dict or array: `var p: Vector2 = spots[name]`, not `:=`. Inference fails on Variants and breaks the whole script.
+- Draco-compressed GLBs can't import. Re-export without Draco.
+- After editing anything inside an installed .app, re-sign it: `codesign --force --deep -s - "<App>.app"`.
+- QA runs save to `user://qa_save.json`, never the player's `user://save.json`.
+- Satire targets crypto bros, developers and the rent, never vulnerable people. No text in icons.

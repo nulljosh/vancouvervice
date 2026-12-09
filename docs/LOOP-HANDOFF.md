@@ -21,12 +21,13 @@ The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and 
 GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F. Strong: real map, two heroes, a full mission loop, radar and map. Weak: blocky facades, no traffic, no health or fail states, one mission, no interiors.
 
 ## Next, in order
-1. Mission table and step runner in `action.gd`, then Seed Round, Burrard Bridge Rush Hour and Repo from `docs/STORY.md`.
-2. Health, WASTED and BUSTED, cops that shoot back and arrest.
-3. Traffic on the lanes, stopping at lights.
-4. Facades: window textures, roofs, awnings, street furniture; rain and night lighting.
-5. Waypoints on the big map with a GPS line on the radar.
-6. Gun pickups, a weapon wheel, melee; car radio with original music.
+Full ranking (13 items) is in roadmap.md "Godot next, in order"; the reasons and the genre research are in `docs/GAP-MATRIX.md`.
+1. Health and WASHED OUT: health on the HUD, damage, respawn at VGH or the mission marker with a cash fee.
+2. Cash on the HUD, mission rewards from `docs/STORY.md`, saved with the game.
+3. BOOKED: pinned next to a cruiser for 3 s, respawn at VPD on Cambie, lose some cash.
+4. Waypoints on the big map with a GPS route on the radar; missions reuse it.
+5. Mission table and step runner in `action.gd` (Dad's Hard Drive moved onto it unchanged), plus `timer`, `lose_stars`, `hold`.
+6. Seed Round, then Burrard Bridge, Rush Hour, on the runner.
 
 ## Restart prompt
 ```

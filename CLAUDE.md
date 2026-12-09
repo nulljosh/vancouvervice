@@ -19,5 +19,8 @@ A GTA-style game in the real Vancouver. Live at vancouvervice.jaybulb.com, repo 
 - The Cesium token lives in `.env` and `site/config.js`, both gitignored. The web token is locked to the game's domains.
 - Update CHANGELOG, roadmap and the landing page with every user-facing release.
 
+## Godot
+The native game lives in `godot/`. Read `godot/CLAUDE.md` before touching it (scripts, conventions, headless QA, release).
+
 ## The loop
 See `docs/LOOP-HANDOFF.md` for where the loop stands and the restart prompt.
