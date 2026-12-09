@@ -46,3 +46,13 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 ```
 /loop to A+: Vancouver Vice Godot loop. Read docs/LOOP-HANDOFF.md and roadmap.md, do the top item in godot/, prove it with headless QA (--qa, --demo, --fixed-fps 60), record a GodotQA video, send it with a list of what improved, then commit, push and tag a release. Focus on efficiency, reliability and bugs as well as features. Higgsfield sparingly. Never pop windows or take the cursor. Stop at 85% five-hour usage.
 ```
+
+## Gaps from the video review (2026-12-09, 8 videos, 2.5.0 to 2.9.2)
+Ranked by how much they make it read as a prototype:
+1. Dead streets: few cars, clone peds in yellow, no parked cars at the curbs, no street furniture (lights, signals, bus stops, signs), roads look too wide and blank.
+2. Police have no teeth: missions pass at 5 stars, 1 or 2 cruisers trail behind and are rarely on screen, no roadblocks; light bars wash the whole street purple.
+3. Camera: same chase cam for 80% of every video, no speed FOV or lag, clips through trees; no mission intro or outro shots.
+4. Missions are mostly "drive to the marker" (about 75% of each video is straight driving); villains never appear on screen; chase and tail steps aren't built.
+5. Weather mismatch: the rain bed plays under a sunny sky; no rain on screen, no wet roads, always noon.
+6. Facades repeat the same window grid; shop names float as Label3D and can fill the screen when you pass close.
+7. Audio: no car radio, no tyre or crash sounds, no voices.
