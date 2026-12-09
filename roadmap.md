@@ -4,7 +4,7 @@
 
 The goal: a GTA-style game set in the real Vancouver, good enough that friends play it for real. Measured honestly against GTA 3 through GTA 6.
 
-## Godot build: where we are (2026-12-09, v2.3.2)
+## Godot build: where we are (2026-12-09, v2.6.0)
 
 The native game runs on Godot 4.7 everywhere (Mac, Windows, Linux) and opens the Unreal build on Apple Silicon Macs with 16 GB or more; phones get the browser game. Downtown, Kits and the West End are built from the map data: 17,659 buildings, 19,483 streets, parks, water, trees and lamps, and Harbour Centre, Canada Place, BC Place, Science World and the North Shore mountains.
 

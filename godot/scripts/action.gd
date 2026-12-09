@@ -32,6 +32,7 @@ var banner := ""
 var banner_t := 0.0
 var cops: Array = []            # {node, v, h, bar_r, bar_b, siren, t}
 var _lib: AnimationLibrary
+var traffic: Node3D            # traffic.gd: moving cars on the street graph
 var auto := {}                # demo inputs: move (Vector2), throttle, steer, shoot (bool), aim (Vector3)
 
 func _ready() -> void:
@@ -39,13 +40,14 @@ func _ready() -> void:
 	var e: AudioStreamOggVorbis = load("res://assets/audio/engine.ogg"); e.loop = true
 	engine = AudioStreamPlayer3D.new(); engine.stream = e; engine.bus = "SFX"; engine.unit_size = 10.0; engine.volume_db = -8.0; add_child(engine)
 	flash = OmniLight3D.new(); flash.light_color = Color("#ffd27a"); flash.omni_range = 6.0; flash.light_energy = 0.0; add_child(flash)
+	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(self)
 	for a in [["shoot", KEY_F], ["use", KEY_E]]:
 		if not InputMap.has_action(a[0]):
 			InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
 	var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("shoot", mb)
 
 func reset() -> void:
-	end_mission()
+	end_mission(); traffic.clear()
 	for p in peds: p.node.queue_free()
 	for c in cars: c.queue_free()
 	for c in cops: c.node.queue_free()
@@ -60,12 +62,7 @@ func here() -> Vector2: return Vector2(hero().global_position.x, hero().global_p
 
 ## Direction of the nearest drivable segment at p (for lining cars and walkers up with the street).
 func street_dir(p: Vector2) -> Vector2:
-	var bd := INF; var dir := Vector2.RIGHT
-	for list in city._drive.values():
-		for s in list:
-			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1]))
-			if d < bd: bd = d; dir = (s[1] - s[0]).normalized()
-	return dir
+	return city.drive_dir(p)
 
 func _populate(dt: float) -> void:
 	spawn_t -= dt
@@ -75,7 +72,7 @@ func _populate(dt: float) -> void:
 	for p in peds.duplicate():
 		if p.node.global_position.distance_to(hero().global_position) > 110.0 and p.get("role", "") == "": p.node.queue_free(); peds.erase(p)
 	for c in cars.duplicate():
-		if c != car and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
+		if c != car and c != mission.get("car") and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	for q in near:
 		if peds.size() >= MAX_PEDS: break
@@ -234,6 +231,9 @@ func use() -> void:
 	for c in cars:
 		var d := c.global_position.distance_to(h.global_position)
 		if d < bd: bd = d; best = c
+	var tc = traffic.nearest(h.global_position, 4.5)
+	if tc != null and tc.node.global_position.distance_to(h.global_position) < bd:  # pull the driver out
+		best = traffic.take(tc); cars.append(best)
 	if best == null: return
 	car = best; car_h = best.rotation.y; car_v = 0.0
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
@@ -252,7 +252,9 @@ func _drive(dt: float) -> void:
 	var fwd := Vector2(-sin(car_h), -cos(car_h))
 	var cur := Vector2(car.global_position.x, car.global_position.z)
 	var nxt := cur + fwd * car_v * dt
-	if city.blocked(nxt + fwd * signf(car_v) * 2.3):  # bumper hits a wall: bounce, a little
+	if traffic.hits(cur, nxt + fwd * signf(car_v) * 0.4, car_h):  # rear-ended or T-boned a car in traffic
+		car_v = -car_v * 0.3; nxt = cur
+	elif city.blocked(nxt + fwd * signf(car_v) * 2.3):  # bumper hits a wall: bounce, a little
 		car_v = -car_v * 0.25; nxt = cur
 		if absf(car_v) > 2.0: crime(0)
 	car.global_position = Vector3(nxt.x, 0.0, nxt.y); car.rotation.y = car_h
@@ -523,23 +525,23 @@ func _mission(dt: float) -> void:
 		mission.left -= dt
 		if mission.left <= 0.0: _fail("Out of time"); return
 	var at: Vector2 = mission.at.get(st.get("at", ""), Vector2.INF)
-	var done := false
+	var ok := false
 	match st.type:
-		"steal": done = car != null and (not st.get("this", false) or car == mission.get("car"))
-		"drive_to": done = pos.distance_to(at) < float(st.r) and absf(car_v) < float(st.get("slow", INF))
-		"walk_to": done = car == null and pos.distance_to(at) < float(st.r)
+		"steal": ok = car != null and (not st.get("this", false) or car == mission.get("car"))
+		"drive_to": ok = pos.distance_to(at) < float(st.r) and absf(car_v) < float(st.get("slow", INF))
+		"walk_to": ok = car == null and pos.distance_to(at) < float(st.r)
 		"kill":
 			var ts: Array = mission.get("thieves", [])
-			done = ts.size() > 0
+			ok = ts.size() > 0
 			for t in ts:
-				if not t.dead: done = false
-		"pickup": done = car == null and pos.distance_to(at) < 2.2
-		"stars": done = wanted >= int(st.n)
-		"lose_stars": done = wanted == 0
+				if not t.dead: ok = false
+		"pickup": ok = car == null and pos.distance_to(at) < 2.2
+		"stars": ok = wanted >= int(st.n)
+		"lose_stars": ok = wanted == 0
 		"hold":
 			mission.held = mission.held + dt if pos.distance_to(at) < float(st.r) else 0.0
-			done = mission.held >= float(st.s)
-	if done: _complete(st)
+			ok = mission.held >= float(st.s)
+	if ok: _complete(st)
 
 ## A prop to pick up: a small black box with a blue light, spinning where the last target fell.
 func _prop(at: Vector3, glow := Color("#3aa0ff")) -> void:
@@ -561,7 +563,7 @@ func status() -> String:
 func _physics_process(dt: float) -> void:
 	if main.state != "play" or hero() == null: return
 	cool -= dt; banner_t -= dt
-	_populate(dt); _walk(dt)
+	_populate(dt); _walk(dt); traffic.tick(dt)
 	if car: _drive(dt)
 	if Input.is_action_pressed("shoot") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or auto.get("shoot", false): shoot()
 	if auto.get("use", false): auto.erase("use"); use()

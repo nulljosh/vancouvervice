@@ -117,16 +117,40 @@ func _graph(roads: Array) -> void:
 			if id < 0: id = ids.size(); ids[key] = id; astar.add_point(id, Vector2(q[0], q[1]))
 			if prev >= 0 and prev != id and _clear(astar.get_point_position(prev), astar.get_point_position(id)): astar.connect_points(prev, id)
 			prev = id
-	for id in astar.get_point_ids():  # points left with no road out never get picked as start or end
-		if astar.get_point_connections(id).is_empty(): astar.set_point_disabled(id, true)
+	# Keep only the biggest connected street network: cutting roads under buildings can leave islands, and a route
+	# that starts on one comes back empty. Everything else is disabled, so lookups never land there.
+	var comp := {}; var best_c := -1; var best_n := 0
+	for id in astar.get_point_ids():
+		if comp.has(id): continue
+		var c := comp.size(); var todo := [id]; var n := 0; comp[id] = c
+		while not todo.is_empty():
+			var u: int = todo.pop_back(); n += 1
+			for v in astar.get_point_connections(u):
+				if not comp.has(v): comp[v] = c; todo.append(v)
+		if n > best_n: best_n = n; best_c = c
+	_cell_ids.clear()
+	for id in astar.get_point_ids():
+		if comp[id] != best_c: astar.set_point_disabled(id, true); continue
+		var q := astar.get_point_position(id); var k := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
+		if not _cell_ids.has(k): _cell_ids[k] = PackedInt32Array()
+		_cell_ids[k].append(id)
+
+const CELL := 50.0
+var _cell_ids := {}   # Vector2i -> PackedInt32Array of live graph points, for nearest() and traffic spawns
+
+## Live graph points within r of p.
+func points_near(p: Vector2, r: float) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	for gx in range(floori((p.x - r) / CELL), floori((p.x + r) / CELL) + 1):
+		for gz in range(floori((p.y - r) / CELL), floori((p.y + r) / CELL) + 1):
+			for id in _cell_ids.get(Vector2i(gx, gz), PackedInt32Array()):
+				if astar.get_point_position(id).distance_to(p) < r: out.append(id)
+	return out
 
 ## The nearest road-graph point you can drive to in a straight line from p (else the plain nearest one).
 func nearest(p: Vector2) -> int:
 	var near := []
-	for id in astar.get_point_ids():
-		if astar.is_point_disabled(id): continue
-		var d := astar.get_point_position(id).distance_squared_to(p)
-		if d < 14400.0: near.append([d, id])
+	for id in points_near(p, 120.0): near.append([astar.get_point_position(id).distance_squared_to(p), id])
 	near.sort_custom(func(x, y): return x[0] < y[0])
 	for c in near.slice(0, 24):
 		if _clear(p, astar.get_point_position(c[1])): return c[1]
@@ -134,7 +158,7 @@ func nearest(p: Vector2) -> int:
 
 ## A road piece a car can actually drive: no building on it (OSM service roads and ramps can run under one).
 func _clear(a: Vector2, b: Vector2) -> bool:
-	var n := maxi(1, ceili(a.distance_to(b) / 3.0))
+	var n := maxi(1, ceili(a.distance_to(b) / 5.0))
 	for i in range(1, n):
 		if main.city.blocked(a.lerp(b, float(i) / n)): return false
 	return true

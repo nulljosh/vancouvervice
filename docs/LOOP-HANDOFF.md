@@ -17,17 +17,26 @@ The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and 
 - Video: the hidden copy `~/Library/Caches/GodotQA.app` with `--position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. The `/gameqa` skill wraps this.
 - New assets need `Godot --headless --path godot --import` first. One Godot at a time.
 
-## Grade (2026-12-09)
-GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F. Strong: real map, two heroes, a full mission loop, radar and map. Weak: blocky facades, no traffic, no health or fail states, one mission, no interiors.
+## Grade (2026-12-09, v2.5.0)
+GTA 3 B-, GTA 4 C-, GTA 5 D. Video grades: driving/autopilot A-, missions B+, HUD B, city layout B, buildings C-, trees and sky D+, street life D (no traffic), combat C (guards stand still).
+
+## Round log
+- v2.5.0 (shipped, tagged): Seed Round for Joshua, missions per hero saved on pass, GPS skips roads under buildings and starts from a drivable point, demo autopilot follows the road route.
+- Next round (uncommitted until its video passes): camera no longer whips through walls in the demo (rate-limited turns), hero hides when a wall pulls the camera into his head, trees dither out near the camera, gull look_at error spam fixed, spawn lookups on the 50 m grid (QA frame 393 ms to 13 ms, lookups 0.08 ms).
+
+## Tips
+- `--fixed-fps 60` on a headless `--demo` runs about 10x faster than real time (Seed Round 154 s of play in ~20 s).
+- A demo log line every 5 s prints step, position, speed and heading; a stuck car shows as the same position over and over.
+- Every video sent to Joshua comes with a list of what improved since the last one.
 
 ## Next, in order
-Full ranking (13 items) is in roadmap.md "Godot next, in order"; the reasons and the genre research are in `docs/GAP-MATRIX.md`.
-1. (done, v2.4.0) Cash, health, BOOKED, GPS.
-2. (done) Mission table and step runner: `action.MISSIONS`, Dad's Hard Drive on data steps, plus `walk_to`, `stars`, `lose_stars`, `hold` and a `time` limit on any step. See docs/GODOT-ARCHITECTURE.md "The step runner".
-3. (done, v2.5.0) Seed Round for Joshua; missions belong to a hero, start on becoming them, save when passed. Next: Burrard Bridge, Rush Hour, then Repo. Each a `MISSIONS` entry; `--demo` plays steps by type.
-4. Traffic, then police tiers, then guns and fists.
+1. Commit and push the round above once its video passes; send the video with the improvement list.
+2. Traffic (roadmap 7): 12 to 20 cars driving the GPS road graph with the demo's pure-pursuit follower, slowing for the car ahead and the hero.
+3. Police tiers (8), guns and fists (9).
+4. Looks: sky panorama, better trees and facades, using Higgsfield sparingly.
+5. Burrard Bridge, Rush Hour and Repo missions.
 
 ## Restart prompt
 ```
-/loop Vancouver Vice Godot loop: read docs/LOOP-HANDOFF.md and roadmap.md, fix the top gap against GTA V in godot/, prove it with headless QA (--qa, --demo) and a GodotQA video, send the video, then commit, tag a release and reinstall the Dock app. Never pop windows or take the cursor. Stop at 85% five-hour usage.
+/loop to A+: Vancouver Vice Godot loop. Read docs/LOOP-HANDOFF.md and roadmap.md, do the top item in godot/, prove it with headless QA (--qa, --demo, --fixed-fps 60), record a GodotQA video, send it with a list of what improved, then commit, push and tag a release. Focus on efficiency, reliability and bugs as well as features. Higgsfield sparingly. Never pop windows or take the cursor. Stop at 85% five-hour usage.
 ```

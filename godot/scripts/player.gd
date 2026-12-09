@@ -263,6 +263,7 @@ func _process(dt: float) -> void:
 	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
 	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
+	if model and not driving: model.visible = arm.get_hit_length() > 0.8  # a wall right behind you pulls the camera into your head: hide the body, don't show the inside of it
 	if aimer and is_instance_valid(aimer):
 		if aiming: aimer.aim_dir = -cam.global_transform.basis.z
 		aimer.influence = move_toward(aimer.influence, 1.0 if (shoot_t > 0.0 or aiming) else 0.0, 7.0 * dt)

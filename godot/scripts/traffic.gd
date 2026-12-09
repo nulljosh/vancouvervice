@@ -1,0 +1,166 @@
+extends Node3D
+## Traffic: cars that drive the GPS street graph in the right-hand lane. They run on rails (graph edges never pass
+## through buildings), wander at junctions, queue behind the car ahead, stop and honk for you, U-turn when the way
+## stays blocked, and give up their car when you pull the driver out (E). action.gd owns this node and calls tick().
+
+const MAX := 14
+const LANE := 1.25           # metres right of the centreline: clear of the oncoming lane and of cars parked at 3.2 m
+const NEAR := 230.0          # cars further than this from the hero are removed
+const LONG := 4.4            # bumper to bumper, for the overlap test (the sedan is 4.56 m long, 1.96 m wide)
+const PAINT := ["#f2f2f2", "#2a2c30", "#c8343a", "#2f5d9e", "#b8bec6", "#3f6b4a", "#e0b23a", "#7a3b5e"]
+
+var action: Node3D
+var cars: Array = []         # {node, a, b, c (graph ids: from, to, after), t (0..1 along a-b), v, cruise, h, wait, blocked_t, honk_t, moved}
+var _spawn_t := 0.0
+var horn: AudioStreamPlayer3D
+
+func setup(a: Node3D) -> void:
+	action = a
+	horn = AudioStreamPlayer3D.new(); horn.stream = load("res://assets/audio/horn.ogg"); horn.bus = "SFX"; horn.unit_size = 14.0; horn.max_polyphony = 3; add_child(horn)
+
+func clear() -> void:
+	for c in cars: c.node.queue_free()
+	cars.clear()
+
+func _g() -> AStar2D: return action.main.map.astar
+func _pos(id: int) -> Vector2: return _g().get_point_position(id)
+static func _right(d: Vector2) -> Vector2: return Vector2(-d.y, d.x)   # the driver's right, with +x east and +z south
+
+## Where a car sits on its rail: along a-b, shifted into the right-hand lane.
+func rail(c: Dictionary) -> Vector2:
+	var pa := _pos(c.a); var pb := _pos(c.b); var d := (pb - pa).normalized()
+	return pa.lerp(pb, c.t) + _right(d) * LANE
+
+func _dir(c: Dictionary) -> Vector2: return (_pos(c.b) - _pos(c.a)).normalized()
+
+## The next node after cur, coming from prev: mostly straight on, sometimes a turn, a U-turn only at a dead end.
+func _next(prev: int, cur: int) -> int:
+	var g := _g(); var come := (_pos(cur) - _pos(prev)).normalized(); var best := prev; var bw := -INF
+	for n in g.get_point_connections(cur):
+		if n == prev or g.is_point_disabled(n): continue
+		var w := come.dot((_pos(n) - _pos(cur)).normalized()) + randf() * 1.6
+		if w > bw: bw = w; best = n
+	return best
+
+func spawn(at_id: int) -> void:
+	var g := _g(); var outs: Array = []
+	for n in g.get_point_connections(at_id):
+		if not g.is_point_disabled(n): outs.append(n)
+	if outs.is_empty(): return
+	var b: int = outs[randi() % outs.size()]
+	var n := Node3D.new(); add_child(n)
+	var m: Node3D = (load(action.CAR) as PackedScene).instantiate(); m.scale = Vector3.ONE * action.CAR_SCALE; m.position.y = action.CAR_LIFT; m.rotation.y = action.CAR_TURN; n.add_child(m)
+	var tint := Color(PAINT[randi() % PAINT.size()])
+	for mi in m.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var bm = mi.mesh.surface_get_material(i)
+			if bm is StandardMaterial3D: bm = bm.duplicate(); bm.albedo_color = tint; mi.set_surface_override_material(i, bm)
+	var c := {"node": n, "a": at_id, "b": b, "c": -1, "t": 0.0, "v": 0.0, "cruise": randf_range(9.0, 13.0), "h": 0.0, "wait": -9.0, "blocked_t": 0.0, "honk_t": 0.0, "moved": 0.0}
+	c.c = _next(c.a, c.b)
+	var p := rail(c); var d := _dir(c)
+	c.h = atan2(-d.x, -d.y); n.global_position = Vector3(p.x, 0.0, p.y); n.rotation.y = c.h
+	cars.append(c)
+
+## Up to n new cars on the streets 70 to 170 m from p.
+func populate(p: Vector2, n: int) -> void:
+	var ids: PackedInt32Array = action.main.map.points_near(p, 170.0)
+	var tries := 0
+	while n > 0 and cars.size() < MAX and tries < 40 and ids.size() > 0:
+		tries += 1
+		var id := ids[randi() % ids.size()]; var q := _pos(id)
+		if q.distance_to(p) < 70.0: continue
+		var free := true
+		for c in cars:
+			if Vector2(c.node.global_position.x, c.node.global_position.z).distance_to(q) < 15.0: free = false; break
+		if free: spawn(id); n -= 1
+
+## Distance to the nearest car or person in the lane ahead of p heading d (INF if clear), and whether it's the hero.
+func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
+	var r := _right(d); var best := INF; var hero := false
+	var check := func(q: Vector2, width: float, is_hero: bool):
+		var rel := q - p; var f := rel.dot(d)
+		if f > 0.5 and f < reach and absf(rel.dot(r)) < width and f < best: best = f; hero = is_hero
+	for o in cars:
+		if o != skip: check.call(Vector2(o.node.global_position.x, o.node.global_position.z), 1.6, false)
+	for c in action.cops: check.call(Vector2(c.node.global_position.x, c.node.global_position.z), 1.8, false)
+	var mc = action.mission.get("car")
+	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false)
+	check.call(action.here(), 2.0, true)
+	return [best, hero]
+
+func tick(dt: float) -> void:
+	var me: Vector2 = action.here()
+	_spawn_t -= dt
+	if _spawn_t <= 0.0:
+		_spawn_t = 0.5
+		for c in cars.duplicate():
+			if Vector2(c.node.global_position.x, c.node.global_position.z).distance_to(me) > NEAR: c.node.queue_free(); cars.erase(c)
+		populate(me, 2)
+	for c in cars: _step(c, dt)
+
+func _step(c: Dictionary, dt: float) -> void:
+	var g := _g(); var pa := _pos(c.a); var pb := _pos(c.b); var L := maxf(0.1, pa.distance_to(pb)); var d := (pb - pa) / L
+	var p := rail(c)
+	var want: float = c.cruise
+	if c.c >= 0 and c.c != c.a:  # slow for a corner coming up
+		var turn := absf(d.angle_to((_pos(c.c) - pb).normalized()))
+		if turn > 0.6 and (1.0 - c.t) * L < 16.0: want = minf(want, 5.0)
+	var a: Array = ahead(p, d, 16.0, c)
+	if a[0] < INF: want = minf(want, maxf(0.0, (a[0] - 6.0) * 1.2))
+	c.wait -= dt
+	if c.wait > 0.0: want = 0.0
+	c.v = move_toward(c.v, want, (6.0 if want > c.v else 14.0) * dt)
+	# stuck behind you or a parked car: honk, then turn around
+	if c.v < 0.3 and a[0] < 10.0:
+		c.blocked_t += dt
+		if a[1] and c.blocked_t > 1.5: _honk(c)
+		if c.blocked_t > 5.0: var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
+	else: c.blocked_t = 0.0
+	c.honk_t -= dt
+	c.t += c.v * dt / L; c.moved += c.v * dt
+	while c.t >= 1.0:  # on to the next piece of road
+		var over: float = (c.t - 1.0) * L
+		var nb: int = c.c if c.c >= 0 else _next(c.a, c.b)
+		c.a = c.b; c.b = nb; c.c = _next(c.a, c.b)
+		L = maxf(0.1, _pos(c.a).distance_to(_pos(c.b))); c.t = over / L
+	var q := rail(c); var nd := _dir(c); var n: Node3D = c.node
+	n.global_position = n.global_position.lerp(Vector3(q.x, 0.0, q.y), minf(1.0, 12.0 * dt))  # smooths the step where two road pieces meet
+	c.h = lerp_angle(c.h, atan2(-nd.x, -nd.y), minf(1.0, 6.0 * dt)); n.rotation.y = c.h
+
+func _honk(c: Dictionary) -> void:
+	if c.honk_t > 0.0: return
+	c.honk_t = 3.0; horn.global_position = c.node.global_position; horn.pitch_scale = randf_range(0.9, 1.1); horn.play()
+
+## True if moving a car body from `from` to p (heading h) pushes further into a traffic car; that car slows and honks.
+## Moves that back out of an overlap are always allowed, so two cars can never lock together.
+func hits(from: Vector2, p: Vector2, h: float) -> bool:
+	for c in cars:
+		var q := Vector2(c.node.global_position.x, c.node.global_position.z); var rel := p - q
+		if rel.length() > 6.0 or rel.length() >= (from - q).length(): continue
+		var f := Vector2(-sin(c.h), -cos(c.h))
+		var along := absf(rel.dot(f)); var side := absf(rel.dot(_right(f)))
+		var lim_a := LONG * (0.5 + 0.5 * absf(cos(angle_difference(h, c.h)))) + 0.4  # end on: 4.4 m; side on: about half
+		if along < lim_a and side < 1.9:
+			if c.wait < -2.0: c.wait = 2.0  # one 2 s stop per bump, not a fresh one every frame you lean on it
+			c.v = minf(c.v, 1.0); _honk(c)
+			return true
+	return false
+
+## The traffic car whose door is nearest p within r, or null.
+func nearest(p: Vector3, r: float):
+	var best = null; var bd := r
+	for c in cars:
+		var d: float = c.node.global_position.distance_to(p)
+		if d < bd: bd = d; best = c
+	return best
+
+## Pull the driver out: the car leaves traffic and is yours; the driver runs for it.
+func take(c: Dictionary) -> Node3D:
+	cars.erase(c)
+	var n: Node3D = c.node; var f := Vector2(-sin(c.h), -cos(c.h)); var side := _right(f) * -2.2  # driver's door, the left side
+	var at := Vector2(n.global_position.x, n.global_position.z) + side
+	var ped: Dictionary = action.add_ped(at)
+	ped.dir = (side + f * 0.5).normalized(); ped.speed = 4.5
+	var ap: AnimationPlayer = ped.anim
+	if ap and ap.has_animation("Run_02"): ap.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; ap.play("Run_02")
+	return n

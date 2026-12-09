@@ -2,6 +2,11 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.6.0
+Traffic: cars drive the real streets, keep their lane, slow for corners and queue behind each other. Block one and it honks, then turns around. Press E next to one to pull the driver out and take it.
+Buildings: up close every window shows a room behind the glass, with furniture, ceiling lights and the odd one lit up. Shopfronts look into real shops, many low-rises are brick, and windows have frames, mullions and sills. Downtown towers wear their names: Bentall, One Wall Centre, Royal Centre and the rest.
+Fixes: the camera no longer flickers through walls, trees and your own hair, the mission banner no longer covers the pause menu, the mission car can't vanish behind you, and lookups for spawns and GPS are about 50x faster.
+
 ## 2.5.0
 Seed Round, Joshua's first mission: Pierce pays half your rent to fetch a hardware wallet. Drive from the Apple Store to the Steam Clock in Gastown, see Pierce at his loft, hit the Fairmont Pacific Rim, take out the rival's security and bring the wallet back. $1,200. Getting WASHED OUT or BOOKED fails it and it starts over.
 Each hero has their own missions now: a new game starts Seed Round, Tab to Dad for Dad's Hard Drive. Finished missions are saved, and the game saves when you pass one.

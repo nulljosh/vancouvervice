@@ -32,12 +32,13 @@ var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2]], dri
 var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the kerb, every 16 m, clear of junctions: for trees and lamps
 var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spawns and parked cars
 var _wall_mat: ShaderMaterial
+var named: Array = []                 # [name, sign spot Vector2, outward Vector2, height, wall length]: towers 18 m+ with a name
 var _flat_mat: StandardMaterial3D
 var stats := {}
 
 func clear() -> void:
 	for c in get_children(): c.queue_free()
-	_blocks.clear(); _streets.clear(); _road_pts.clear(); kerb_pts = PackedVector2Array(); _drive.clear(); stats.clear()
+	_blocks.clear(); _streets.clear(); _road_pts.clear(); _open_grid.clear(); named.clear(); kerb_pts = PackedVector2Array(); _drive.clear(); stats.clear()
 
 func build(d: Dictionary) -> void:
 	clear()
@@ -284,6 +285,15 @@ func _buildings(list: Array) -> void:
 		var col: Color = (TOWER[pick % TOWER.size()] if h > 40.0 else (HOUSE[pick % HOUSE.size()] if h < 12.0 else PALETTE[pick % PALETTE.size()]))
 		var verts: PackedVector3Array = ch[0]; var norms: PackedVector3Array = ch[1]; var cols: PackedColorArray = ch[2]; var uvs: PackedVector2Array = ch[3]; var coll: PackedVector3Array = ch[4]
 		var n0 := verts.size()
+		var nm: String = String(b.get("n", "")).split(" - ")[0].strip_edges()
+		if nm != "" and h >= 18.0:  # its name goes on the longest wall
+			var bi := 0; var bl := 0.0
+			for i in poly.size():
+				var l := poly[i].distance_to(poly[(i + 1) % poly.size()])
+				if l > bl: bl = l; bi = i
+			var ea := poly[bi]; var ec := poly[(bi + 1) % poly.size()]; var ee := ec - ea
+			var o2 := Vector2(ee.y, -ee.x).normalized() * (-1.0 if area > 0.0 else 1.0)
+			named.append([nm, (ea + ec) * 0.5 + o2 * 0.3, o2, h, bl])
 		for i in poly.size():
 			var a := poly[i]; var c := poly[(i + 1) % poly.size()]
 			var e := (c - a)
@@ -334,16 +344,55 @@ func street(p: Vector2) -> String:
 				if d < bd: bd = d; best = s[2]
 	return best
 
+# Spot lookups run every second for spawns, so they search the 50 m grid outward from p instead of the whole city.
+# Anything in ring k+1 is at least k * GRID away, so a search can stop once its best is closer than that.
+var _open_grid := {}   # Vector2i -> Array[Vector2]: road points not inside a building
+
+func _open() -> Dictionary:
+	if _open_grid.is_empty():
+		for q in _road_pts:
+			if blocked(q): continue
+			var k := _key(q.x, q.y, GRID)
+			if not _open_grid.has(k): _open_grid[k] = []
+			_open_grid[k].append(q)
+	return _open_grid
+
+## The cells at Chebyshev distance k around c.
+func _ring(c: Vector2i, k: int) -> Array[Vector2i]:
+	var out: Array[Vector2i] = []
+	if k == 0: out.append(c); return out
+	for i in range(-k, k + 1):
+		out.append(c + Vector2i(i, -k)); out.append(c + Vector2i(i, k))
+		if i != -k and i != k: out.append(c + Vector2i(-k, i)); out.append(c + Vector2i(k, i))
+	return out
+
 ## Nearest point on a named road that isn't inside a building: where people and cars spawn.
 func open_spot(p: Vector2) -> Vector2:
-	var best := p; var bd := INF
-	for q in _road_pts:
-		var d := q.distance_squared_to(p)
-		if d < bd and not blocked(q): bd = d; best = q
+	var g := _open(); var c := _key(p.x, p.y, GRID); var best := p; var bd := INF
+	for k in 80:
+		for cell in _ring(c, k):
+			for q in g.get(cell, []):
+				var d: float = q.distance_squared_to(p)
+				if d < bd: bd = d; best = q
+		if bd <= pow(k * GRID, 2): break
 	return best
 
 func road_points_near(p: Vector2, r: float) -> Array[Vector2]:
-	var out: Array[Vector2] = []
-	for q in _road_pts:
-		if q.distance_to(p) < r and not blocked(q): out.append(q)
+	var g := _open(); var out: Array[Vector2] = []
+	var lo := _key(p.x - r, p.y - r, GRID); var hi := _key(p.x + r, p.y + r, GRID)
+	for gx in range(lo.x, hi.x + 1):
+		for gz in range(lo.y, hi.y + 1):
+			for q in g.get(Vector2i(gx, gz), []):
+				if q.distance_to(p) < r: out.append(q)
 	return out
+
+## Direction of the nearest drivable centreline at p.
+func drive_dir(p: Vector2) -> Vector2:
+	var c := _key(p.x, p.y, GRID); var bd := INF; var dir := Vector2.RIGHT
+	for k in 40:
+		for cell in _ring(c, k):
+			for s in _drive.get(cell, []):
+				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1]))
+				if d < bd: bd = d; dir = (s[1] - s[0]).normalized()
+		if bd <= k * GRID: break
+	return dir

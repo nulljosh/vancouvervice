@@ -8,6 +8,8 @@ const SIGN_COL := {"restaurant": Color("#ffd23f"), "cafe": Color("#ffb37a"), "fa
 
 var pois: Array = []
 var signs: Array[Label3D] = []
+var towers: Array = []                # city.named: tower names, shown on the nearest ones
+var names: Array[Label3D] = []
 var sign_t := 0.0
 var far: Node3D          # mountains: follow the camera like a backdrop
 var font: Font
@@ -45,10 +47,17 @@ func build(city: Node) -> void:
 	for i2 in 36:
 		var l := Label3D.new(); l.font = font; l.font_size = 72; l.pixel_size = 0.011; l.outline_size = 18; l.outline_modulate = Color(0, 0, 0, 0.9)
 		l.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; l.visible = false; add_child(l); signs.append(l)
+	for i3 in 16:  # building names: flat on the wall, readable from the street, invisible from behind
+		var l := Label3D.new(); l.font = font; l.font_size = 96; l.outline_size = 14; l.outline_modulate = Color(0, 0, 0, 0.55)
+		l.modulate = Color(0.96, 0.97, 0.98); l.double_sided = false; l.visible = false; add_child(l); names.append(l)
 	print("props ", n, " trees and lamps in ", cells.size(), " chunks")
 
 func _mat(col: Color) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.9; m.metallic_specular = 0.1; return m
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.9; m.metallic_specular = 0.1; _near_fade(m); return m
+
+## Dither out within 3 m of the camera, so a trunk or crown never fills the screen (trees don't block the camera).
+static func _near_fade(m: BaseMaterial3D) -> void:
+	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 1.2; m.distance_fade_max_distance = 3.0
 
 ## A lumpy canopy: five overlapping leaf clusters, darker underneath, in one mesh so a MultiMesh draws thousands.
 func _canopy() -> ArrayMesh:
@@ -60,7 +69,7 @@ func _canopy() -> ArrayMesh:
 		for i in idx:
 			var q: Vector3 = v[i] + b[0]
 			st.set_normal(nn[i]); st.add_vertex(q)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color("#477f3d"); m.roughness = 0.95; m.metallic_specular = 0.05
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("#477f3d"); m.roughness = 0.95; m.metallic_specular = 0.05; _near_fade(m)
 	st.set_material(m); return st.commit()
 
 func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := false) -> void:
@@ -139,6 +148,18 @@ func _process(dt: float) -> void:
 		if i >= near.size(): l.visible = false; continue
 		var p: Array = near[i][1]
 		l.text = String(p[3]).to_upper(); l.modulate = SIGN_COL.get(p[2], Color("#f3f1ec")); l.position = Vector3(p[0], 4.6, p[1]); l.visible = true
+	var tn := []
+	for t in towers:
+		var d := c.distance_squared_to(t[1])
+		if d < 202500.0: tn.append([d, t])
+	tn.sort_custom(func(a, b): return a[0] < b[0])
+	for i in names.size():
+		var l := names[i]
+		if i >= tn.size(): l.visible = false; continue
+		var t: Array = tn[i][1]; var spot: Vector2 = t[1]; var out: Vector2 = t[2]; var h: float = t[3]; var wl: float = t[4]
+		var letters: float = clampf(wl * 0.8 / (maxf(4.0, String(t[0]).length()) * 0.5), 1.0, 4.5)  # letter height that fits the wall
+		l.text = String(t[0]).to_upper(); l.pixel_size = letters / 96.0
+		l.position = Vector3(spot.x, h - letters * 1.1 - 1.0, spot.y); l.rotation.y = atan2(out.x, out.y); l.visible = true
 
 # --- sky life: drifting clouds and a flock of gulls wheeling over wherever you are ---------------
 
@@ -185,6 +206,6 @@ func _fly(dt: float, c: Vector3) -> void:
 		if n.global_position.distance_to(p) > 80.0: n.global_position = p
 		var d := p - n.global_position
 		n.global_position = p
-		if d.length() > 0.001: n.look_at(p + d, Vector3.UP)
+		if d.length() > 0.02 and absf(d.normalized().y) < 0.99: n.look_at(p + d.normalized() * 2.0, Vector3.UP)  # tiny steps round to the same point
 		var flap := sin(_sky_t * 9.0 + g[3] * 5.0) * 0.5
 		g[1].rotation.z = flap; g[2].rotation.z = -flap
