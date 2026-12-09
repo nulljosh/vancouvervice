@@ -4,6 +4,38 @@ on:
   workflow_dispatch:
 permissions: { contents: write }
 jobs:
+  # The real game: Godot builds for Mac (universal), Windows and Linux. Computers get these; phones and old machines fall back to the web game.
+  godot:
+    runs-on: ubuntu-latest
+    env: { GV: "4.7.2" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$GV-stable
+          curl -sSLO $B/Godot_v$GV-stable_linux.x86_64.zip && unzip -q Godot_v$GV-stable_linux.x86_64.zip && mv Godot_v$GV-stable_linux.x86_64 godot-bin
+          curl -sSLO $B/Godot_v$GV-stable_export_templates.tpz && mkdir -p ~/.local/share/godot/export_templates && unzip -q Godot_v$GV-stable_export_templates.tpz
+          mv templates ~/.local/share/godot/export_templates/$GV.stable
+      - name: Export
+        working-directory: godot
+        run: |
+          mkdir -p data export/windows export/linux && cp ../site/data/downtown.json data/
+          ../godot-bin --headless --import . || true
+          ../godot-bin --headless --export-release "macOS" export/VancouverVice-mac.zip
+          ../godot-bin --headless --export-release "Windows" export/windows/VancouverVice.exe
+          ../godot-bin --headless --export-release "Linux" export/linux/VancouverVice.x86_64
+          cd export && (cd windows && zip -q ../VancouverVice-windows.zip *) && (cd linux && chmod +x *.x86_64 && zip -q ../VancouverVice-linux.zip *)
+          ls -la
+      - name: Headless QA
+        working-directory: godot
+        run: timeout 120 ../godot-bin --headless --path . -- --qa /tmp/qa | tee qa.log; grep -q "QA ALL PASS" qa.log
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          files: |
+            godot/export/VancouverVice-mac.zip
+            godot/export/VancouverVice-windows.zip
+            godot/export/VancouverVice-linux.zip
   windows:
     runs-on: windows-latest
     steps:
