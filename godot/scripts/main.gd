@@ -299,6 +299,10 @@ func _qa(dt: float) -> void:
 		cash = 500; action.hurt(40.0); check.call(health == 60.0, "damage lowers health (60)")
 		action.hurt(100.0); var at_v := Vector2(player.global_position.x, player.global_position.z)
 		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "WASHED OUT: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
+		map.waypoint = at_v + Vector2(400, -300); map.update_route()
+		var r: PackedVector2Array = map.route
+		check.call(r.size() > 3 and r[0].distance_to(at_v) < 60.0 and r[r.size() - 1].distance_to(map.waypoint) < 80.0, "GPS routes along roads to a waypoint (%d points)" % r.size())
+		map.waypoint = Vector2.INF
 		action.wanted = 2; action.cops.append(action._cruiser(at_v + Vector2(5, 0)))
 		for i in 4: action._police(1.0)
 		var bv := Vector2(player.global_position.x, player.global_position.z)

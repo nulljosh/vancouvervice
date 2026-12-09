@@ -43,6 +43,13 @@ var full := false
 var zoom := 1600.0                     # metres across the big map
 var pan := Vector2.ZERO                # world offset of the big map from you
 var _drag := false
+var _press := Vector2.ZERO
+# GPS: a road graph of the drivable streets, a waypoint you click on the big map, and the route to it (or to the mission marker)
+const DRIVE := ["residential", "secondary", "primary", "tertiary", "unclassified", "trunk", "living_street", "service"]
+var astar := AStar2D.new()
+var waypoint := Vector2.INF
+var route := PackedVector2Array()
+var _route_t := 0.0
 var _blink := 0.0
 
 ## Rasterises the map once, on the GPU, in a SubViewport that renders a single frame.
@@ -61,6 +68,7 @@ func build(data: Dictionary, host: Node) -> void:
 	var lines := Node2D.new(); vp.add_child(lines)
 	lines.draw.connect(_roads.bind(lines, data.get("roads", [])))
 	tex = vp.get_texture()
+	_graph(data.get("roads", []))
 	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = SHADER
 	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("map_m", Vector2(size_px) * MPP)
 	disc = ColorRect.new(); disc.material = mat; disc.show_behind_parent = true; disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -97,6 +105,38 @@ func _roads(n: Node2D, roads: Array) -> void:
 			for q in r.p: pts.append(_px(q[0], q[1]))
 			if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / MPP, 1.6), true)
 
+## Streets as a graph: OSM roads share their junction points, so equal coordinates join up.
+func _graph(roads: Array) -> void:
+	var ids := {}
+	for r in roads:
+		if not (r.get("k", "") in DRIVE): continue
+		var prev := -1
+		for q in r.p:
+			var key := Vector2i(roundi(q[0] * 10.0), roundi(q[1] * 10.0))
+			var id: int = ids.get(key, -1)
+			if id < 0: id = ids.size(); ids[key] = id; astar.add_point(id, Vector2(q[0], q[1]))
+			if prev >= 0 and prev != id: astar.connect_points(prev, id)
+			prev = id
+
+func _set_waypoint(screen: Vector2) -> void:
+	var here: Vector2 = main.action.here()
+	var view := Vector2(zoom, zoom * size.y / size.x)
+	var w := here + pan + (screen - size * 0.5) / size * view
+	waypoint = Vector2.INF if waypoint != Vector2.INF and waypoint.distance_to(w) < zoom * 0.02 else w  # click it again to clear
+	update_route()
+
+## Road route from you to the waypoint, or to the mission marker when there is no waypoint.
+func update_route() -> void:
+	route = PackedVector2Array()
+	if astar.get_point_count() == 0 or main.action == null: return
+	var here: Vector2 = main.action.here(); var goal := waypoint
+	if goal == Vector2.INF:
+		for m in main.action.mission.get("markers", []):
+			if is_instance_valid(m): goal = Vector2(m.global_position.x, m.global_position.z)
+	if goal == Vector2.INF: return
+	if waypoint != Vector2.INF and here.distance_to(waypoint) < 25.0: waypoint = Vector2.INF; return
+	route = astar.get_point_path(astar.get_closest_point(here), astar.get_closest_point(goal))
+
 func _layout() -> void:
 	var s := get_viewport_rect().size
 	if full:
@@ -113,7 +153,10 @@ func _gui_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: zoom = clampf(zoom / 1.2, 250.0, 9000.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: zoom = clampf(zoom * 1.2, 250.0, 9000.0)
-		elif e.button_index == MOUSE_BUTTON_LEFT: _drag = e.pressed
+		elif e.button_index == MOUSE_BUTTON_LEFT:
+			_drag = e.pressed
+			if e.pressed: _press = e.position
+			elif e.position.distance_to(_press) < 5.0: _set_waypoint(e.position)  # a click, not a drag
 	elif e is InputEventMouseMotion and _drag:
 		pan -= e.relative * zoom / size.x
 
@@ -121,6 +164,8 @@ func _process(dt: float) -> void:
 	visible = mat != null and main != null and main.player != null and (full or (main.state == "play" and main.settings.get("minimap", true)))
 	if not visible: return
 	_blink += dt
+	_route_t -= dt
+	if _route_t <= 0.0: _route_t = 1.0; update_route()
 	var A = main.action; var here: Vector2 = A.here() if A else Vector2.ZERO
 	var c := here + (pan if full else Vector2.ZERO)
 	mat.set_shader_parameter("center", (c - origin) / (Vector2(size_px) * MPP))
@@ -149,9 +194,20 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, size.x, 96), Color(0.04, 0.045, 0.06, 0.85)); draw_rect(Rect2(0, size.y - 56, size.x, 56), Color(0.04, 0.045, 0.06, 0.85))
 		var f: Font = main.ui.display
 		draw_string(f, Vector2(40, 72), "VANCOUVER", HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color.WHITE)
-		draw_string(main.ui.body, Vector2(40, size.y - 30), "Wheel to zoom   Drag to move   M or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
+		draw_string(main.ui.body, Vector2(40, size.y - 30), "Click to set a waypoint   Wheel to zoom   Drag to move   M or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
 	else:
 		draw_arc(size * 0.5, size.x * 0.5 - 1.0, 0, TAU, 64, Color(0, 0, 0, 0.9), 3.0, true)
+	# GPS route in magenta, like the real thing; on the radar only the part inside the circle
+	if route.size() > 1:
+		var pts := PackedVector2Array(); var lim := size.x * 0.44
+		for q in route:
+			var s := _to_screen(q, here)
+			if not full and s.distance_to(size * 0.5) >= lim:
+				if pts.size() > 1: draw_polyline(pts, Color("#ff4fd8"), 3.0 if not full else 4.0, true)
+				pts = PackedVector2Array(); continue
+			pts.append(s)
+		if pts.size() > 1: draw_polyline(pts, Color("#ff4fd8"), 3.0 if not full else 4.0, true)
+	if waypoint != Vector2.INF: _dot(_to_screen(waypoint, here), Color("#ff4fd8"), 6.0)
 	# targets: mission markers yellow, thieves red, cops flashing red/blue
 	for m in A.mission.get("markers", []):
 		if is_instance_valid(m): _dot(_to_screen(Vector2(m.global_position.x, m.global_position.z), here), Color("#ffd23f"), 7.0)
