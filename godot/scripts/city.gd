@@ -20,6 +20,9 @@ const Y_PAINT := 0.10
 ## Low and mid-rise walls: concretes, whites, bricks, slates. Towers: Vancouver's teal, blue and smoked glass.
 const PALETTE := [Color("#c9ced3"), Color("#aeb5bc"), Color("#8f979f"), Color("#e4e7ea"), Color("#8e5446"), Color("#6d4038"),
 	Color("#5f6b75"), Color("#a7b6b9"), Color("#4a4f55"), Color("#b9c4cc"), Color("#9c6a5c"), Color("#d3d9de")]
+## Houses and walk-ups (under 12 m): West Coast siding, painted in muted heritage colours.
+const HOUSE := [Color("#5e7a8c"), Color("#7d8f6a"), Color("#a3593f"), Color("#c9b26a"), Color("#4f6b5a"), Color("#8c4a4a"),
+	Color("#6a7f99"), Color("#b8bcc0"), Color("#3f4f5f"), Color("#9a7a5a"), Color("#d9dcdf"), Color("#5a6a4a")]
 const TOWER := [Color("#4d7480"), Color("#5d7489"), Color("#3f5566"), Color("#6f8f97"), Color("#8197a8"), Color("#2f3d48"), Color("#567d7a")]
 
 var origin := Vector2.ZERO          # lat, lon of (0, 0)
@@ -55,7 +58,7 @@ func _key(x: float, z: float, size: float) -> Vector2i:
 
 func _ground() -> void:
 	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(20000, 20000)
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#6a6f68"); mat.roughness = 1.0; mat.metallic_specular = 0.1; p.material = mat
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#5c6166"); mat.roughness = 1.0; mat.metallic_specular = 0.1; p.material = mat
 	m.mesh = p; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	var body := StaticBody3D.new(); var s := CollisionShape3D.new(); s.shape = WorldBoundaryShape3D.new(); body.add_child(s); add_child(body)
 
@@ -172,7 +175,7 @@ func _roads(roads: Array) -> void:
 					if not _streets.has(k): _streets[k] = []
 					_streets[k].append(seg)
 				if kind in ["primary", "secondary", "tertiary", "residential"] and len > 20.0: _road_pts.append((a + b) * 0.5)
-	_chunked(walk, Color("#a3a7aa"))
+	_chunked(walk, Color("#7f8488"))
 	_chunked(asphalt, Color("#363a3e"))
 	_chunked(yellow, Color("#d9b23c"))
 	_chunked(white, Color("#e4e6e8"))
@@ -278,7 +281,7 @@ func _buildings(list: Array) -> void:
 		var k := _key(cx.x, cx.y, CHUNK)
 		if not chunks.has(k): chunks[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector3Array()]
 		var ch: Array = chunks[k]
-		var col: Color = (TOWER[pick % TOWER.size()] if h > 40.0 else PALETTE[pick % PALETTE.size()])
+		var col: Color = (TOWER[pick % TOWER.size()] if h > 40.0 else (HOUSE[pick % HOUSE.size()] if h < 12.0 else PALETTE[pick % PALETTE.size()]))
 		var verts: PackedVector3Array = ch[0]; var norms: PackedVector3Array = ch[1]; var cols: PackedColorArray = ch[2]; var uvs: PackedVector2Array = ch[3]; var coll: PackedVector3Array = ch[4]
 		var n0 := verts.size()
 		for i in poly.size():

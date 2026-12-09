@@ -17,6 +17,7 @@ const PINK := Color("#f2b8c6")
 const KEY := "res://assets/art/key-art.png"
 const ART := [
 	{"name": "Joshua, Coal Harbour", "tex": KEY, "region": Rect2(32, 32, 2000, 1120), "ink": 0.5},
+	{"name": "Dad, Kitsilano", "tex": "res://assets/art/dad.jpg", "ink": 0.35},
 	{"name": "Downtown", "tex": "res://assets/art/panel0.jpg", "ink": 0.9},
 	{"name": "The tail", "tex": KEY, "region": Rect2(2064, 32, 1104, 544), "ink": 0.5},
 	{"name": "Kits Beach", "tex": KEY, "region": Rect2(2064, 608, 1104, 544), "ink": 0.5},
@@ -55,8 +56,8 @@ const COMIC := """
 shader_type canvas_item;
 // Inks a picture like a comic panel: outlines from the edges, flat colour bands, halftone dots in the shadows.
 uniform float ink : hint_range(0.0, 1.0) = 0.8;
-uniform float levels = 6.0;
-uniform float dots = 0.4;
+uniform float levels = 12.0;
+uniform float dots = 0.12;
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void fragment() {
 	vec4 t = texture(TEXTURE, UV);
@@ -66,12 +67,12 @@ void fragment() {
 	float g = lum(texture(TEXTURE, UV + vec2(-o.x, o.y)).rgb), h = lum(texture(TEXTURE, UV + vec2(0.0, o.y)).rgb), i = lum(texture(TEXTURE, UV + vec2(o.x, o.y)).rgb);
 	float e = length(vec2(c + 2.0 * f + i - a - 2.0 * d - g, g + 2.0 * h + i - a - 2.0 * b - c));
 	float l = lum(t.rgb);
-	vec3 s = clamp(mix(vec3(l), t.rgb, 1.3) * 1.06, 0.0, 1.0);
+	vec3 s = clamp(mix(vec3(l), t.rgb, 0.92) * 1.12 + 0.03, 0.0, 1.0);  // gentle: no oversaturation, lifted shadows
 	s = floor(s * levels + 0.5) / levels;
 	vec2 p = FRAGCOORD.xy / 5.0; p = vec2(p.x - p.y, p.x + p.y) * 0.7071;
 	float dot_r = (1.0 - l) * 0.62;
 	s *= 1.0 - dots * 0.45 * (1.0 - smoothstep(dot_r - 0.06, dot_r, length(fract(p) - 0.5)));
-	s = mix(s, vec3(0.03, 0.03, 0.05), smoothstep(0.22, 0.5, e) * ink);
+	s = mix(s, vec3(0.06, 0.06, 0.08), smoothstep(0.3, 0.6, e) * ink * 0.55);
 	COLOR = vec4(s, COLOR.a);
 }
 """

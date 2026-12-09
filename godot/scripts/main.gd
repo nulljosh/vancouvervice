@@ -52,9 +52,10 @@ func _ready() -> void:
 	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/downtown.json")
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
-	city.build(JSON.parse_string(FileAccess.get_file_as_string(path)))
+	var map_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	city.build(map_data)
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
-	var props := preload("res://scripts/props.gd").new(); add_child(props); props.build(city)
+	var props := preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", [])
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
@@ -65,7 +66,8 @@ func _sky() -> void:
 	env = Environment.new(); var sky := Sky.new(); var mat := ProceduralSkyMaterial.new()
 	mat.sky_top_color = Color("#4f7fb5"); mat.sky_horizon_color = Color("#c4d4e4"); mat.ground_horizon_color = Color("#c4d4e4")
 	sky.sky_material = mat; env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 6.0; env.tonemap_exposure = 0.78
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 6.0; env.tonemap_exposure = 0.7
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.1; env.adjustment_saturation = 1.15
 	# Neutral fill so shaded streets read as daylight, not blue murk; the sky still tints it a little.
 	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; mat.ground_bottom_color = Color("#55595d"); mat.energy_multiplier = 1.1
@@ -178,12 +180,15 @@ func _unhandled_input(e: InputEvent) -> void:
 	elif e is InputEventMouseButton and e.pressed: _grab()
 	elif e.is_action_pressed("swap"): _become("Brian" if who == "Joshua" else "Joshua")
 
+var last_street := ""
+
 func _process(dt: float) -> void:
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if state == "play":
 		played += dt
-		var p := Vector2(player.global_position.x, player.global_position.z)
-		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), city.street(p)]
+		var st: String = city.street(action.here())   # the car's street while driving
+		if st != "": last_street = st
+		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Space jump   Click / F shoot   E car   Tab switch   Esc pause")
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 	if qa != "": (_demo(dt) if demo else _qa(dt))
@@ -284,8 +289,12 @@ func _demo(dt: float) -> void:
 		if not ok: set_meta("failed", true)
 	if qa_t < 4.0: return  # let the loading screen and opening play a little
 	if demo_t < 0.0:
-		new_game(); _become("Brian"); demo_t = 0.0; set_meta("p0", player.global_position)
-		check.call(who == "Brian" and not action.mission.is_empty(), "Dad's mission starts when you play as Dad")
+		var as_who := "Brian"; var ai := OS.get_cmdline_user_args().find("--as")
+		if ai >= 0: as_who = OS.get_cmdline_user_args()[ai + 1]
+		new_game(); _become(as_who); demo_t = 0.0
+		if action.mission.is_empty(): action.start_mission()
+		set_meta("p0", player.global_position)
+		check.call(who == as_who and not action.mission.is_empty(), "the mission starts as %s" % as_who)
 		return
 	demo_t += dt
 	var A: Node3D = action; var m: Dictionary = A.mission; var t := demo_t

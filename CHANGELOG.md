@@ -2,6 +2,18 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.2.0
+Police come for you: at two stars VPD cruisers with flashing red and blue lights and a siren spawn nearby and stay on your tail until the stars fade.
+The skyline you know: Harbour Centre, the Canada Place sails, the BC Place dome and Science World stand at their real spots, and the North Shore mountains with snow caps fill the north.
+Shop signs carry the real names of the businesses around you.
+New pedestrians made for the game: a woman in a yellow rain jacket and a guy in a toque and hoodie, walking and falling like the heroes.
+Kitsilano houses in West Coast heritage colours instead of white boxes; darker streets and more contrast all round.
+Dad gets his own loading-screen art, and the comic panels are softer: less saturated, lighter shadows.
+New story doc (docs/STORY.md): ten missions across three acts for Joshua and Dad.
+
+## 2.1.0
+Dad (Brian) is playable, with his own model and his first mission, Dad's Hard Drive: steal a car, hit the pawn shop on Granville, deal with the thieves and drive the drive home. Pedestrians, parked cars, shooting, wanted stars, a new icon and one download that picks the engine your computer can run.
+
 ## 2.0.0
 Free roam the whole Lower Mainland, on foot or in a car: Free Roam on the title screen starts you in Brookswood, and walking or driving off the edge of any town puts you on the big-road map, which runs from Tsawwassen and the North Shore out to Chilliwack and Harrison. Reach a town on it and you are on its real streets. T opens a go-anywhere menu.
 The heist plays start to finish: grab up to four MacBooks and Mac minis (Joshua snatches each one off the table), the bigger staffer plants himself in the glass doorway and you knock him down to get out, then two stars and a car chase. Dying on the getaway sends you back to try again.

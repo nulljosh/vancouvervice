@@ -3,8 +3,8 @@ extends Node3D
 ## wanted stars, and Dad's first mission ("Dad's Hard Drive"). main.gd owns flow; this owns everything on the street.
 ## Demo/QA: set `auto` (a Dictionary of fake inputs) to drive it without a keyboard.
 
-const PEDS := ["res://assets/joshua.glb"]  # the web build's ped models are Draco-compressed, which Godot can't import; tinted stand-ins for now
-const TINTS := [Color("#ffffff"), Color("#c9d6ff"), Color("#ffd9c2"), Color("#d6ffd9"), Color("#b8b8c4"), Color("#ffe9a8"), Color("#e2c4ff")]
+const PEDS := ["res://assets/peds/ped_f.glb", "res://assets/peds/ped_m.glb"]  # made for the game (Higgsfield/Meshy), same 24-bone rig as Joshua
+const ANIMS := "res://assets/joshua.glb"   # peds borrow his walk, run and fall clips
 const CAR := "res://assets/sedan.glb"
 const CAR_SCALE := 2.4
 const CAR_LIFT := 0.74        # sedan.glb's floor sits 0.308 below its origin
@@ -30,6 +30,8 @@ var flash: OmniLight3D
 var mission := {}             # step, pawn, garage, thieves, banner
 var banner := ""
 var banner_t := 0.0
+var cops: Array = []            # {node, v, h, bar_r, bar_b, siren, t}
+var _lib: AnimationLibrary
 var auto := {}                # demo inputs: move (Vector2), throttle, steer, shoot (bool), aim (Vector3)
 
 func _ready() -> void:
@@ -45,6 +47,8 @@ func _ready() -> void:
 func reset() -> void:
 	for p in peds: p.node.queue_free()
 	for c in cars: c.queue_free()
+	for c in cops: c.node.queue_free()
+	cops.clear()
 	peds.clear(); cars.clear(); car = null; car_v = 0.0; wanted = 0; kills = 0; mission = {}; banner = ""
 	engine.stop()
 
@@ -88,17 +92,21 @@ func _populate(dt: float) -> void:
 func add_ped(at: Vector2, role := "") -> Dictionary:
 	var n: Node3D = (load(PEDS[randi() % PEDS.size()]) as PackedScene).instantiate(); add_child(n)
 	n.global_position = Vector3(at.x, 0.0, at.y); n.scale = Vector3.ONE * randf_range(0.92, 1.06)
-	var tint: Color = TINTS[randi() % TINTS.size()]
 	var d := street_dir(at) * (1.0 if randf() < 0.5 else -1.0)
 	var ap: AnimationPlayer = null
 	var f := n.find_children("*", "AnimationPlayer", true, false)
 	if f.size():
 		ap = f[0]
+		if _lib == null:
+			var donor := (load(ANIMS) as PackedScene).instantiate()
+			_lib = (donor.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library("").duplicate(true); donor.free()
+		if ap.has_animation_library(""): ap.remove_animation_library("")
+		ap.add_animation_library("", _lib)
 		if ap.has_animation("Casual_Walk"): ap.get_animation("Casual_Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Casual_Walk"); ap.seek(randf() * 1.0, true)
 	for mi in n.find_children("*", "MeshInstance3D", true, false):  # same metallic-export fix the heroes get
 		for i in mi.get_surface_override_material_count():
 			var m = mi.mesh.surface_get_material(i)
-			if m is StandardMaterial3D: m = m.duplicate(); m.metallic = 0.0; m.roughness = 0.85; m.albedo_color = tint; mi.set_surface_override_material(i, m)
+			if m is StandardMaterial3D: m = m.duplicate(); m.metallic = 0.0; m.roughness = 0.85; mi.set_surface_override_material(i, m)
 	var p := {"node": n, "anim": ap, "dir": d, "speed": 1.2 + randf() * 0.4, "dead": false, "t": 0.0, "role": role}
 	if role == "thief":
 		var tag := MeshInstance3D.new(); var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.18; cone.height = 0.35
@@ -229,6 +237,53 @@ func _drive(dt: float) -> void:
 	h.yaw = lerp_angle(h.yaw, car_h, minf(1.0, 2.5 * dt))  # the camera settles in behind the car
 	engine.global_position = car.global_position; engine.pitch_scale = 0.7 + absf(car_v) / 18.0
 
+# --- police --------------------------------------------------------------------------------
+
+## Two stars and up, VPD cruisers come for you: lights, siren, and they stay on your bumper until the stars fade.
+func _police(dt: float) -> void:
+	var want := 0 if wanted < 2 else (1 if wanted < 4 else 2)
+	while cops.size() > want:
+		var c: Dictionary = cops.pop_back(); c.node.queue_free()
+	if cops.size() < want:
+		var spots: Array = city.road_points_near(here(), 110.0); spots.shuffle()
+		for q in spots:
+			if q.distance_to(here()) > 60.0: cops.append(_cruiser(q)); break
+	var tgt := hero().global_position
+	for c in cops:
+		var n: Node3D = c.node; c.t += dt
+		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
+		var off := angle_difference(c.h, atan2(-d.x, -d.z))
+		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
+		var top := 0.0 if dist < 7.0 else minf(27.0, dist * 0.8)
+		if absf(off) > 0.9: top = minf(top, 7.0)
+		c.v = move_toward(c.v, top, 12.0 * dt)
+		var fwd := Vector2(-sin(c.h), -cos(c.h)); var cur := Vector2(n.global_position.x, n.global_position.z); var nxt: Vector2 = cur + fwd * c.v * dt
+		if city.blocked(nxt + fwd * 2.3):
+			c.v = 2.0; c.h += signf(off if off != 0.0 else 1.0) * 2.5 * dt; nxt = cur
+		n.global_position = Vector3(nxt.x, 0, nxt.y); n.rotation.y = c.h
+		var on := fmod(c.t, 0.5) < 0.25
+		c.red.light_energy = 5.0 if on else 0.0; c.blue.light_energy = 0.0 if on else 5.0
+		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
+
+func _cruiser(q: Vector2) -> Dictionary:
+	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y)
+	var m: Node3D = (load(CAR) as PackedScene).instantiate(); m.scale = Vector3.ONE * CAR_SCALE; m.position.y = CAR_LIFT; m.rotation.y = CAR_TURN; n.add_child(m)
+	for mi in m.find_children("*", "MeshInstance3D", true, false):  # black-and-white paint
+		for i in mi.mesh.get_surface_count():
+			var bm = mi.mesh.surface_get_material(i)
+			if bm is StandardMaterial3D: bm = bm.duplicate(); bm.albedo_color = Color("#30343a"); mi.set_surface_override_material(i, bm)
+	var out := {"node": n, "v": 0.0, "h": 0.0, "t": randf()}
+	for k in 2:
+		var col := Color("#ff2a2a") if k == 0 else Color("#2a6bff")
+		var bar := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.5, 0.16, 0.3)
+		var bm2 := StandardMaterial3D.new(); bm2.albedo_color = col; bm2.emission_enabled = true; bm2.emission = col; bx.material = bm2; bar.mesh = bx
+		bar.position = Vector3(-0.28 if k == 0 else 0.28, 1.55, 0.1); n.add_child(bar)
+		var l := OmniLight3D.new(); l.light_color = col; l.omni_range = 14.0; l.position = bar.position + Vector3(0, 0.4, 0); n.add_child(l)
+		out["red" if k == 0 else "blue"] = l; out["red_m" if k == 0 else "blue_m"] = bm2
+	var s: AudioStreamOggVorbis = load("res://assets/audio/siren.ogg"); s.loop = true
+	var sp := AudioStreamPlayer3D.new(); sp.stream = s; sp.bus = "SFX"; sp.unit_size = 18.0; sp.volume_db = -6.0; n.add_child(sp); sp.play()
+	return out
+
 # --- Dad's mission -----------------------------------------------------------------------------
 
 ## Dad's Hard Drive: steal a car, drive down the street to Granville Pawn, deal with the two guys who pawned
@@ -324,6 +379,7 @@ func _physics_process(dt: float) -> void:
 	if wanted > 0:
 		wanted_t += dt
 		if wanted_t > 25.0: wanted -= 1; wanted_t = 0.0
+	_police(dt)
 	_mission(dt)
 
 func _unhandled_input(e: InputEvent) -> void:

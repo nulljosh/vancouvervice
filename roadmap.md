@@ -82,7 +82,7 @@ After the slice: fan out across graphics (street-level tile detail, lighting), s
 - [ ] Pawn shop on Granville, cash counter.
 - [ ] Ben and Alexandre as switchable MetaHumans (face scans).
 - [ ] Brian (Dad), Christine (Mom) and Sarah (sister) as MetaHumans from iPhone face scans (/face-scan), for the garage, dinner and dock scenes.
-- [ ] Missions 5 to 14 from docs/STORY.md.
+- [ ] Godot: mission table + step runner, then Seed Round, Burrard Bridge Rush Hour and Repo from docs/STORY.md; fail states after.
 - [ ] Mac .app release, splash and loading screen while the city streams in.
 - [ ] Windows .exe: package on a Windows PC or a rented cloud Windows GPU box (Unreal only packages Windows on Windows).
 
