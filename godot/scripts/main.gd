@@ -54,6 +54,7 @@ func _ready() -> void:
 	city = preload("res://scripts/city.gd").new(); add_child(city)
 	city.build(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
+	var props := preload("res://scripts/props.gd").new(); add_child(props); props.build(city)
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
@@ -64,7 +65,7 @@ func _sky() -> void:
 	env = Environment.new(); var sky := Sky.new(); var mat := ProceduralSkyMaterial.new()
 	mat.sky_top_color = Color("#4f7fb5"); mat.sky_horizon_color = Color("#c4d4e4"); mat.ground_horizon_color = Color("#c4d4e4")
 	sky.sky_material = mat; env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 6.0
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 6.0; env.tonemap_exposure = 0.78
 	# Neutral fill so shaded streets read as daylight, not blue murk; the sky still tints it a little.
 	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; mat.ground_bottom_color = Color("#55595d"); mat.energy_multiplier = 1.1
@@ -182,7 +183,8 @@ func _process(dt: float) -> void:
 	if state == "play":
 		played += dt
 		var p := Vector2(player.global_position.x, player.global_position.z)
-		ui.hud.text = "%s   %s%s\nW A S D move   Shift run   Space jump   Click/F shoot   E car   Tab switch   Esc pause" % [("Dad" if who == "Brian" else who).to_upper(), city.street(p), action.status()]
+		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), city.street(p)]
+		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Space jump   Click / F shoot   E car   Tab switch   Esc pause")
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 	if qa != "": (_demo(dt) if demo else _qa(dt))
 

@@ -73,6 +73,7 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 	skel = sks[0] if sks.size() else null
 	_materials()
 	_feet()
+	_gun()
 	if map.get("arms_down", false) and skel: _arm_fix()
 	if skel:
 		_hip = -1; _hands.clear(); body = {}
@@ -95,6 +96,20 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 		_play("idle")
 		anim.advance(0.0)
 	lift = 0.0; _ground_feet(1.0)
+
+## A pistol in the right hand: a dark slide and grip on a bone attachment.
+func _gun() -> void:
+	if not skel: return
+	var hand := -1
+	for i in skel.get_bone_count():
+		if skel.get_bone_name(i).to_lower() == "righthand": hand = i
+	if hand < 0: return
+	var at := BoneAttachment3D.new(); at.bone_idx = hand; skel.add_child(at)
+	var s := 1.0 / maxf(0.001, skel.global_transform.basis.get_scale().y)
+	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#101114"); mat.roughness = 0.5
+	var slide := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.035, 0.2, 0.05) * s; sm.material = mat; slide.mesh = sm; slide.position = Vector3(0, 0.16, 0.03) * s
+	var grip := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.032, 0.05, 0.11) * s; gm.material = mat; grip.mesh = gm; grip.position = Vector3(0, 0.09, -0.01) * s
+	at.add_child(slide); at.add_child(grip)
 
 ## Dad's model shares Joshua's 24-bone rig, so he borrows Joshua's whole clip library (walk, run, jump, shoot).
 func _borrow_anims(path: String) -> void:

@@ -26,6 +26,7 @@ var origin := Vector2.ZERO          # lat, lon of (0, 0)
 var _blocks := {}                   # Vector2i -> Array[PackedVector2Array]
 var _streets := {}                  # Vector2i -> Array[[Vector2, Vector2, String]]
 var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2]], drivable centrelines
+var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the kerb, every 16 m, clear of junctions: for trees and lamps
 var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spawns and parked cars
 var _wall_mat: ShaderMaterial
 var _flat_mat: StandardMaterial3D
@@ -33,7 +34,7 @@ var stats := {}
 
 func clear() -> void:
 	for c in get_children(): c.queue_free()
-	_blocks.clear(); _streets.clear(); _road_pts.clear(); _drive.clear(); stats.clear()
+	_blocks.clear(); _streets.clear(); _road_pts.clear(); kerb_pts = PackedVector2Array(); _drive.clear(); stats.clear()
 
 func build(d: Dictionary) -> void:
 	clear()
@@ -139,6 +140,15 @@ func _roads(roads: Array) -> void:
 			var len := a.distance_to(b)
 			if len < 0.1: continue
 			var dir := (b - a) / len; var nrm := dir.orthogonal()
+			if not foot and kind != "service":
+				for j in int(len / 16.0):
+					var c := a + dir * (j + 0.5) * 16.0; var clear := true
+					var ck := _key(c.x, c.y, 25.0)
+					for ox in [-1, 0, 1]:
+						for oy in [-1, 0, 1]:
+							for jp in junc.get(ck + Vector2i(ox, oy), []):
+								if c.distance_to(jp) < 14.0: clear = false
+					if clear: kerb_pts.append(c + nrm * (hw + 1.1)); kerb_pts.append(c - nrm * (hw + 1.1))
 			if foot:
 				_quad(walk, a + nrm * hw, b + nrm * hw, b - nrm * hw, a - nrm * hw, Y_WALK)
 			else:

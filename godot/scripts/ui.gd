@@ -81,6 +81,10 @@ var display: Font
 var body: SystemFont
 var hud: Label
 var toast: Label
+var stars: Label
+var goal: Label
+var big: Label
+var keys: Label
 var mode := ""
 var screen: Control
 var _intro: Tween
@@ -98,8 +102,25 @@ func _ready() -> void:
 	_tip = randi() % TIPS.size()
 	hud = _label("", 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT); hud.position = Vector2(24, 18)
 	hud.add_theme_constant_override("outline_size", 6); hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, .8)); hud.visible = false; add_child(hud)
+	hud.add_theme_font_override("font", display); hud.add_theme_font_size_override("font_size", 26)
+	stars = _label("", 40, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_RIGHT, display); stars.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); stars.offset_left = -420; stars.offset_right = -24; stars.offset_top = 12
+	goal = _label("", 26, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
+	big = _label("", 76, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_CENTER, display); big.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); big.offset_top = 150
+	keys = _label("", 14, Color(1, 1, 1, .7)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
+	for l in [stars, goal, big, keys]:
+		l.add_theme_constant_override("outline_size", 8); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, .85)); l.visible = false; add_child(l)
 	toast = _label("", 18, PAPER); toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.modulate.a = 0; add_child(toast)
 	get_viewport().size_changed.connect(func(): if mode == "title": title(_title_text))
+
+## In-game HUD: wanted stars top right, the objective along the bottom, mission banners across the middle.
+func street_hud(wanted: int, objective: String, banner: String, hint: String) -> void:
+	var on := hud.visible
+	for l in [stars, goal, big, keys]: l.visible = on
+	stars.text = "★".repeat(wanted) if wanted > 0 else ""
+	goal.text = objective; keys.text = hint
+	var parts := banner.split("\n")
+	big.text = parts[0] if banner != "" else ""
+	if parts.size() > 1 and banner != "": goal.text = parts[1]
 
 # --- pieces ---------------------------------------------------------------
 
