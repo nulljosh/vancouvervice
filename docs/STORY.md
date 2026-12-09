@@ -26,8 +26,7 @@ a cruiser for 3 s. Retry puts you back at the mission's yellow marker.
 
 ## Step vocabulary
 
-Every step below is one of these. Types 1 to 6 exist in `action.gd` today (hard-coded for Dad's Hard Drive);
-types 7 to 12 are new and costed in the feature table.
+Every step below is one of these. Types 1 to 9 run on the step runner in `action.gd` (`MISSIONS`); 10 to 12 are new and costed in the feature table.
 
 | # | Step | Done when | Today |
 |---|---|---|---|
@@ -35,11 +34,11 @@ types 7 to 12 are new and costed in the feature table.
 | 2 | `drive_to(at, r)` | in a car within r of `at` (slow, for parking) | yes |
 | 3 | `kill(n, at)` | n red-tagged peds spawned near `at` are dead | yes, idle targets |
 | 4 | `pickup(at)` | on foot within 2.2 m of a spinning prop | yes |
-| 5 | `walk_to(at, r)` | on foot within r of `at` | trivial |
+| 5 | `walk_to(at, r)` | on foot within r of `at` | yes |
 | 6 | `stars(n)` | wanted is set to n (cops spawn at 2+) | yes (`crime`) |
-| 7 | `lose_stars` | wanted back to 0 | trivial check |
-| 8 | `timer(s)` | wraps a step; fail at 0 | new |
-| 9 | `hold(at, s)` | stay inside the marker for s seconds | new |
+| 7 | `lose_stars` | wanted back to 0 | yes |
+| 8 | `timer(s)` | wraps a step; fail at 0 | yes (`time` on any step) |
+| 9 | `hold(at, s)` | stay inside the marker for s seconds | yes |
 | 10 | `chase(target)` | reach a fleeing car / runner / gull | new |
 | 11 | `tail(target, min, max)` | stay between min and max metres until it parks | new |
 | 12 | `switch(hero)` | control passes to the other hero mid-mission | new |

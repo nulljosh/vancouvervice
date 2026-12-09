@@ -8,7 +8,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - `city.gd`: turns `data/downtown.json` into ground, water, parks, lots, roads with sidewalks and paint, and chunked building meshes with collision. Answers `blocked(p)`, `street(p)`, `open_spot(p)`, `road_points_near(p, r)`.
 - `building.gdshader`: procedural facades (windows, shopfronts, cornices) from world position. No textures.
 - `props.gd`: MultiMesh trees and lamps, landmarks (Harbour Centre, Canada Place, BC Place, Science World), North Shore mountains, real shop signs from `pois`, clouds and gulls. `props.at(lat, lon)` converts to map metres.
-- `action.gd`: everything on the street. Pedestrians, parked cars, driving, pistol, wanted stars, VPD cruisers, and Dad's mission (`mission.step` 0 to 6). The `auto` dict fakes input for the demo.
+- `action.gd`: everything on the street. Pedestrians, parked cars, driving, pistol, wanted stars, VPD cruisers, and the missions: a `MISSIONS` data table and one step runner (`run_mission`, `_mission`, `_enter`). The `auto` dict fakes input for the demo.
 - `player.gd`: the hero CharacterBody3D. Camera rig (SpringArm), `wear()` a GLB, foot grounding, arm fix, pistol on the hand bone. Static helpers `curb()` and `face_open()`.
 - `aim.gd`: SkeletonModifier3D that lays a two-handed pistol stance over any clip.
 - `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader.

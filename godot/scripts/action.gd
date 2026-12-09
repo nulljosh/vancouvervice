@@ -1,6 +1,6 @@
 extends Node3D
 ## Street action: pedestrians on the sidewalks, parked cars you can jack (E) and drive, a pistol (click or F),
-## wanted stars, and Dad's first mission ("Dad's Hard Drive"). main.gd owns flow; this owns everything on the street.
+## wanted stars, and the missions (a data table and one step runner, see MISSIONS). main.gd owns flow; this owns everything on the street.
 ## Demo/QA: set `auto` (a Dictionary of fake inputs) to drive it without a keyboard.
 
 const PEDS := ["res://assets/peds/ped_f.glb", "res://assets/peds/ped_m.glb"]  # made for the game (Higgsfield/Meshy), same 24-bone rig as Joshua
@@ -27,7 +27,7 @@ var spawn_t := 0.0
 var shot_snd: AudioStreamPlayer3D
 var engine: AudioStreamPlayer3D
 var flash: OmniLight3D
-var mission := {}             # step, pawn, garage, thieves, banner
+var mission := {}             # def, step, at (named places), markers, thieves, car, prop, left, held, fails, passed
 var banner := ""
 var banner_t := 0.0
 var cops: Array = []            # {node, v, h, bar_r, bar_b, siren, t}
@@ -45,6 +45,7 @@ func _ready() -> void:
 	var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("shoot", mb)
 
 func reset() -> void:
+	end_mission()
 	for p in peds: p.node.queue_free()
 	for c in cars: c.queue_free()
 	for c in cops: c.node.queue_free()
@@ -177,6 +178,7 @@ func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	for c in cops: c.node.queue_free()
 	cops.clear()
 	_say(title, sub)
+	if not step().is_empty() and title in mission.def.get("fail", []): _fail(title)
 
 func crime(stars: int) -> void:
 	wanted = mini(5, wanted + stars); wanted_t = 0.0
@@ -314,28 +316,142 @@ func _cruiser(q: Vector2) -> Dictionary:
 	var sp := AudioStreamPlayer3D.new(); sp.stream = s; sp.bus = "SFX"; sp.unit_size = 18.0; sp.volume_db = -6.0; n.add_child(sp); sp.play()
 	return out
 
-# --- Dad's mission -----------------------------------------------------------------------------
+# --- missions ----------------------------------------------------------------------------------
 
-## Dad's Hard Drive: steal a car, drive down the street to Granville Pawn, deal with the two guys who pawned
-## his drive, bring it back to the garage. The pawn shop sits straight down Dad's own street, so the route is clear.
-func start_mission() -> void:
-	var g := here(); var dir := street_dir(g)
-	var road: Vector2 = city.open_spot(g)
-	var best := road; var far := 0.0
-	for sgn in [1.0, -1.0]:
-		var p := road
-		for i in 50:
-			var n: Vector2 = p + dir * sgn * 5.0
-			if city.blocked(n): break
-			p = n
-		if p.distance_to(road) > far: far = p.distance_to(road); best = p
-	mission = {"step": 0, "garage": road, "pawn": best, "markers": []}
-	if far < 60.0: mission.pawn = road + dir * 120.0
-	var to_pawn: Vector2 = (mission.pawn - road).normalized()
-	var mc := add_car(road, to_pawn); mc.global_position = Vector3(road.x, 0, road.y); mc.rotation.y = atan2(-to_pawn.x, -to_pawn.y)  # in the lane, nose toward the pawn shop
-	mission.car = mc
-	_marker(mission.pawn)
-	_say("DAD'S HARD DRIVE", "Someone pawned Dad's hard drive. Get it back.")
+## Missions are data, and one runner walks their steps. Places are named once, when the mission starts:
+## "here" (the street spot where you stand), "down_street" (straight down that street to the first building, 60 m
+## or more, else 120 m), or [x, z] in map metres. Step types (the docs/STORY.md vocabulary):
+##   steal       you're in a car ("this": true means it has to be the mission car)
+##   drive_to    within r of at, slower than "slow" m/s if given
+##   walk_to     on foot within r of at
+##   kill        n red-tagged targets at "at" are down; they show up once you're within 30 m, and drop a prop
+##   pickup      on foot within 2.2 m of the dropped prop
+##   stars       wanted goes up to n
+##   lose_stars  wanted is back to 0
+##   hold        stay within r of at for s seconds; stepping out resets it
+## Any step can add "time" (seconds to finish it, or MISSION FAILED and back to step one), "say" ([title, sub],
+## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
+const MISSIONS := {
+	"dads_drive": {
+		"title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
+		"places": {"garage": "here", "pawn": "down_street"},
+		"car": ["garage", "pawn"],   # a car waits at the garage, nose toward the pawn shop
+		"reward": 500, "passed": "Dad's hard drive is home",
+		"steps": [
+			{"type": "steal", "text": "Steal a car (E)"},
+			{"type": "drive_to", "at": "pawn", "r": 14.0, "text": "Drive to Granville Pawn (yellow marker)"},
+			{"type": "kill", "at": "pawn", "n": 2, "text": "Take out the two guys who pawned it (red tags)", "say": ["GRANVILLE PAWN", "There they are."]},
+			{"type": "pickup", "at": "drop", "text": "Pick up Dad's hard drive", "say": ["THEY'RE DOWN", "Grab the drive."]},
+			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Dad's drive. Now get it home."]},
+			{"type": "drive_to", "at": "garage", "r": 12.0, "slow": 3.0, "text": "Bring it home to the garage"},
+		],
+	},
+}
+
+func start_mission(id := "dads_drive") -> void:
+	run_mission(MISSIONS[id])
+
+func run_mission(def: Dictionary) -> void:
+	end_mission()
+	var home: Vector2 = city.open_spot(here())
+	var at := {}
+	for k in def.get("places", {}): at[k] = _place(def.places[k], home)
+	mission = {"def": def, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": 0}
+	if def.has("car"):
+		var a: Vector2 = at[def.car[0]]; var b: Vector2 = at[def.car[1]]; var d := (b - a).normalized()
+		var mc := add_car(a, d); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
+		mission.car = mc
+	_enter(0)
+	_say(def.title, def.get("sub", ""))
+
+func _place(spec, home: Vector2) -> Vector2:
+	if spec is Array: return city.open_spot(Vector2(spec[0], spec[1]))
+	if spec == "down_street":
+		var dir := street_dir(here()); var best := home; var far := 0.0
+		for sgn in [1.0, -1.0]:
+			var p := home
+			for i in 50:
+				var n: Vector2 = p + dir * sgn * 5.0
+				if city.blocked(n): break
+				p = n
+			if p.distance_to(home) > far: far = p.distance_to(home); best = p
+		return best if far >= 60.0 else home + dir * 120.0
+	return home
+
+## Clears the mission and everything it put in the street (the mission car stays, as an ordinary parked car).
+func end_mission() -> void:
+	if mission.is_empty(): return
+	for m in mission.get("markers", []):
+		if is_instance_valid(m): m.queue_free()
+	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.queue_free()
+	for t in mission.get("thieves", []):
+		if not t.dead: t.node.queue_free(); peds.erase(t)
+	mission = {}
+
+## The step you're on, or {} with no mission or once it's passed.
+func step() -> Dictionary:
+	if mission.is_empty() or mission.get("passed", false): return {}
+	return mission.def.steps[mission.step]
+
+## Where the current step wants you, or Vector2.INF.
+func goal() -> Vector2:
+	var st := step()
+	if st.is_empty(): return Vector2.INF
+	return mission.at.get(st.get("at", ""), Vector2.INF)
+
+func _enter(i: int) -> void:
+	mission.step = i; mission.held = 0.0
+	var steps: Array = mission.def.steps
+	if i >= steps.size():
+		mission.passed = true; mission.left = -1.0
+		var pay: int = mission.def.get("reward", 0); main.cash += pay
+		for m in mission.markers: m.queue_free()
+		mission.markers = []
+		_say("MISSION PASSED", ("+%s   " % main.ui.dollars(pay) if pay > 0 else "") + mission.def.get("passed", ""))
+		return
+	var st: Dictionary = steps[i]
+	mission.left = float(st.get("time", -1.0))
+	match st.type:
+		"stars": crime(maxi(0, int(st.n) - wanted))
+		"kill": _spawn_targets(st)
+		"pickup":
+			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y))
+	var to := Vector2.INF  # the marker goes on the next place you need to be
+	for j in range(i, steps.size()):
+		var s: Dictionary = steps[j]
+		if s.has("at") and mission.at.has(s.at): to = mission.at[s.at]; break
+	if to != Vector2.INF: _marker(to)
+	else:
+		for m in mission.markers: m.queue_free()
+		mission.markers = []
+	if st.has("say"): _say(st.say[0], st.say[1])
+
+func _complete(st: Dictionary) -> void:
+	match st.type:
+		"kill":
+			var last: Vector3 = mission.thieves[-1].node.global_position
+			mission.at["drop"] = Vector2(last.x, last.z); mission.erase("thieves")
+		"pickup":
+			if mission.has("prop"): mission.prop.queue_free(); mission.erase("prop")
+	_enter(mission.step + 1)
+
+## Out of time, washed out or booked: MISSION FAILED, and it starts over from step one with the same places.
+func _fail(why: String) -> void:
+	var def: Dictionary = mission.def; var at: Dictionary = mission.at; var mc = mission.get("car"); var fails: int = mission.fails + 1
+	end_mission()
+	at.erase("drop")
+	mission = {"def": def, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails}
+	if mc != null and is_instance_valid(mc): mission.car = mc
+	_enter(0)
+	_say("MISSION FAILED", why)
+
+func _spawn_targets(st: Dictionary) -> void:
+	if mission.has("thieves"): return
+	var c: Vector2 = mission.at[st.at]
+	mission.thieves = []
+	for k in int(st.get("n", 1)):
+		var s: Vector2 = preload("res://scripts/player.gd").curb(city, c + street_dir(c) * (2.0 + k * 2.5))
+		mission.thieves.append(add_ped(s, "thief"))
 
 func _marker(at: Vector2) -> void:
 	for m in mission.get("markers", []): m.queue_free()
@@ -349,42 +465,44 @@ func _say(title: String, sub: String) -> void:
 
 func objective() -> String:
 	if mission.is_empty(): return ""
-	return ["Steal a car (E)", "Drive to Granville Pawn (yellow marker)", "Take out the two guys who pawned it (red tags)", "Pick up Dad's hard drive", "Get back in the car (E)", "Bring it home to the garage", "MISSION PASSED"][mission.step]
+	if mission.get("passed", false): return "MISSION PASSED"
+	var st := step(); var s: String = st.get("text", st.type)
+	if st.type == "hold": s += "  %ds" % ceili(float(st.s) - float(mission.held))
+	var left: float = mission.left
+	if left >= 0.0: s += "   %d:%02d" % [floori(ceilf(left) / 60.0), int(ceilf(left)) % 60]
+	return s
 
 func _mission(dt: float) -> void:
-	if mission.is_empty(): return
-	var pos := Vector2(hero().global_position.x, hero().global_position.z)
-	match mission.step:
-		0:
-			if car: mission.step = 1
-		1:
-			if pos.distance_to(mission.pawn) < 30.0 and not mission.has("thieves"):  # they're waiting outside before you pull up
-				mission.thieves = []
-				for k in 2:
-					var s: Vector2 = preload("res://scripts/player.gd").curb(city, mission.pawn + street_dir(mission.pawn) * (2.0 + k * 2.5))
-					mission.thieves.append(add_ped(s, "thief"))
-			if pos.distance_to(mission.pawn) < 14.0 and mission.has("thieves"): mission.step = 2; _say("GRANVILLE PAWN", "There they are.")
-		2:
-			var left := 0; var last := Vector3.ZERO
-			for t in mission.thieves:
-				if not t.dead: left += 1
-				last = t.node.global_position
-			if left == 0:
-				mission.step = 3; mission.drive = Vector2(last.x, last.z); _drive_prop(last); _marker(mission.drive)
-				_say("THEY'RE DOWN", "Grab the drive.")
-		3:
-			if car == null and pos.distance_to(mission.drive) < 2.2:
-				mission.step = 4; mission.prop.queue_free(); _marker(mission.garage); _say("GOT IT", "Dad's drive. Now get it home.")
-		4:
-			if car: mission.step = 5
-		5:
-			if pos.distance_to(mission.garage) < 12.0 and absf(car_v) < 3.0:
-				mission.step = 6; main.cash += 500
-				for m in mission.markers: m.queue_free()
-				mission.markers = []; _say("MISSION PASSED", "+$500   Dad's hard drive is home")
+	var st := step()
+	if st.is_empty(): return
+	var pos := here()
+	var steps: Array = mission.def.steps
+	for j in [mission.step, mission.step + 1]:  # targets wait outside before you pull up
+		if j < steps.size() and steps[j].type == "kill" and not mission.has("thieves") and pos.distance_to(mission.at[steps[j].at]) < 30.0: _spawn_targets(steps[j])
+	if mission.left >= 0.0:
+		mission.left -= dt
+		if mission.left <= 0.0: _fail("Out of time"); return
+	var at: Vector2 = mission.at.get(st.get("at", ""), Vector2.INF)
+	var done := false
+	match st.type:
+		"steal": done = car != null and (not st.get("this", false) or car == mission.get("car"))
+		"drive_to": done = pos.distance_to(at) < float(st.r) and absf(car_v) < float(st.get("slow", INF))
+		"walk_to": done = car == null and pos.distance_to(at) < float(st.r)
+		"kill":
+			var ts: Array = mission.get("thieves", [])
+			done = ts.size() > 0
+			for t in ts:
+				if not t.dead: done = false
+		"pickup": done = car == null and pos.distance_to(at) < 2.2
+		"stars": done = wanted >= int(st.n)
+		"lose_stars": done = wanted == 0
+		"hold":
+			mission.held = mission.held + dt if pos.distance_to(at) < float(st.r) else 0.0
+			done = mission.held >= float(st.s)
+	if done: _complete(st)
 
-## The drive itself: a small black box with a blue light, spinning where the thieves dropped it.
-func _drive_prop(at: Vector3) -> void:
+## A prop to pick up: a small black box with a blue light, spinning where the last target fell.
+func _prop(at: Vector3) -> void:
 	var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.42, 0.1, 0.3)
 	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#15161a"); mat.emission_enabled = true; mat.emission = Color("#3aa0ff"); mat.emission_energy_multiplier = 1.5
 	bx.material = mat; m.mesh = bx; add_child(m); m.global_position = at + Vector3(0, 0.9, 0); mission.prop = m

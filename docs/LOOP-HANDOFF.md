@@ -3,9 +3,9 @@
 ## What the loop is
 The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and opens the Unreal build on Apple Silicon Macs with 16 GB or more (`godot/scripts/engine_pick.gd`). Phones get the three.js browser game (`site/play.html`). Each pass closes one gap between the Godot game and GTA V, proves it headless, records a video, and ships a release.
 
-## Where things stand (v2.3.2 released, all committed)
+## Where things stand (v2.4.0 released, step runner on main)
 - Two heroes on Tab: Joshua (downtown) and Dad (Brian, Kitsilano, Higgsfield/Meshy model). Walk, run, jump, shoot, steal and drive cars, wanted stars, VPD cruisers that chase.
-- One mission: Dad's Hard Drive (`godot/scripts/action.gd`). The story for ten more is in `docs/STORY.md`.
+- One mission, Dad's Hard Drive, as data in `action.MISSIONS` run by a generic step runner. The story for ten more is in `docs/STORY.md`.
 - The city is built from `site/data/downtown.json`: buildings in heritage house colours and tower glass, roads, parks, water, MultiMesh trees and lamps (`props.gd`), Harbour Centre, Canada Place, BC Place, Science World, North Shore mountains, real shop signs, clouds and gulls.
 - HUD: radar minimap and full-screen map on M (`minimap.gd`), objective, banners, stars, crosshair. Settings cover mouse, invert, FOV, camera distance, minimap, view distance, shadows, audio and full screen.
 - Camera: over-the-shoulder aim on right-click, look back on C, speed FOV, gamepad look. Shooting uses `aim.gd`, a SkeletonModifier3D that raises both arms down the aim line over the walk or idle.
@@ -23,11 +23,9 @@ GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F. Strong: real map, two heroes, a full missi
 ## Next, in order
 Full ranking (13 items) is in roadmap.md "Godot next, in order"; the reasons and the genre research are in `docs/GAP-MATRIX.md`.
 1. (done, v2.4.0) Cash, health, BOOKED, GPS.
-2. Health and WASHED OUT: health on the HUD, damage, respawn at VGH or the mission marker with a cash fee.
-3. BOOKED: at 2+ stars, on foot within 8 m of a stopped cruiser for 3 s, respawn at VPD on Cambie, lose some cash.
-4. Waypoints on the big map with a GPS route on the radar; missions reuse it.
-5. Mission table and step runner in `action.gd` (Dad's Hard Drive moved onto it unchanged), plus `timer`, `lose_stars`, `hold`.
-6. Seed Round, then Burrard Bridge, Rush Hour, then Repo, on the runner.
+2. (done) Mission table and step runner: `action.MISSIONS`, Dad's Hard Drive on data steps, plus `walk_to`, `stars`, `lose_stars`, `hold` and a `time` limit on any step. See docs/GODOT-ARCHITECTURE.md "The step runner".
+3. Seed Round (Joshua) on the runner, then Burrard Bridge, Rush Hour, then Repo. Each a `MISSIONS` entry; `--demo` plays steps by type.
+4. Traffic, then police tiers, then guns and fists.
 
 ## Restart prompt
 ```

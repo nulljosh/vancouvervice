@@ -307,12 +307,28 @@ func _qa(dt: float) -> void:
 		for i in 4: action._police(1.0)
 		var bv := Vector2(player.global_position.x, player.global_position.z)
 		check.call(action.wanted == 0 and cash == 200 and bv.distance_to(action.VPD) < 150.0, "BOOKED next to a stopped cruiser: VPD on Cambie, -$200 (%.0f m)" % bv.distance_to(action.VPD))
+		_qa_runner(check)
 		var tris := 0; var meshes := 0
 		for c in city.get_children():
 			if c is MeshInstance3D and c.mesh is ArrayMesh: meshes += 1; tris += c.mesh.surface_get_array_len(0) / 3
 		print("BENCH meshes ", meshes, " triangles ", tris, " mem ", int(OS.get_static_memory_usage() / 1048576.0), " MB, frame ", "%.2f" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), " ms process")
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
 		get_tree().quit(1 if has_meta("failed") else 0)
+
+## The mission runner's newer steps on a throwaway mission: hold, stars, lose_stars, and a timer that runs out.
+func _qa_runner(check: Callable) -> void:
+	var A: Node3D = action; var me: Vector2 = A.here()
+	A.run_mission({"title": "QA", "places": {"spot": "here", "far": [me.x + 900.0, me.y]}, "steps": [
+		{"type": "hold", "at": "spot", "r": 30.0, "s": 1.0, "text": "Hold the spot"},
+		{"type": "stars", "n": 2}, {"type": "lose_stars"},
+		{"type": "walk_to", "at": "far", "r": 5.0, "time": 0.5, "text": "Run"}]})
+	A._mission(0.6); check.call(A.mission.step == 0 and A.objective() == "Hold the spot  1s", "hold counts down in the objective (%s)" % A.objective())
+	A._mission(0.6); check.call(A.mission.step == 1, "hold: 1 s inside the marker finishes the step")
+	A._mission(0.1); check.call(A.wanted >= 2 and A.mission.step == 2, "stars step raises the wanted level (%d)" % A.wanted)
+	A._mission(0.1); check.call(A.mission.step == 2, "lose_stars waits while you're wanted")
+	A.wanted = 0; A._mission(0.1); check.call(A.mission.step == 3 and A.objective() == "Run   0:01", "lose_stars passes at zero stars, timer shows (%s)" % A.objective())
+	A._mission(0.3); A._mission(0.3); check.call(A.mission.fails == 1 and A.mission.step == 0 and A.banner.begins_with("MISSION FAILED"), "timer runs out: MISSION FAILED, back to step one")
+	A.end_mission(); check.call(A.mission.is_empty(), "end_mission clears it")
 
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
@@ -366,34 +382,36 @@ func _demo(dt: float) -> void:
 		return d.length()
 	var stop := func(): Input.action_release("forward"); Input.action_release("run")
 	A.auto.erase("shoot")
+	var st: Dictionary = A.step(); var typ: String = "passed" if m.get("passed", false) else st.get("type", "")
+	var seen: Array = get_meta("seen", [])
+	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)
 	if t < 3.5:
 		Input.action_press("forward"); Input.action_press("run")
 	elif t < 8.0:
 		stop.call()
 		var p = nearest.call("")
 		if p != null: aim_at.call(p)
-	elif m.step == 0:
+	elif typ == "steal":
 		if not has_meta("jacked"):
 			set_meta("jacked", true); check.call(A.kills >= 1, "Dad shoots people (%d down)" % A.kills)
 			check.call(A.wanted >= 1, "the cops notice (%d stars)" % A.wanted)
 		if run_to.call(m.car.global_position) < 3.5: stop.call(); A.auto.use = true
-	elif m.step == 1 and A.car: steer_to.call(m.pawn)
-	elif m.step == 2:
+	elif typ == "drive_to" and A.car: steer_to.call(A.goal())
+	elif typ == "kill":
 		A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
 		if A.car and absf(A.car_v) < 1.0: A.auto.use = true
 		elif not A.car:
 			var p = nearest.call("thief")
 			if p != null: aim_at.call(p)
-	elif m.step == 3:
+	elif typ == "pickup":
 		if A.car: A.auto.use = true
-		else: run_to.call(Vector3(m.drive.x, 0, m.drive.y))
-	elif m.step == 4:
-		if run_to.call(m.car.global_position) < 3.5: stop.call(); A.auto.use = true
-	elif m.step == 5 and A.car: steer_to.call(m.garage)
-	elif m.step == 6 and not has_meta("done"):
+		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))
+	elif typ == "passed" and not has_meta("done"):
 		set_meta("done", t); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
 	if has_meta("done") and t - get_meta("done") > 3.0 or t > 120.0:
-		check.call(m.get("step", 0) == 6, "MISSION PASSED: Dad's Hard Drive (%.0f s)" % t)
+		var n: int = A.MISSIONS.dads_drive.steps.size()
+		check.call(m.get("passed", false), "MISSION PASSED: Dad's Hard Drive (%.0f s)" % t)
+		check.call(get_meta("seen", []) == range(n + 1), "the runner took every step in order (%s)" % str(get_meta("seen", [])))
 		check.call(cash >= 500, "mission pays $500 (cash $%d)" % cash)
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
 		check.call(player.global_position.distance_to(get_meta("p0")) < 40.0, "Dad drove the drive home")

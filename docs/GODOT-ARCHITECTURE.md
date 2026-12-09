@@ -72,28 +72,32 @@ The player and the camera collide with the real building chunks (physics). Peds,
 
 ## Missions
 
-### The step machine today
-`action.mission` is a Dictionary: `step`, `garage`, `pawn`, `car`, `markers`, and later `thieves`, `drive`, `prop`. `start_mission()` sets it up and `_mission(dt)` advances it every physics frame with a `match` on `step`:
+### The step runner
+Missions are data: `action.MISSIONS` maps an id to `{title, sub, places, car, reward, passed, fail, steps}`. `start_mission(id)` (default `dads_drive`) or `run_mission(def)` resolves the named places once, parks the mission car if `car: [from, to]` is set, and enters step 0. `_mission(dt)` checks the current step every physics frame; `_complete()` does the step's after-work, `_enter()` sets up the next one: marker on the next step that has an `at`, targets, prop, timer, and the step's `say` banner. Past the last step: MISSION PASSED, `reward` added to cash.
 
-| step | objective text | advances when |
-|---|---|---|
-| 0 | Steal a car (E) | `car != null` |
-| 1 | Drive to Granville Pawn | within 30 m: two `thief` peds spawn on the curb; within 14 m: step 2 |
-| 2 | Take out the two guys | both thieves dead: drop the drive prop, move the marker |
-| 3 | Pick up Dad's hard drive | on foot within 2.2 m of the prop |
-| 4 | Get back in the car (E) | `car != null` |
-| 5 | Bring it home to the garage | within 12 m of the garage at under 3 m/s |
-| 6 | MISSION PASSED | end |
+`action.mission` holds `def`, `step`, `at` (place name to Vector2), `markers`, `thieves`, `car`, `prop`, `left` (timer), `held` (hold), `fails`, `passed`. The radar reads `markers` and `thieves`. `step()` gives the current step dict, `goal()` its place, `objective()` its text plus any countdown.
 
-Helpers: `_marker(at)` (a tall translucent yellow cylinder, one at a time), `_say(title, sub)` (banner for 4 s), `add_ped(at, "thief")` (a red cone overhead, stands idle), `_drive_prop(at)` (a spinning black box with a blue light), `objective()` (the text list above, indexed by step). The garage is the curb spot near Dad's spawn. The pawn shop is placed by walking straight down Dad's street until a building blocks it (at least 60 m, else 120 m along the street).
+Places: `"here"` (open spot where the hero stands), `"down_street"` (straight down that street to the first building, 60 m or more, else 120 m), or `[x, z]` map metres. `kill` sets `"drop"` where the last target fell.
+
+| step | done when |
+|---|---|
+| `steal` | in a car (`"this": true`: the mission car) |
+| `drive_to` | within `r` of `at`, under `slow` m/s if given |
+| `walk_to` | on foot within `r` of `at` |
+| `kill` | `n` red-tagged targets at `at` are down (they spawn within 30 m, or on entering the step) |
+| `pickup` | on foot within 2.2 m of the prop at `at` (usually `"drop"`) |
+| `stars` | wanted reaches `n` (raised on entry) |
+| `lose_stars` | wanted is 0 |
+| `hold` | `s` seconds in a row within `r` of `at` |
+
+Any step can take `time` (seconds; at zero MISSION FAILED and the mission restarts from step 0 with the same places), `say` ([title, sub] on entry) and `text`. A mission's `fail` list (`"WASHED OUT"`, `"BOOKED"`) fails it on those respawns. `end_mission()` clears markers, prop and live targets.
 
 ### Adding a mission
-The plan in `docs/STORY.md` (feature F0) is to replace the hard-coded `match` with data. Until then:
-1. Write the mission as steps from the STORY.md vocabulary (`steal`, `drive_to`, `kill`, `pickup`, `walk_to`, `stars`, ...).
-2. Preferred: add a `MISSIONS` array of step dicts (`{type, at, n, r, text}`) and one generic runner that checks the current step's condition, then calls `_marker`, `_say` and `add_ped` for the next one. Port Dad's Hard Drive onto it first and keep its demo passing.
-3. Put places at real coordinates. Convert lat/lon with `props.at()`, or look the name up in `downtown.json` `pois`. Snap to the street with `city.open_spot()` and `player.curb()`.
-4. Make `objective()` read the step's text, and keep `mission.markers` and `mission.thieves` filled so the radar shows them.
-5. Start it from `_become()` or a marker the player walks into.
+1. Write it as steps from the table above (STORY.md has the plan per mission).
+2. Add it to `MISSIONS`. Places at real coordinates: convert lat/lon with `props.at()`, or take `[x, z]` from `downtown.json` `pois`; they are snapped to the street with `city.open_spot()`.
+3. Start it from `_become()` or a marker the player walks into.
+4. Satire rule: targets are crypto bros, developers and hired muscle, never vulnerable people.
+5. `_demo()` plays steps by type (`steal`, `drive_to`, `kill`, `pickup`), so a mission made of those needs no new autopilot; new types need a branch there.
 6. Add an autopilot to `main.gd` `_demo()` (or a sibling) that plays it through `action.auto` and ends with `check.call(m.step == last, "MISSION PASSED: ...")`.
 7. Satire rule: targets are crypto bros, developers and hired muscle, never vulnerable people.
 
