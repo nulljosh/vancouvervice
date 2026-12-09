@@ -2,6 +2,10 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.10.0
+Cars crash now. Hit something hard and both cars crumple where they touched, with sparks, glass and a crunch; the car you hit gets knocked across the road and its driver bails. Keep it up and your car starts smoking, catches fire and blows up a few seconds later. Wrecks stay where they land, burnt black.
+Guns got better too: rounds stop at walls and leave holes, ping off cars and damage them (shoot one enough and it goes up), the camera kicks with each shot, and you have a 12-round magazine with R to reload.
+
 ## 2.9.2
 The "siren" you kept hearing was the seagulls: a clean sweep up and down every few seconds. Gulls are now short, rough barks, and you hear one every half minute or so. The real siren only plays when cruisers are after you, alternates wail and yelp, and shifts pitch as they pass.
 

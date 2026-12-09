@@ -221,7 +221,7 @@ func _process(dt: float) -> void:
 		var st: String = city.street(action.here())   # the car's street while driving
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
-		ui.money.text = ui.dollars(cash); ui.set_health(health / 100.0)
+		ui.money.text = ui.dollars(cash) + ("" if action.car else ("\nRELOADING" if action.reload_t > 0.0 else "\n%d / %d" % [action.ammo, action.MAG])); ui.set_health(health / 100.0)
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
 		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
@@ -342,6 +342,7 @@ func _qa(dt: float) -> void:
 		check.call(action.wanted == 0 and cash == 200 and bv.distance_to(action.VPD) < 150.0, "BOOKED next to a stopped cruiser: VPD on Cambie, -$200 (%.0f m)" % bv.distance_to(action.VPD))
 		_qa_runner(check)
 		_qa_traffic(check)
+		_qa_damage(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
 		for f in ft: mean += f / ft.size(); peak = maxf(peak, f)
 		print("BENCH play frames %.1f ms mean, %.1f ms worst over %d frames (wall clock, headless: scripts and physics)" % [mean, peak, ft.size()])
@@ -402,6 +403,96 @@ func _qa_traffic(check: Callable) -> void:
 		if A.car: A.use()
 	T.clear()
 
+## Guns and crashes: rounds stop at walls and hit cars, crashes dent both cars, a burning car blows up, wrecks stay put.
+func _qa_damage(check: Callable) -> void:
+	var A: Node3D = action; var D: Node3D = A.D; var T: Node3D = A.traffic; T.clear()
+	var me: Vector2 = A.here(); var dir: Vector2 = A.street_dir(me)
+	var far: Vector2 = me + dir * 30.0
+	for k in 12:  # a stretch of open street 30 m out
+		if not city.blocked(far) and not city.blocked(far + dir * 14.0): break
+		far = me + dir * (30.0 + k * 6.0)
+	var a: Node3D = A.add_car(far, dir); a.global_position = Vector3(far.x, 0, far.y); a.rotation.y = atan2(-dir.x, -dir.y)
+	var b: Node3D = A.add_car(far + dir * 9.0, dir); b.global_position = Vector3(far.x + dir.x * 9.0, 0, far.y + dir.y * 9.0); b.rotation.y = a.rotation.y
+	# 1. a round along the street from behind car a hits a's back, not the far car or the road
+	var eye := a.global_position + Vector3(-dir.x * 12.0, 1.0, -dir.y * 12.0)
+	var r: Dictionary = A.shot_ray(eye, Vector3(dir.x, 0, dir.y), 60.0)
+	check.call(r.kind == "car" and r.get("car") == a and absf(eye.distance_to(r.at) - (12.0 - D.half(a).z)) < 0.4, "a round stops at the first car's bumper (%s at %.1f m)" % [r.kind, eye.distance_to(r.at)])
+	# 2. rounds stop at walls: aim at the nearest building face
+	var wall_hit := false; var wall_d := 0.0
+	for k in 16:
+		var ang := k * TAU / 16.0; var wd := Vector2(cos(ang), sin(ang)); var d := 4.0
+		while d < 60.0 and not city.blocked(me + wd * d): d += 1.0
+		if d < 60.0:
+			var w: Dictionary = A.shot_ray(Vector3(me.x, 3.0, me.y), Vector3(wd.x, 0, wd.y), 90.0)
+			wall_hit = w.kind == "world" and Vector2(w.at.x, w.at.z).distance_to(me) < d + 3.0; wall_d = Vector2(w.at.x, w.at.z).distance_to(me)
+			break
+	check.call(wall_hit, "rounds stop at the building, they don't go through it (%.0f m)" % wall_d)
+	# 3. a 30-point hit dents the body and scuffs it
+	var dent: float = D.dent(a, a.global_position + Vector3(dir.x * 2.2, 0.8, dir.y * 2.2), Vector3(-dir.x, 0, -dir.y), 0.15)
+	D.hit(a, a.global_position + Vector3(0, 0.8, 0), Vector3.DOWN, 30.0)
+	check.call(dent > 0.08 and absf(D.hp(a) - 70.0) < 0.1, "a crash dents the body %.0f cm, hp 100 -> %.0f" % [dent * 100.0, D.hp(a)])
+	# 4. drive into car b at 20 m/s: both crumple, b gets knocked down the street
+	var b0 := b.global_position; var hp_a: float = D.hp(a)
+	A.car = a; A.car_h = a.rotation.y; A.car_v = 20.0; A.auto.throttle = 1.0; A.auto.steer = 0.0
+	for k in 40: A._drive(1.0 / 60.0); D.tick(1.0 / 60.0)
+	for k in 60: D.tick(1.0 / 60.0)
+	A.auto.erase("throttle"); A.auto.erase("steer")
+	check.call(D.hp(b) < 100.0 and D.hp(a) < hp_a and b.global_position.distance_to(b0) > 2.0, "a 20 m/s crash: both cars crumple (hp %.0f and %.0f), the other one slides %.0f m" % [D.hp(a), D.hp(b), b.global_position.distance_to(b0)])
+	A.car = null; A.car_v = 0.0
+	# 5. keep hurting it: smoke, fire, then it blows up and stays a wreck nobody can drive
+	D.hit(b, b.global_position + Vector3(0, 0.8, 0), Vector3.DOWN, 90.0)
+	var lit: bool = b in D.burning and b.has_meta("fire")
+	for k in 90: D.tick(1.0 / 15.0)
+	check.call(lit and D.wrecked(b), "a burning car blows up and leaves a wreck")
+	player.global_position = b.global_position + Vector3(2.0, 0.2, 0.0); var before = A.car; A.use()
+	check.call(A.car != b, "you can't drive off in a wreck")
+	if A.car: A.use()
+	# 6. ammo: a magazine is 12; empty, it reloads in 1.3 s
+	A.ammo = 1; A.cool = 0.0; A.reload_t = 0.0; A.shoot()
+	check.call(A.ammo == 0 and A.reload_t > 0.0, "the 12-round magazine runs dry and reloads")
+	A.reload_t = 0.0; A.ammo = A.MAG
+	for n in [a, b]: A.cars.erase(n); n.queue_free()
+	D.clear(); A.wanted = 0; health = 100.0; player.global_position = Vector3(me.x, 0.2, me.y)
+
+## --demo --crash: a 25 s show reel for the damage model. Drive into a parked car, back off, get out and empty the
+## magazine into it until it burns and blows up.
+func _crash_demo(dt: float, check: Callable) -> void:
+	var A: Node3D = action; var D: Node3D = A.D; var t := demo_t
+	if not has_meta("x"):
+		var me: Vector2 = A.here(); var bd := INF
+		for q in city.road_points_near(A.here(), 40.0):  # stage it in the road, not on the sidewalk
+			if q.distance_to(A.here()) < bd: bd = q.distance_to(A.here()); me = q
+		var dir: Vector2 = A.street_dir(me)
+		if city.blocked(me + dir * 40.0): dir = -dir
+		player.global_position = Vector3(me.x, 0.2, me.y); A.banner_t = 0.0
+		var mine: Node3D = A.add_car(me, dir); mine.global_position = Vector3(me.x, 0, me.y); mine.rotation.y = atan2(-dir.x, -dir.y)
+		var x: Node3D = A.add_car(me + dir * 42.0, dir, "taxi"); x.global_position = Vector3(me.x + dir.x * 42.0, 0, me.y + dir.y * 42.0); x.rotation.y = mine.rotation.y + 0.35
+		for c in A.cars.duplicate():  # the old mission car is parked right here too; get it out of the way
+			if c != mine and c != x and c.global_position.distance_to(mine.global_position) < 8.0: A.cars.erase(c); c.queue_free()
+		A.use(); set_meta("x", x); set_meta("mine", mine)
+		player.yaw = mine.rotation.y; player.pitch = -0.18
+	var x: Node3D = get_meta("x"); var mine: Node3D = get_meta("mine")
+	if int(t * 2.0) != int((t - dt) * 2.0) and t < 9.0: print("crash demo %.1f car %s mine %s v %.1f x %s hp %.0f/%.0f" % [t, A.car == mine, Vector2(mine.global_position.x, mine.global_position.z).round(), A.car_v, Vector2(x.global_position.x, x.global_position.z).round(), D.hp(mine), D.hp(x)])
+	if D.hp(x) < 100.0 and not has_meta("hit_t"): set_meta("hit_t", t)
+	var ht: float = get_meta("hit_t", 99.0)
+	if t < ht and t < 6.0: A.auto.throttle = 1.0; A.auto.steer = 0.0
+	elif t < ht + 1.4: A.auto.throttle = 0.0
+	elif t < ht + 1.5:
+		if A.car: A.auto.use = true
+	elif not D.wrecked(x) and t < 24.0:
+		var c := x.global_position + Vector3(0, 0.9, 0); var d := c - player.global_position; d.y = 0.0
+		player.yaw = rotate_toward(player.yaw, atan2(-d.x, -d.z) + (0.3 if has_meta("close") else 0.0), 3.0 * dt); player.pitch = lerpf(player.pitch, -0.2, 2.0 * dt)  # aim over his shoulder: the taxi sits right of him
+		if d.length() > 9.0 and not has_meta("close"): Input.action_press("forward")  # walk up to it
+		else:
+			Input.action_release("forward"); set_meta("close", true)
+			A.auto.aim = c; A.auto.shoot = true
+	else: A.auto.erase("shoot"); Input.action_release("forward")
+	if t > 30.0:
+		check.call(D.hp(mine) < 100.0, "your car took the crash (hp %.0f)" % D.hp(mine))
+		check.call(D.wrecked(x), "the taxi burned and blew up")
+		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
+		get_tree().quit(1 if has_meta("failed") else 0)
+
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
 	if qa == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -421,10 +512,12 @@ func _demo(dt: float) -> void:
 		var mi := OS.get_cmdline_user_args().find("--mission")
 		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
 		if action.mission.is_empty(): action.start_mission()
+		if "--crash" in OS.get_cmdline_user_args(): action.end_mission(); set_meta("crash", true)
 		set_meta("p0", player.global_position)
-		check.call(who == as_who and not action.mission.is_empty(), "the mission starts as %s" % as_who)
+		check.call(who == as_who and (has_meta("crash") or not action.mission.is_empty()), "the mission starts as %s" % as_who)
 		return
 	demo_t += dt
+	if has_meta("crash"): _crash_demo(dt, check); return
 	var A: Node3D = action; var m: Dictionary = A.mission; var t := demo_t
 	var aim_at := func(p: Dictionary):
 		var c: Vector3 = p.node.global_position + Vector3(0, 1.1, 0); var d := c - player.global_position

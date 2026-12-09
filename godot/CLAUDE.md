@@ -9,6 +9,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - `building.gdshader`: procedural facades (windows, shopfronts, cornices) from world position. No textures.
 - `props.gd`: MultiMesh trees and lamps, landmarks (Harbour Centre, Canada Place, BC Place, Science World), North Shore mountains, real shop signs from `pois`, clouds and gulls. `props.at(lat, lon)` converts to map metres.
 - `action.gd`: everything on the street. Pedestrians, parked cars, driving, pistol, wanted stars, VPD cruisers, and the missions: a `MISSIONS` data table and one step runner (`run_mission`, `_mission`, `_enter`). The `auto` dict fakes input for the demo.
+- `damage.gd`: car damage (per-car hp, mesh dents, smoke, fire, explosions, knocked cars sliding) and bullet impacts. `action.shot_ray()` finds what a round hits: ped, car or world (physics ray).
 - `player.gd`: the hero CharacterBody3D. Camera rig (SpringArm), `wear()` a GLB, foot grounding, arm fix, pistol on the hand bone. Static helpers `curb()` and `face_open()`.
 - `aim.gd`: SkeletonModifier3D that lays a two-handed pistol stance over any clip.
 - `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader.
@@ -24,7 +25,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 
 ## Test (headless, no window)
 - Logic: `perl -e 'alarm 150; exec @ARGV' ~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -- --qa /tmp/x`. Prints `PASS`/`FAIL` lines, `BENCH`, then `QA ALL PASS`. Exit code 1 on any fail.
-- Add `--demo` after the qa path to play the hero's next mission by script (Dad's Hard Drive by default, `--as Joshua` for Genius Bar, `--as Ben` for No Pay, No Door, or `--mission <id>`). Add `--fixed-fps 60` before `--path` to run it about 10x faster than real time.
+- Add `--demo` after the qa path to play the hero's next mission by script (Dad's Hard Drive by default, `--as Joshua` for Genius Bar, `--as Ben` for No Pay, No Door, or `--mission <id>`; add `--crash` for the 30 s crash and gunfire reel). Add `--fixed-fps 60` before `--path` to run it about 10x faster than real time.
 - `traffic.gd`: rail cars on the GPS graph (`map.astar`), so they never touch buildings. `_qa_traffic` checks they move, never overlap and can be carjacked.
 - Video off-screen: `~/Library/Caches/GodotQA.app/Contents/MacOS/Godot --path godot --position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. GodotQA.app is `LSUIElement`, so no Dock icon and no focus. Without `--demo` it also writes `out/s_0.png` to `s_7.png`.
 - Full pass with shots, video and an audio check: `sh tools/qa_capture.sh` (or the `/gameqa` skill).

@@ -21,6 +21,7 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 ## Round log
 - v2.5.0: Seed Round, missions per hero, GPS fixes.
 - v2.6.0: traffic, camera and tree fade fixes, grid lookups, interior-mapped windows, brick, frames, tower names, pause banner fix, QA clock clamp.
+- v2.10.0: damage.gd: crashes dent both cars (mesh vertices), knock the other one loose, smoke under 55 hp, fire under 25, boom 5 s later, charred wrecks; rounds hit walls (physics ray), cars (box test) and peds; recoil, 12-round magazine, R reloads. `--demo --crash` records the reel. Tuning: crash dmg (v-6)*2.2.
 - v2.9.1: engine was a pure tone that wailed like a siren with speed; tools/make_car_audio.py makes a rumble engine and a real wail siren. Cap logo is an interlocked LA (Joshua wants the real Dodgers cap; MLB trademark risk if sold, swap before a store launch).
 - v2.9.0: Genius Bar replaces Seed Round (Apple Store start and finish, FastFollow app-cloner villain); Ben's first job No Pay, No Door (van body for mission cars, demo prefers the mission car); Dodger-blue cap with a white VV logo; STORY de-crypto'd. Site deploy works from here when Joshua asks.
 - v2.8.1: Blender installed (~/Applications, 4.5 LTS Intel); tools/snapback.py builds the cap; Ben wears it backwards (hat_back); BEN_ROAM demo for Ben (Yaletown to English Bay, about 3.5 min, passes 2 of 2).

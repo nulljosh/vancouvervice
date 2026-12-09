@@ -11,6 +11,7 @@ const PAINT := ["#f2f2f2", "#2a2c30", "#c8343a", "#2f5d9e", "#b8bec6", "#3f6b4a"
 
 var action: Node3D
 var cars: Array = []         # {node, a, b, c (graph ids: from, to, after), t (0..1 along a-b), v, cruise, h, wait, blocked_t, honk_t, moved}
+var last = null        # the car hits() last bumped into
 var _spawn_t := 0.0
 var horn: AudioStreamPlayer3D
 
@@ -50,7 +51,7 @@ func spawn(at_id: int) -> void:
 	var b: int = outs[randi() % outs.size()]
 	var n := Node3D.new(); add_child(n)
 	var roll := randf(); var kind := "taxi" if roll < 0.14 else ("van" if roll < 0.26 else "sedan")
-	var m: Node3D = action.car_body(kind); n.add_child(m)
+	var m: Node3D = action.car_body(kind); n.add_child(m); n.set_meta("kind", kind)
 	var tint := Color(PAINT[randi() % PAINT.size()])
 	for mi in (m.find_children("*", "MeshInstance3D", true, false) if kind == "sedan" else []):
 		for i in mi.mesh.get_surface_count():
@@ -143,7 +144,7 @@ func hits(from: Vector2, p: Vector2, h: float) -> bool:
 		var lim_a := LONG * (0.5 + 0.5 * absf(cos(angle_difference(h, c.h)))) + 0.4  # end on: 4.4 m; side on: about half
 		if along < lim_a and side < 1.9:
 			if c.wait < -2.0: c.wait = 2.0  # one 2 s stop per bump, not a fresh one every frame you lean on it
-			c.v = minf(c.v, 1.0); _honk(c)
+			c.v = minf(c.v, 1.0); _honk(c); last = c
 			return true
 	return false
 

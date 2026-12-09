@@ -88,7 +88,46 @@ def siren():
     write_ogg("siren.ogg", x)
 
 
+def crash():
+    """Metal crunch: a body thump, a ragged crumple of noise, then glass tinkling down."""
+    rnd = random.Random(3); n = int(SR * 1.1)
+    thump = [math.sin(2 * math.pi * (60 - 25 * i / n) * i / SR) * math.exp(-i / (SR * 0.09)) for i in range(n)]
+    crunch = highpass(lowpass([rnd.uniform(-1, 1) for _ in range(n)], 2600), 250)
+    crackle = 1.0; out = []
+    for i in range(n):
+        if i % 220 == 0: crackle = rnd.uniform(0.3, 1.0)
+        out.append(1.2 * thump[i] + crunch[i] * crackle * math.exp(-i / (SR * 0.2)) * 1.4)
+    for _ in range(14):  # glass
+        at = int(rnd.uniform(0.05, 0.7) * SR); f = rnd.uniform(3000, 6500); a = rnd.uniform(0.08, 0.25)
+        for j in range(int(SR * 0.06)):
+            if at + j < n: out[at + j] += a * math.sin(2 * math.pi * f * j / SR) * math.exp(-j / (SR * 0.012))
+    write_ogg("crash.ogg", out)
+
+
+def boom():
+    """A car going up: a sub thump, a big low roar and a crackling tail."""
+    rnd = random.Random(5); n = int(SR * 2.6)
+    roar = lowpass(lowpass([rnd.uniform(-1, 1) for _ in range(n)], 500), 700)
+    crack = highpass([rnd.uniform(-1, 1) for _ in range(n)], 1500)
+    out = []; c = 0.0
+    for i in range(n):
+        t = i / SR
+        if i % 400 == 0: c = rnd.random() ** 6
+        sub = math.sin(2 * math.pi * (48 - 18 * min(1, t / 0.4)) * t) * math.exp(-t / 0.35)
+        out.append(1.6 * sub + 2.2 * roar[i] * math.exp(-t / 0.7) + 0.5 * crack[i] * c * math.exp(-t / 1.2))
+    write_ogg("boom.ogg", out)
+
+
+def tink():
+    """A round hitting a car: a short metallic ping and a click."""
+    rnd = random.Random(9); n = int(SR * 0.16)
+    out = [rnd.uniform(-1, 1) * math.exp(-i / (SR * 0.002)) for i in range(n)]
+    for f, a in ((2300, 0.5), (3700, 0.35), (5200, 0.25)):
+        for i in range(n): out[i] += a * math.sin(2 * math.pi * f * i / SR) * math.exp(-i / (SR * 0.035))
+    write_ogg("tink.ogg", out)
+
+
 if __name__ == "__main__":
-    engine(); siren()
+    engine(); siren(); crash(); boom(); tink()
     for k in range(2): write_ogg("gull_%d.ogg" % k, gull(11 + k * 5))
-    print("engine.ogg, siren.ogg, gull_0.ogg, gull_1.ogg written")
+    print("engine, siren, crash, boom, tink, gull_0, gull_1 written")

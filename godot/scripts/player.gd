@@ -15,6 +15,7 @@ var skel: Skeleton3D
 var map := {}
 var yaw := 0.0
 var pitch := -0.2
+var shake := 0.0     # camera jolt from crashes, blasts and recoil; decays on its own
 var cam_pivot: Node3D
 var arm: SpringArm3D
 var cam: Camera3D
@@ -293,6 +294,8 @@ func _process(dt: float) -> void:
 	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
 	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
+	shake = move_toward(shake, 0.0, 1.6 * dt)
+	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.18; cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.18
 	if model and not driving: model.visible = arm.get_hit_length() > 0.8  # a wall right behind you pulls the camera into your head: hide the body, don't show the inside of it
 	if aimer and is_instance_valid(aimer):
 		if aiming: aimer.aim_dir = -cam.global_transform.basis.z
