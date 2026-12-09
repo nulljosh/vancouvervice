@@ -4,19 +4,19 @@
 
 The goal: a GTA-style game set in the real Vancouver, good enough that friends play it for real. Measured honestly against GTA 3 through GTA 6.
 
-## Godot build: where we are (2026-12-09, v2.3.0)
+## Godot build: where we are (2026-12-09, v2.3.0 + trees, sky, shooting stance)
 
 The native game runs on Godot 4.7 everywhere (Mac, Windows, Linux) and opens the Unreal build on Apple Silicon Macs with 16 GB or more; phones get the browser game. Downtown, Kits and the West End are built from the map data: 17,659 buildings, 19,483 streets, parks, water, trees and lamps, and Harbour Centre, Canada Place, BC Place, Science World and the North Shore mountains.
 
-Done: two playable heroes (Joshua, Dad) on Tab; walk, run, jump, shoot; steal and drive cars; wanted stars and VPD cruisers that chase; pedestrians made for the game; Dad's Hard Drive mission; real shop signs; radar minimap that turns with the camera; full-screen map (M or pause) with zoom and drag; settings for mouse speed, invert look, field of view, camera distance, minimap, view distance, shadows, volume and full screen; over-the-shoulder aim on right-click, look back on C, speed-based field of view, gamepad look, and a driving camera that lets you look around. Headless QA plus a scripted mission demo run on every change.
+Done: two playable heroes (Joshua, Dad) on Tab; walk, run, jump, shoot; steal and drive cars; wanted stars and VPD cruisers that chase; pedestrians made for the game; Dad's Hard Drive mission; real shop signs; radar minimap that turns with the camera; full-screen map (M or pause) with zoom and drag; settings for mouse speed, invert look, field of view, camera distance, minimap, view distance, shadows, volume and full screen; over-the-shoulder aim on right-click, look back on C, speed-based field of view, gamepad look, and a driving camera that lets you look around. Rounder trees with varied greens, drifting clouds, gulls, 22 pedestrians, and a two-handed shooting stance over the walk. Headless QA plus a scripted mission demo run on every change. Loop state: docs/LOOP-HANDOFF.md.
 
 Honest grade: GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F.
 
 ### Godot next, in order
 - [ ] Mission table and step runner, then Seed Round, Burrard Bridge Rush Hour and Repo from docs/STORY.md.
 - [ ] Fail states: health, WASTED and BUSTED, cops that shoot back and arrest.
-- [ ] Waypoints: click the big map to set one, a GPS line on the radar.
 - [ ] Traffic: cars driving the lanes, stopping at lights.
+- [ ] Waypoints: click the big map to set one, a GPS line on the radar.
 - [ ] City look: building facades with window textures, roofs, street furniture, rain and night lighting.
 - [ ] Gun pickups, ammo and a weapon wheel; melee.
 - [ ] Radio in cars (original music), and a phone menu.

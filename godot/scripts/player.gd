@@ -28,6 +28,7 @@ var arm_len := ARM          # camera distance on foot (settings, mouse wheel)
 var look_t := 99.0          # seconds since the mouse last moved the camera
 var aiming := false         # right mouse: over the shoulder, tighter view, he faces where you look
 var driving := false
+var aimer: SkeletonModifier3D  # arms up while shooting or aiming (aim.gd)
 var speed_kick := 0.0       # extra field of view at speed, set by the car
 var turn := 0.0
 var feet: Array[int] = []   # foot/toe bones, for planting the soles on the ground
@@ -81,6 +82,8 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 	_materials()
 	_feet()
 	_gun()
+	if skel:
+		aimer = preload("res://scripts/aim.gd").new(); aimer.influence = 0.0; skel.add_child(aimer)
 	if map.get("arms_down", false) and skel: _arm_fix()
 	if skel:
 		_hip = -1; _hands.clear(); body = {}
@@ -231,8 +234,7 @@ func _physics_process(dt: float) -> void:
 	if shoot_t > 0.0: shoot_t -= dt
 	elif model and aiming: model.rotation.y = lerp_angle(model.rotation.y, yaw + PI + turn, 15.0 * dt)  # strafe facing the crosshair
 	elif model and dir.length() > 0.1: model.rotation.y = lerp_angle(model.rotation.y, atan2(dir.x, dir.z) + turn, 10.0 * dt)
-	if shoot_t > 0.0 and map.has("shoot"): _play("shoot")
-	elif air_t > 0.2 and map.has("jump"): _play("jump")
+	if air_t > 0.2 and map.has("jump"): _play("jump")
 	elif moving:
 		var fast := flat.length() > WALK + 0.5
 		# clips are authored at a pace; scale them to the real ground speed so feet don't skate
@@ -261,6 +263,9 @@ func _process(dt: float) -> void:
 	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
 	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
+	if aimer and is_instance_valid(aimer):
+		if aiming: aimer.aim_dir = -cam.global_transform.basis.z
+		aimer.influence = move_toward(aimer.influence, 1.0 if (shoot_t > 0.0 or aiming) else 0.0, 7.0 * dt)
 
 ## Road midpoints make bad places to stand: step sideways off the centreline onto the sidewalk.
 static func curb(city: Node, p: Vector2) -> Vector2:

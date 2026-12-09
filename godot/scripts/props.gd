@@ -29,8 +29,7 @@ func build(city: Node) -> void:
 		elif h % 5 < 4: cells[k].trees.append(p)
 	var trunk := CylinderMesh.new(); trunk.top_radius = 0.13; trunk.bottom_radius = 0.18; trunk.height = 2.6; trunk.radial_segments = 6; trunk.rings = 1
 	trunk.material = _mat(Color("#4a3a2c"))
-	var crown := SphereMesh.new(); crown.radius = 1.7; crown.height = 3.6; crown.radial_segments = 8; crown.rings = 4
-	crown.material = _mat(Color("#3f7a3a"))
+	var crown := _canopy()
 	var pole := CylinderMesh.new(); pole.top_radius = 0.06; pole.bottom_radius = 0.09; pole.height = 6.0; pole.radial_segments = 6; pole.rings = 1
 	pole.material = _mat(Color("#2b2e33"))
 	var head := BoxMesh.new(); head.size = Vector3(0.9, 0.12, 0.3)
@@ -38,10 +37,10 @@ func build(city: Node) -> void:
 	var n := 0
 	for k in cells:
 		var c: Dictionary = cells[k]
-		_multi(trunk, c.trees, 1.3, false, k); _multi(crown, c.trees, 4.1, true, k)
+		_multi(trunk, c.trees, 1.3, false, k); _multi(crown, c.trees, 3.2, true, k, true)
 		_multi(pole, c.lamps, 3.0, false, k); _multi(head, c.lamps, 6.0, false, k)
 		n += c.trees.size() + c.lamps.size()
-	_landmarks(); _mountains()
+	_landmarks(); _mountains(); _sky_life()
 	font = load("res://assets/Anton.woff2")
 	for i2 in 36:
 		var l := Label3D.new(); l.font = font; l.font_size = 72; l.pixel_size = 0.011; l.outline_size = 18; l.outline_modulate = Color(0, 0, 0, 0.9)
@@ -51,15 +50,30 @@ func build(city: Node) -> void:
 func _mat(col: Color) -> StandardMaterial3D:
 	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = 0.9; m.metallic_specular = 0.1; return m
 
-func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i) -> void:
+## A lumpy canopy: five overlapping leaf clusters, darker underneath, in one mesh so a MultiMesh draws thousands.
+func _canopy() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var blobs := [[Vector3(0, 1.3, 0), 1.55], [Vector3(0.95, 0.75, 0.3), 1.15], [Vector3(-0.85, 0.85, -0.45), 1.2], [Vector3(0.2, 0.7, -1.0), 1.05], [Vector3(-0.3, 2.3, 0.25), 1.0]]
+	for b in blobs:
+		var sm := SphereMesh.new(); sm.radius = b[1]; sm.height = b[1] * 1.8; sm.radial_segments = 12; sm.rings = 6
+		var a := sm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in idx:
+			var q: Vector3 = v[i] + b[0]
+			st.set_color(Color("#2f5f2c").lerp(Color("#5a9a48"), clampf(q.y / 3.2, 0.0, 1.0)))
+			st.set_normal(nn[i]); st.add_vertex(q)
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95; m.metallic_specular = 0.05
+	st.set_material(m); return st.commit()
+
+func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := false) -> void:
 	if pts.is_empty(): return
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = pts.size()
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = tint; mm.mesh = mesh; mm.instance_count = pts.size()
 	var origin := Vector3((k.x + 0.5) * CHUNK, 0, (k.y + 0.5) * CHUNK)
 	for i in pts.size():
 		var p: Vector2 = pts[i]; var h := hash(Vector2i(roundi(p.x * 3.0), roundi(p.y * 3.0)))
 		var s := 0.8 + (h % 100) / 180.0 if vary else 1.0
 		var b := Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3(s, s, s))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + (s - 1.0) * 1.2, p.y) - origin))
+		if tint: mm.set_instance_color(i, Color(0.85 + (h % 7) * 0.05, 0.9 + (h % 5) * 0.04, 0.8 + (h % 3) * 0.06))  # no two trees the same green
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = origin; mi.visibility_range_end = SEE; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if vary else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
@@ -112,6 +126,7 @@ func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	if far: far.position = Vector3(cam.global_position.x, 0, cam.global_position.z)
+	_fly(dt, cam.global_position)
 	sign_t -= dt
 	if sign_t > 0.0 or pois.is_empty(): return
 	sign_t = 0.6
@@ -125,3 +140,52 @@ func _process(dt: float) -> void:
 		if i >= near.size(): l.visible = false; continue
 		var p: Array = near[i][1]
 		l.text = String(p[3]).to_upper(); l.modulate = SIGN_COL.get(p[2], Color("#f3f1ec")); l.position = Vector3(p[0], 4.6, p[1]); l.visible = true
+
+# --- sky life: drifting clouds and a flock of gulls wheeling over wherever you are ---------------
+
+var clouds: Node3D
+var gulls: Array = []        # [node, wing_l, wing_r, phase, radius, height, speed]
+var _sky_t := 0.0
+
+func _sky_life() -> void:
+	clouds = Node3D.new(); add_child(clouds)
+	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_color = Color(1, 1, 1, 0.82)
+	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.disable_fog = true
+	for i in 22:
+		var c := Node3D.new(); clouds.add_child(c)
+		c.position = Vector3(float(hash(i * 3) % 3000) - 1500.0, 320.0 + float(hash(i * 7) % 140), float(hash(i * 11) % 3000) - 1500.0)
+		for j in 4:
+			var sm := SphereMesh.new(); var r := 40.0 + float(hash(i * 17 + j) % 50); sm.radius = r; sm.height = r * 0.7; sm.radial_segments = 10; sm.rings = 5; sm.material = cm
+			var mi := MeshInstance3D.new(); mi.mesh = sm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.position = Vector3(j * 45.0 - 70.0, float(hash(j * 5 + i) % 20), float(hash(j * 13 + i) % 50) - 25.0); c.add_child(mi)
+	var gm := _mat(Color("#f2f4f6"))
+	for i in 14:
+		var g := Node3D.new(); add_child(g)
+		var body := MeshInstance3D.new(); var bm := CapsuleMesh.new(); bm.radius = 0.12; bm.height = 0.7; bm.material = gm; body.mesh = bm; body.rotation.x = PI / 2; g.add_child(body)
+		var wings := []
+		for side in [-1.0, 1.0]:
+			var w := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(0.8, 0.03, 0.22); wb.material = gm; w.mesh = wb
+			var pivot := Node3D.new(); g.add_child(pivot); pivot.add_child(w); w.position.x = side * 0.42; wings.append(pivot)
+		gulls.append([g, wings[0], wings[1], randf() * TAU, 25.0 + randf() * 45.0, 22.0 + randf() * 30.0, 0.25 + randf() * 0.2])
+
+func _fly(dt: float, c: Vector3) -> void:
+	_sky_t += dt
+	if clouds:
+		clouds.position.x = fmod(_sky_t * 3.0, 600.0)
+		for cl in clouds.get_children():  # keep the cloud field over the player
+			var rel: Vector3 = cl.global_position - c
+			if rel.x > 1500.0: cl.position.x -= 3000.0
+			elif rel.x < -1500.0: cl.position.x += 3000.0
+			if rel.z > 1500.0: cl.position.z -= 3000.0
+			elif rel.z < -1500.0: cl.position.z += 3000.0
+	var centre := Vector3(c.x + 20.0, 0, c.z - 30.0)
+	for g in gulls:
+		g[3] += g[6] * dt
+		var p: Vector3 = centre + Vector3(cos(g[3]) * g[4], g[5] + sin(g[3] * 2.0) * 3.0, sin(g[3]) * g[4])
+		var n: Node3D = g[0]
+		if n.global_position.distance_to(p) > 80.0: n.global_position = p
+		var d := p - n.global_position
+		n.global_position = p
+		if d.length() > 0.001: n.look_at(p + d, Vector3.UP)
+		var flap := sin(_sky_t * 9.0 + g[3] * 5.0) * 0.5
+		g[1].rotation.z = flap; g[2].rotation.z = -flap

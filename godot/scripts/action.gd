@@ -9,7 +9,7 @@ const CAR := "res://assets/sedan.glb"
 const CAR_SCALE := 2.4
 const CAR_LIFT := 0.74        # sedan.glb's floor sits 0.308 below its origin
 const CAR_TURN := -PI / 2     # the sedan's nose points down -X
-const MAX_PEDS := 12
+const MAX_PEDS := 22
 const MAX_CARS := 6
 
 var main: Node
@@ -170,7 +170,8 @@ func shoot() -> void:
 	if auto.has("aim"): fwd = (auto.aim - from).normalized()
 	if car == null:
 		h.model.rotation.y = atan2(fwd.x, fwd.z) + h.turn  # face where you shoot
-		h.shoot_t = 0.45
+		h.shoot_t = 0.6
+		if h.aimer: h.aimer.aim_dir = fwd
 	var muzzle := h.global_position + Vector3(0, 1.35, 0) + Vector3(fwd.x, 0, fwd.z).normalized() * 0.6
 	var hit_at: Vector3 = from + fwd * 80.0; var best := 80.0; var target = null
 	for p in peds:

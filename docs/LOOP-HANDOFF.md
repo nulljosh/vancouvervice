@@ -1,25 +1,34 @@
-# Vancouver Vice loop handoff (2026-11-23)
+# Vancouver Vice loop handoff (2026-12-09)
 
 ## What the loop is
-The real game was meant to be Unreal 5.8. The three.js web game is the prototype and the source of the idea (missions, the heist, guns, free roam, real map data). Each pass closes one gap between the game and GTA V (menus, HUD, missions, driving, cops, combat, free roam, world), fixes the top bug it finds, checks the result, commits, and reports in one line.
+The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and opens the Unreal build on Apple Silicon Macs with 16 GB or more (`godot/scripts/engine_pick.gd`). Phones get the three.js browser game (`site/play.html`). Each pass closes one gap between the Godot game and GTA V, proves it headless, records a video, and ships a release.
 
-## Where things stand
-- The Unreal project is gone. It lived only on the LaCie drive, which went back, and it was never in git. The city, the Blueprints, the MetaHuman setup, the imported map and the packaged builds went with it. The UE 5.8 engine install on that drive is gone too.
-- The `unreal/*.sh` scripts read the drive from `VV_DRIVE` (see `unreal/drive.sh`) and refuse to run until it points at a drive with `UE_5.8/` on it.
-- What survives on GitHub: the live web game, the map data for 24 Lower Mainland areas in `site/data`, the models in `unreal/assets` and `site/models`, the Unreal build scripts in `tools/` (`ue_city.py`, `ue_region.sh`, `ue_traffic.py`, `ue_people.py`, `ue_props.py`), and the Blueprint DSL and Python in `unreal/`.
-- The README is clean (a002749): the stale screenshots are gone, the Canada Place and downtown shots stay, and the benchmarks moved to `docs/ARCHITECTURE.md`.
-- The Mac has about 17 GB free. Unreal needs roughly 60 to 80 GB, and cleanup only frees about 10 GB, so the Unreal work waits for the drive.
-- The web game is still live. The web tree has uncommitted work from another session (`site/play.html`, `site/models/vehicles/ferrari.glb` and scratch tests under `tests/_*.mjs`). Leave it alone and commit only exact paths.
-- Higgsfield app balance is 0.25 credits, so no new generated assets for now.
+## Where things stand (v2.3.0 released; trees, sky and shooting work after it, uncommitted)
+- Two heroes on Tab: Joshua (downtown) and Dad (Brian, Kitsilano, Higgsfield/Meshy model). Walk, run, jump, shoot, steal and drive cars, wanted stars, VPD cruisers that chase.
+- One mission: Dad's Hard Drive (`godot/scripts/action.gd`). The story for ten more is in `docs/STORY.md`.
+- The city is built from `site/data/downtown.json`: buildings in heritage house colours and tower glass, roads, parks, water, MultiMesh trees and lamps (`props.gd`), Harbour Centre, Canada Place, BC Place, Science World, North Shore mountains, real shop signs, clouds and gulls.
+- HUD: radar minimap and full-screen map on M (`minimap.gd`), objective, banners, stars, crosshair. Settings cover mouse, invert, FOV, camera distance, minimap, view distance, shadows, audio and full screen.
+- Camera: over-the-shoulder aim on right-click, look back on C, speed FOV, gamepad look. Shooting uses `aim.gd`, a SkeletonModifier3D that raises both arms down the aim line over the walk or idle.
+- Pedestrians: two models made for the game (`godot/assets/peds/`), 22 at a time.
+- Godot MCP (`@coding-solo/godot-mcp`) is in the user config; restart Claude Code to load it.
+
+## How to test (never pop a window or take the cursor)
+- Logic: `perl -e 'alarm 150; exec @ARGV' ~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -- --qa /tmp/x` prints PASS/FAIL and `QA ALL PASS`. Add `--demo` for the scripted mission, `--as Joshua` to play it as Joshua.
+- Video: the hidden copy `~/Library/Caches/GodotQA.app` with `--position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. The `/gameqa` skill wraps this.
+- New assets need `Godot --headless --path godot --import` first. One Godot at a time.
+
+## Grade (2026-12-09)
+GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F. Strong: real map, two heroes, a full mission loop, radar and map. Weak: blocky facades, no traffic, no health or fail states, one mission, no interiors.
 
 ## Next, in order
-1. Get the NVMe drive (1 TB). Plug it in, check the mount name, and keep the 17 GB headroom in mind for the install.
-2. Reinstall UE 5.8 on the new drive.
-3. Rebuild the project from the `tools/` and `unreal/` scripts. The scripts no longer hardcode a drive: `export VV_DRIVE=/Volumes/<name>` (or write it to `unreal/.drive`) and they all point at `$VV_DRIVE/UE_5.8` and `$VV_DRIVE/Unreal/VancouverVice`. Editor-side Python finds the drive from the open project.
-4. Set up Git LFS before the first large commit, so the project and its binary assets go in from day one.
-5. Meanwhile, the web game: pick the top gap from the list in `roadmap.md` and fix it in `site/play.html` once that uncommitted perf pass is sorted out by its owner.
+1. Mission table and step runner in `action.gd`, then Seed Round, Burrard Bridge Rush Hour and Repo from `docs/STORY.md`.
+2. Health, WASTED and BUSTED, cops that shoot back and arrest.
+3. Traffic on the lanes, stopping at lights.
+4. Facades: window textures, roofs, awnings, street furniture; rain and night lighting.
+5. Waypoints on the big map with a GPS line on the radar.
+6. Gun pickups, a weapon wheel, melee; car radio with original music.
 
 ## Restart prompt
 ```
-/loop Vancouver Vice forever loop: identify gaps between the game and GTA V (menus, HUD, missions, driving, cops, combat, free roam, world) and look for bugs; each pass fix the top one in the Unreal project, build, QA in the packaged app with a screenshot or clip, commit, report in one line.
+/loop Vancouver Vice Godot loop: read docs/LOOP-HANDOFF.md and roadmap.md, fix the top gap against GTA V in godot/, prove it with headless QA (--qa, --demo) and a GodotQA video, send the video, then commit, tag a release and reinstall the Dock app. Never pop windows or take the cursor. Stop at 85% five-hour usage.
 ```
