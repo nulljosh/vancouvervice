@@ -299,6 +299,10 @@ func _qa(dt: float) -> void:
 		cash = 500; action.hurt(40.0); check.call(health == 60.0, "damage lowers health (60)")
 		action.hurt(100.0); var at_v := Vector2(player.global_position.x, player.global_position.z)
 		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "WASHED OUT: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
+		action.wanted = 2; action.cops.append(action._cruiser(at_v + Vector2(5, 0)))
+		for i in 4: action._police(1.0)
+		var bv := Vector2(player.global_position.x, player.global_position.z)
+		check.call(action.wanted == 0 and cash == 200 and bv.distance_to(action.VPD) < 150.0, "BOOKED next to a stopped cruiser: VPD on Cambie, -$200 (%.0f m)" % bv.distance_to(action.VPD))
 		var tris := 0; var meshes := 0
 		for c in city.get_children():
 			if c is MeshInstance3D and c.mesh is ArrayMesh: meshes += 1; tris += c.mesh.surface_get_array_len(0) / 3

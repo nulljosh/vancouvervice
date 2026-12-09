@@ -161,13 +161,22 @@ const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -1
 func hurt(n: float) -> void:
 	main.health = maxf(0.0, main.health - n)
 	if main.health > 0.0: return
+	_respawn(VGH, 100, "WASHED OUT", "Vancouver General patched you up. -$100")
+
+## BOOKED: at 2+ stars, on foot within 8 m of a stopped cruiser for 3 s. You walk out of VPD on Cambie, $200 lighter.
+const VPD := Vector2(269.0, 2013.0)    # 2120 Cambie St, 49.2652, -123.1150
+var book_t := 0.0
+func booked() -> void:
+	book_t = 0.0; _respawn(VPD, 200, "BOOKED", "Released from VPD on Cambie. -$200")
+
+func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	if car: use()
-	var h := hero(); var spot: Vector2 = city.open_spot(VGH)
+	var h := hero(); var spot: Vector2 = city.open_spot(where)
 	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO
-	main.health = 100.0; main.cash = maxi(0, main.cash - 100); wanted = 0
+	main.health = 100.0; main.cash = maxi(0, main.cash - fee); wanted = 0
 	for c in cops: c.node.queue_free()
 	cops.clear()
-	_say("WASHED OUT", "Vancouver General patched you up. -$100")
+	_say(title, sub)
 
 func crime(stars: int) -> void:
 	wanted = mini(5, wanted + stars); wanted_t = 0.0
@@ -265,12 +274,14 @@ func _police(dt: float) -> void:
 		for q in spots:
 			if q.distance_to(here()) > 60.0: cops.append(_cruiser(q)); break
 	var tgt := hero().global_position
+	var held := false
 	for c in cops:
 		var n: Node3D = c.node; c.t += dt
 		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
 		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
 		if dist < 2.6 and c.v > 6.0: hurt(c.v * 1.5); c.v = 0.0  # rammed
+		if car == null and wanted >= 2 and dist < 8.0 and c.v < 1.5: held = true
 		var top := 0.0 if dist < 7.0 else minf(27.0, dist * 0.8)
 		if absf(off) > 0.9: top = minf(top, 7.0)
 		c.v = move_toward(c.v, top, 12.0 * dt)
@@ -281,6 +292,8 @@ func _police(dt: float) -> void:
 		var on := fmod(c.t, 0.5) < 0.25
 		c.red.light_energy = 5.0 if on else 0.0; c.blue.light_energy = 0.0 if on else 5.0
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
+	book_t = book_t + dt if held else 0.0
+	if book_t >= 3.0: booked()
 
 func _cruiser(q: Vector2) -> Dictionary:
 	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y)
