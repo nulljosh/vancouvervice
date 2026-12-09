@@ -25,6 +25,7 @@ var who := "Joshua"
 var spots := {}
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true}
 var map: Control   # radar + big map (minimap.gd)
+var cash := 0      # dollars: mission rewards, saved with the game
 var played := 0.0
 var drone_t := 0.0
 var qa := ""
@@ -97,12 +98,12 @@ func show_title() -> void:
 
 func new_game() -> void:
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at))
-	who = "Joshua"; played = 0.0; _start()
+	who = "Joshua"; played = 0.0; cash = 0; _start()
 
 func continue_game() -> void:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
-	who = s.get("who", "Joshua"); played = s.get("played", 0.0)
+	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0))
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	_start()
 
@@ -123,7 +124,7 @@ func pause_game() -> void:
 ## The big map: M in the street, or Map in the pause menu. Time stops while you read it.
 func open_map() -> void:
 	ui.clear(); state = "map"; _freeze(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; map.show_full(true)
-	for l in [ui.hud, ui.stars, ui.goal, ui.big, ui.keys, ui.cross]: l.visible = false
+	for l in [ui.hud, ui.stars, ui.goal, ui.big, ui.keys, ui.cross, ui.money]: l.visible = false
 
 func close_map() -> void:
 	map.show_full(false); ui.hud.visible = true; resume()
@@ -160,7 +161,7 @@ func _become(name: String, keep := true) -> void:
 func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
-	var out := {"who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}}
+	var out := {"who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -205,6 +206,7 @@ func _process(dt: float) -> void:
 		var st: String = city.street(action.here())   # the car's street while driving
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
+		ui.money.text = ui.dollars(cash)
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
 		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
@@ -280,12 +282,13 @@ func _qa(dt: float) -> void:
 		var wp := Vector2(player.global_position.x, player.global_position.z); var cp: Vector3 = player.cam.global_position
 		if get_meta("wall") != Vector2.ZERO: check.call(not city.blocked(wp), "Dad stops at a building wall (%.1f m away at start)" % get_meta("wall").length())
 		check.call(not city.blocked(Vector2(cp.x, cp.z)), "camera stays outside buildings")
-		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position)
+		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position); cash = 1234
 		save_game(); check.call(FileAccess.file_exists(SAVE) and _save_summary().begins_with("Dad"), "save writes Dad's position")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
 		check.call(who == "Brian" and state == "play", "continue restores the save")
+		check.call(cash == 1234 and ui.dollars(cash) == "$1,234", "cash survives save and Continue ($1,234)")
 		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		set_setting("fov", 80.0, false); check.call(player.base_fov == 80.0, "field of view setting applies")
@@ -379,6 +382,7 @@ func _demo(dt: float) -> void:
 		set_meta("done", t); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
 	if has_meta("done") and t - get_meta("done") > 3.0 or t > 120.0:
 		check.call(m.get("step", 0) == 6, "MISSION PASSED: Dad's Hard Drive (%.0f s)" % t)
+		check.call(cash >= 500, "mission pays $500 (cash $%d)" % cash)
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
 		check.call(player.global_position.distance_to(get_meta("p0")) < 40.0, "Dad drove the drive home")
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")

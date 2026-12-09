@@ -352,7 +352,8 @@ func _mission(dt: float) -> void:
 			if car: mission.step = 5
 		5:
 			if pos.distance_to(mission.garage) < 12.0 and absf(car_v) < 3.0:
-				mission.step = 6; for m in mission.markers: m.queue_free()
+				mission.step = 6; main.cash += 500
+				for m in mission.markers: m.queue_free()
 				mission.markers = []; _say("MISSION PASSED", "+$500   Dad's hard drive is home")
 
 ## The drive itself: a small black box with a blue light, spinning where the thieves dropped it.

@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## Unreleased
+Cash: a green dollar counter under the wanted stars. Dad's Hard Drive pays $500, and your money is saved with the game.
+
 ## 2.3.2
 The new icon with clean rounded corners (2.3.1 had a faint white edge).
 
