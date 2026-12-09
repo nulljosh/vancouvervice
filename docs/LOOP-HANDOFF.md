@@ -21,6 +21,7 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 ## Round log
 - v2.5.0: Seed Round, missions per hero, GPS fixes.
 - v2.6.0: traffic, camera and tree fade fixes, grid lookups, interior-mapped windows, brick, frames, tower names, pause banner fix, QA clock clamp.
+- v2.8.1: Blender installed (~/Applications, 4.5 LTS Intel); tools/snapback.py builds the cap; Ben wears it backwards (hat_back); BEN_ROAM demo for Ben (Yaletown to English Bay, about 3.5 min, passes 2 of 2).
 - v2.8.0: Ben, third hero (Meshy rigged GLB from his face scan, 44 credits, about 57 left), blue snapback built in code, Tab cycles three heroes, QA close-up shot s_8.
 - v2.7.1: taxi and van traffic bodies (Higgsfield image to Meshy GLB, 38 credits each), fitted at load by `action.car_body()`; about 100 credits left.
 - v2.7.0: cloud sky shader, leafy trees with cherry blossom and branches, tonemap for Mobile, corner AO, piers and window margins (UV2 per wall). No frame cost (6.6 ms vs 6.7 ms with vsync off).

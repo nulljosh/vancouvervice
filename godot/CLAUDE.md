@@ -25,6 +25,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 ## Test (headless, no window)
 - Logic: `perl -e 'alarm 150; exec @ARGV' ~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -- --qa /tmp/x`. Prints `PASS`/`FAIL` lines, `BENCH`, then `QA ALL PASS`. Exit code 1 on any fail.
 - Add `--demo` after the qa path to play the hero's next mission by script (Dad's Hard Drive by default, `--as Joshua` for Seed Round, or `--mission <id>`). Add `--fixed-fps 60` before `--path` to run it about 10x faster than real time.
+- `--demo --as Ben` drives Ben from Yaletown to English Bay (`BEN_ROAM` in main.gd; he has no missions yet).
 - `traffic.gd`: rail cars on the GPS graph (`map.astar`), so they never touch buildings. `_qa_traffic` checks they move, never overlap and can be carjacked.
 - Video off-screen: `~/Library/Caches/GodotQA.app/Contents/MacOS/Godot --path godot --position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. GodotQA.app is `LSUIElement`, so no Dock icon and no focus. Without `--demo` it also writes `out/s_0.png` to `s_7.png`.
 - Full pass with shots, video and an audio check: `sh tools/qa_capture.sh` (or the `/gameqa` skill).
@@ -39,6 +40,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - Never pop a window, take the cursor or steal focus. Headless or off-screen only. `_grab()` never captures the mouse in QA runs, and audio is muted in QA unless recording a movie.
 - One Godot at a time. The target Mac has 8 GB.
 - Type GDScript vars explicitly when the value comes from an untyped dict or array: `var p: Vector2 = spots[name]`, not `:=`. Inference fails on Variants and breaks the whole script.
+- Blender 4.5 LTS (Intel) is in `~/Applications/Blender.app` on the iMac. Props built in code: `Blender -b --factory-startup --python tools/snapback.py -- godot/assets/snapback.glb`.
 - Draco-compressed GLBs can't import. Re-export without Draco.
 - After editing anything inside an installed .app, re-sign it: `codesign --force --deep -s - "<App>.app"`.
 - QA runs save to `user://qa_save.json`, never the player's `user://save.json`.

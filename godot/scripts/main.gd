@@ -10,8 +10,15 @@ const HEROES := {
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
 	# Joshua's brother: Yaletown, grey hoodie, blue snapback (player._hat). Same rig, so Joshua's clips again.
 	"Ben": {"scene": "res://assets/ben.glb", "at": Vector2(-203, 978),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#4b6e8e"}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#4b6e8e", "hat_back": true}},
 }
+# QA only (`--demo --as Ben`): Ben has no missions yet, so the demo drives him around on the step runner.
+const BEN_ROAM := {"hero": "Ben", "title": "DAY OFF", "sub": "No jobs today. Just English Bay.",
+	"places": {"start": "home", "bay": [-1677, -389, "curb"], "beach": [-1677, -389, "curb"]},
+	"car": ["start", "bay"], "reward": 0, "passed": "A whole day and nobody asked about a hard drive.",
+	"steps": [{"type": "steal", "text": "Steal a car (E)"},
+		{"type": "drive_to", "at": "bay", "r": 16.0, "text": "Drive to English Bay"},
+		{"type": "walk_to", "at": "beach", "r": 3.0, "text": "Walk to the beach"}]}
 var SAVE := "user://save.json"  # QA runs use their own file so they never touch a real save
 const CFG := "user://settings.json"
 
@@ -419,7 +426,8 @@ func _demo(dt: float) -> void:
 		new_game(); _become(as_who); demo_t = 0.0
 		var mi := OS.get_cmdline_user_args().find("--mission")
 		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
-		if action.mission.is_empty(): action.start_mission()
+		if action.mission.is_empty() and as_who == "Ben": action.run_mission(BEN_ROAM, "qa_roam")
+		elif action.mission.is_empty(): action.start_mission()
 		set_meta("p0", player.global_position)
 		check.call(who == as_who and not action.mission.is_empty(), "the mission starts as %s" % as_who)
 		return

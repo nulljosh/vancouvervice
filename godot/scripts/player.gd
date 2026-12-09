@@ -122,8 +122,8 @@ func _gun() -> void:
 	var grip := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.032, 0.05, 0.11) * s; gm.material = mat; grip.mesh = gm; grip.position = Vector3(0, 0.09, -0.01) * s
 	at.add_child(slide); at.add_child(grip)
 
-## A snapback on the head bone: domed crown, flat brim, top button and the strap at the back. Sized off the
-## model itself: the crown sits just over the top of the hair and the brim points the way he faces (+Z).
+## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
+## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
 func _hat(col: Color) -> void:
 	if not skel: return
 	var head := -1
@@ -137,20 +137,18 @@ func _hat(col: Color) -> void:
 	var tip: Vector3 = (to_model * skel.get_bone_global_pose(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
 	var front: Vector3 = (to_model * skel.get_bone_global_pose(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
 	var top := tip.y
-	var cloth := StandardMaterial3D.new(); cloth.albedo_color = col; cloth.roughness = 1.0; cloth.metallic_specular = 0.04
-	var under := StandardMaterial3D.new(); under.albedo_color = col.darkened(0.45); under.roughness = 0.95
-	var hat := Node3D.new(); hat.name = "Hat"
-	var crown := MeshInstance3D.new(); var cm := SphereMesh.new(); cm.radius = 0.124; cm.height = 0.152; cm.is_hemisphere = true; cm.radial_segments = 24; cm.rings = 6
-	cm.material = cloth; crown.mesh = cm; crown.scale = Vector3(1.0, 1.0, 1.1); hat.add_child(crown)
-	var brim := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.112; bm.bottom_radius = 0.112; bm.height = 0.01; bm.radial_segments = 24; bm.rings = 1
-	bm.material = cloth; brim.mesh = bm; brim.scale = Vector3(0.92, 1.0, 0.9); brim.position = Vector3(0, 0.005, 0.126); brim.rotation.x = 0.06; hat.add_child(brim)
-	var lip := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.top_radius = 0.1; lm.bottom_radius = 0.1; lm.height = 0.002; lm.radial_segments = 24; lm.rings = 1
-	lm.material = under; lip.mesh = lm; lip.scale = Vector3(0.9, 1.0, 0.88); lip.position = Vector3(0, -0.001, 0.126); lip.rotation.x = 0.06; hat.add_child(lip)  # darker underside
-	var button := MeshInstance3D.new(); var tm := SphereMesh.new(); tm.radius = 0.011; tm.height = 0.016; tm.material = cloth; button.mesh = tm; button.position = Vector3(0, 0.077, 0); hat.add_child(button)
-	var strap := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.07, 0.014, 0.012); sm.material = under; strap.mesh = sm; strap.position = Vector3(0, 0.018, -0.134); hat.add_child(strap)
+	# The cap itself is modelled in Blender (tools/snapback.py): six panels, eyelets, button, flat brim, snap strap.
+	var hat: Node3D = (load("res://assets/snapback.glb") as PackedScene).instantiate(); hat.name = "Hat"
+	for mi in hat.find_children("*", "MeshInstance3D", true, false):
+		for k in (mi as MeshInstance3D).mesh.get_surface_count():
+			var m = (mi as MeshInstance3D).mesh.surface_get_material(k)
+			if m is StandardMaterial3D and m.resource_name == "Cloth":
+				m = m.duplicate(); m.albedo_color = col; (mi as MeshInstance3D).set_surface_override_material(k, m)
 	var at := BoneAttachment3D.new(); at.bone_idx = head; skel.add_child(at); at.add_child(hat)
 	# head_end sits a little above the skull, so the rim goes 10 cm under it, on the hair; the brim starts at the forehead.
-	var want := Transform3D(Basis(Vector3.RIGHT, -0.08), Vector3(hb.origin.x, top - 0.092, lerpf(hb.origin.z, front.z, 0.6)))  # tipped back a touch
+	var back := PI if map.get("hat_back", false) else 0.0   # Ben wears it backwards: brim behind, strap over the forehead
+	var fit := 1.2   # Meshy hair is bulky: size the cap to the hair, not the skull
+	var want := Transform3D((Basis(Vector3.UP, back) * Basis(Vector3.RIGHT, -0.08)).scaled(Vector3.ONE * fit), Vector3(hb.origin.x, top - 0.088, lerpf(hb.origin.z, front.z, 0.5)))  # tipped back a touch
 	hat.transform = hb.affine_inverse() * want
 
 ## Dad's model shares Joshua's 24-bone rig, so he borrows Joshua's whole clip library (walk, run, jump, shoot).
