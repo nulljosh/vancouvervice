@@ -2,7 +2,7 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
-## Unreleased
+## 2.4.0
 Cash: a green dollar counter under the wanted stars. Dad's Hard Drive pays $500, and your money is saved with the game.
 Health: a bar under the radar. Cop cars that ram you hurt, and at zero you're WASHED OUT and wake up at Vancouver General, $100 lighter and with no stars.
 BOOKED: at two stars or more, stand on foot next to a stopped cop car for three seconds and you walk out of VPD on Cambie, $200 lighter.
