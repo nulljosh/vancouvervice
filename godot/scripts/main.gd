@@ -8,6 +8,9 @@ const HEROES := {
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace"}},
 	"Brian": {"scene": "res://assets/dad.glb", "at": Vector2(-2668, 1636),
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
+	# Joshua's brother: Yaletown, grey hoodie, blue snapback (player._hat). Same rig, so Joshua's clips again.
+	"Ben": {"scene": "res://assets/ben.glb", "at": Vector2(-203, 978),
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#4b6e8e"}},
 }
 var SAVE := "user://save.json"  # QA runs use their own file so they never touch a real save
 const CFG := "user://settings.json"
@@ -150,6 +153,11 @@ func _freeze(on: bool) -> void:
 	player.set_physics_process(not on and not (action and action.car)); player.set_process_unhandled_input(not on)
 	if player.anim: player.anim.speed_scale = 0.0 if on else 1.0
 
+## Tab order: Joshua, Dad, Ben, back to Joshua.
+func next_hero() -> String:
+	var ks: Array = HEROES.keys()
+	return ks[(ks.find(who) + 1) % ks.size()]
+
 func _become(name: String, keep := true) -> void:
 	if action and action.car: action.use()  # hop out before swapping
 	if keep and player: spots[who] = Vector2(player.global_position.x, player.global_position.z)
@@ -201,7 +209,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("map"): open_map(); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed: _grab()
-	elif e.is_action_pressed("swap"): _become("Brian" if who == "Joshua" else "Joshua")
+	elif e.is_action_pressed("swap"): _become(next_hero())
 
 var last_street := ""
 
@@ -279,6 +287,13 @@ func _qa(dt: float) -> void:
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
 		check.call(city.street(Vector2(player.global_position.x, player.global_position.z)) != "", "HUD names the street")
+		check.call(next_hero() == "Brian", "Tab goes Joshua to Dad")
+		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face
+		var hat: Node = player.model.find_child("Hat", true, false) if player.model else null
+		check.call(who == "Ben" and player.model != null and hat != null, "Ben plays, in his blue snapback")
+		check.call(next_hero() == "Joshua", "Tab goes from Ben back to Joshua")
+	if at.call(11.6):
+		shot.call("_8.png"); Input.action_release("look_back"); player.arm_len = get_meta("arm")
 		_become("Brian"); check.call(who == "Brian" and player.model != null, "Tab switches to Dad")
 		check.call(action.mission.get("id", "") == "dads_drive", "switching to Dad drops Seed Round and starts Dad's Hard Drive")
 	if at.call(12.0):

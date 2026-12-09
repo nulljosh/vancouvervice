@@ -105,6 +105,7 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 		anim.speed_scale = 1.0
 		_play("idle")
 		anim.advance(0.0)
+	if map.has("hat"): _hat(Color(map.hat))
 	lift = 0.0; _ground_feet(1.0)
 
 ## A pistol in the right hand: a dark slide and grip on a bone attachment.
@@ -120,6 +121,37 @@ func _gun() -> void:
 	var slide := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.035, 0.2, 0.05) * s; sm.material = mat; slide.mesh = sm; slide.position = Vector3(0, 0.16, 0.03) * s
 	var grip := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.032, 0.05, 0.11) * s; gm.material = mat; grip.mesh = gm; grip.position = Vector3(0, 0.09, -0.01) * s
 	at.add_child(slide); at.add_child(grip)
+
+## A snapback on the head bone: domed crown, flat brim, top button and the strap at the back. Sized off the
+## model itself: the crown sits just over the top of the hair and the brim points the way he faces (+Z).
+func _hat(col: Color) -> void:
+	if not skel: return
+	var head := -1
+	for i in skel.get_bone_count():
+		if skel.get_bone_name(i).to_lower() == "head": head = i
+	if head < 0: return
+	# Skinned mesh bounds live in bind space, so measure the skull from the rig's own markers instead.
+	var inv := model.global_transform.affine_inverse(); var to_model := inv * skel.global_transform
+	var hb: Transform3D = to_model * skel.get_bone_global_pose(head)   # head bone, model space
+	var tip_i := skel.find_bone("head_end"); var front_i := skel.find_bone("headfront")
+	var tip: Vector3 = (to_model * skel.get_bone_global_pose(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
+	var front: Vector3 = (to_model * skel.get_bone_global_pose(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
+	var top := tip.y
+	var cloth := StandardMaterial3D.new(); cloth.albedo_color = col; cloth.roughness = 1.0; cloth.metallic_specular = 0.04
+	var under := StandardMaterial3D.new(); under.albedo_color = col.darkened(0.45); under.roughness = 0.95
+	var hat := Node3D.new(); hat.name = "Hat"
+	var crown := MeshInstance3D.new(); var cm := SphereMesh.new(); cm.radius = 0.124; cm.height = 0.152; cm.is_hemisphere = true; cm.radial_segments = 24; cm.rings = 6
+	cm.material = cloth; crown.mesh = cm; crown.scale = Vector3(1.0, 1.0, 1.1); hat.add_child(crown)
+	var brim := MeshInstance3D.new(); var bm := CylinderMesh.new(); bm.top_radius = 0.112; bm.bottom_radius = 0.112; bm.height = 0.01; bm.radial_segments = 24; bm.rings = 1
+	bm.material = cloth; brim.mesh = bm; brim.scale = Vector3(0.92, 1.0, 0.9); brim.position = Vector3(0, 0.005, 0.126); brim.rotation.x = 0.06; hat.add_child(brim)
+	var lip := MeshInstance3D.new(); var lm := CylinderMesh.new(); lm.top_radius = 0.1; lm.bottom_radius = 0.1; lm.height = 0.002; lm.radial_segments = 24; lm.rings = 1
+	lm.material = under; lip.mesh = lm; lip.scale = Vector3(0.9, 1.0, 0.88); lip.position = Vector3(0, -0.001, 0.126); lip.rotation.x = 0.06; hat.add_child(lip)  # darker underside
+	var button := MeshInstance3D.new(); var tm := SphereMesh.new(); tm.radius = 0.011; tm.height = 0.016; tm.material = cloth; button.mesh = tm; button.position = Vector3(0, 0.077, 0); hat.add_child(button)
+	var strap := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.07, 0.014, 0.012); sm.material = under; strap.mesh = sm; strap.position = Vector3(0, 0.018, -0.134); hat.add_child(strap)
+	var at := BoneAttachment3D.new(); at.bone_idx = head; skel.add_child(at); at.add_child(hat)
+	# head_end sits a little above the skull, so the rim goes 10 cm under it, on the hair; the brim starts at the forehead.
+	var want := Transform3D(Basis(Vector3.RIGHT, -0.08), Vector3(hb.origin.x, top - 0.092, lerpf(hb.origin.z, front.z, 0.6)))  # tipped back a touch
+	hat.transform = hb.affine_inverse() * want
 
 ## Dad's model shares Joshua's 24-bone rig, so he borrows Joshua's whole clip library (walk, run, jump, shoot).
 func _borrow_anims(path: String) -> void:

@@ -21,6 +21,7 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 ## Round log
 - v2.5.0: Seed Round, missions per hero, GPS fixes.
 - v2.6.0: traffic, camera and tree fade fixes, grid lookups, interior-mapped windows, brick, frames, tower names, pause banner fix, QA clock clamp.
+- v2.8.0: Ben, third hero (Meshy rigged GLB from his face scan, 44 credits, about 57 left), blue snapback built in code, Tab cycles three heroes, QA close-up shot s_8.
 - v2.7.1: taxi and van traffic bodies (Higgsfield image to Meshy GLB, 38 credits each), fitted at load by `action.car_body()`; about 100 credits left.
 - v2.7.0: cloud sky shader, leafy trees with cherry blossom and branches, tonemap for Mobile, corner AO, piers and window margins (UV2 per wall). No frame cost (6.6 ms vs 6.7 ms with vsync off).
 
@@ -32,7 +33,7 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 - Godot tips from the research agent: Mobile has no SSAO (fake it in shaders), 8 lights per mesh (pool real lights), shader prewarm behind loading, physics interpolation for iMac jitter, IDM car following.
 
 ## Next, in order
-0. Ben (Joshua's brother) as a third hero: Joshua is dropping a face rotoscope zip in ~/Downloads. Build him like Dad (Higgsfield character, then a rigged Meshy GLB on the same 24-bone rig).
+0. Ben shipped in v2.8.0 (godot/assets/ben.glb, procedural snapback in player._hat on the head bone, fitted from the head_end and headfront bones). Next for Ben: his own missions (ask Joshua what Ben is like), a crew card on the landing page if Joshua wants his likeness there. Build notes: done so far: face stills from his Live Link Face clip (scratchpad only, not in the repo), Higgsfield A-pose render (job e4fe8263-218d-4356-bb46-13c539e91c11), Meshy v7 rigged GLB job 2abe42c9-5b0e-4af6-9df5-0fe18ac5fd59 (44 credits, about 57 left). Next: download to godot/assets/ben.glb, import, add "Ben" to main.HEROES with anims_from joshua.glb like Dad, make Tab cycle Joshua, Dad, Ben, add QA checks, render and send a video. Keep his photos out of the public repo.
 1. Burrard Bridge mission (Joshua), then Rush Hour, then Repo (Dad, the F3 van).
 2. Day and night: sun cycle, lit windows and street lamps at night (pool a few real lights), wet roads in rain.
 3. Traffic lights at big junctions and IDM following; police tiers; guns and fists.

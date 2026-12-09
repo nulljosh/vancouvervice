@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.8.0
+Ben, Joshua's brother, joins as a third hero. He starts in Yaletown in a grey hoodie and a blue snapback, and Tab now goes Joshua, Dad, Ben. His missions are coming.
+
 ## 2.7.1
 Traffic now mixes in yellow taxis and white cargo vans, made for the game.
 

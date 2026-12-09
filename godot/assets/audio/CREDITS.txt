@@ -18,3 +18,4 @@ gunshot.ogg, engine.ogg, horn.ogg: original, synthesized with ffmpeg (tools: lav
 siren.ogg: original, synthesized with ffmpeg. CC0.
 
 assets/cars/taxi.glb, assets/cars/van.glb: made for the game with Higgsfield (gpt_image_2_6 reference, Meshy v7 mesh).
+assets/ben.glb: made for the game with Higgsfield (gpt_image_2_6 render from a face scan, Meshy v7 rigged mesh), with permission.

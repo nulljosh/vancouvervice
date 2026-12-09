@@ -16,7 +16,8 @@ son spend the rain, the traffic, the parking and the seagulls getting the drive 
 password is the garage door code. It's always the garage door code.
 
 **Cast.** Joshua (hero, downtown, fast talker). Brian "Dad" (hero, Kits, dry, practical, owns the garage door
-opener and the high ground). Pierce Kowalchuk (RainCoin founder, Patagonia vest, Gastown loft by the Steam Clock).
+opener and the high ground). Ben (hero, Joshua's brother, Yaletown, grey hoodie and a blue snapback; his missions are
+still to write). Pierce Kowalchuk (RainCoin founder, Patagonia vest, Gastown loft by the Steam Clock).
 Harlan Vance (presale developer, Coal Harbour yacht). Christine, Mom (phone only: she calls during missions).
 Pierce's "community": guys in vests. The targets are always crypto bros, developers and hired muscle; never the
 people the city is hardest on (CLAUDE.md rule).
