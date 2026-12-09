@@ -14,3 +14,4 @@ ui_click.ogg      menu press blip
 Regenerate: python3 tools/make_audio.py
 
 Font (not audio, listed for completeness): assets/Anton.woff2, Anton by The Anton Project Authors, SIL Open Font License 1.1 (assets/Anton-OFL.txt).
+gunshot.ogg, engine.ogg: original, synthesized with ffmpeg (tools: lavfi noise/sine). CC0.

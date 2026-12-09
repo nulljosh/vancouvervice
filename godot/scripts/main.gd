@@ -5,9 +5,9 @@ extends Node3D
 
 const HEROES := {
 	"Joshua": {"scene": "res://assets/joshua.glb", "at": Vector2(8, 16),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump"}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace"}},
 	"Brian": {"scene": "res://assets/dad.glb", "at": Vector2(-2668, 1636),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "anims_from": "res://assets/joshua.glb"}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
 }
 var SAVE := "user://save.json"  # QA runs use their own file so they never touch a real save
 const CFG := "user://settings.json"
@@ -16,6 +16,7 @@ var city: Node3D
 var player: CharacterBody3D
 var ui: CanvasLayer
 var audio: Node
+var action: Node3D
 var sun: DirectionalLight3D
 var env: Environment
 var drone: Camera3D
@@ -27,6 +28,8 @@ var played := 0.0
 var drone_t := 0.0
 var qa := ""
 var qa_t := 0.0
+var demo := false   # --demo: the QA run plays Dad's mission start to finish (for the video)
+var demo_t := -1.0
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Vancouver Vice")
@@ -34,6 +37,7 @@ func _ready() -> void:
 		InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
 	var args := OS.get_cmdline_user_args(); var i := args.find("--qa")
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE)
+	demo = "--demo" in args
 	var f := FileAccess.get_file_as_string(CFG)
 	if f != "": settings.merge(JSON.parse_string(f), true)
 	_sky()
@@ -50,6 +54,7 @@ func _ready() -> void:
 	city = preload("res://scripts/city.gd").new(); add_child(city)
 	city.build(JSON.parse_string(FileAccess.get_file_as_string(path)))
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
+	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
 	for k in settings: set_setting(k, settings[k], false)
@@ -101,6 +106,7 @@ func _start() -> void:
 	if not player:
 		player = preload("res://scripts/player.gd").new(); add_child(player)
 	player.visible = true; player.sens = settings.sens
+	action.reset()
 	_become(who, false)
 	ui.clear(); ui.hud.visible = true; state = "play"; _freeze(false)
 	_grab()
@@ -120,10 +126,11 @@ func quit_game() -> void:
 
 func _freeze(on: bool) -> void:
 	if not player: return
-	player.set_physics_process(not on); player.set_process_unhandled_input(not on)
+	player.set_physics_process(not on and not (action and action.car)); player.set_process_unhandled_input(not on)
 	if player.anim: player.anim.speed_scale = 0.0 if on else 1.0
 
 func _become(name: String, keep := true) -> void:
+	if action and action.car: action.use()  # hop out before swapping
 	if keep and player: spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	who = name
 	var h: Dictionary = HEROES[name]
@@ -132,6 +139,7 @@ func _become(name: String, keep := true) -> void:
 	player.global_position = Vector3(p.x, 0.2, p.y); player.velocity = Vector3.ZERO; player.face_open(city)
 	player.cam_pivot.global_position = player.global_position + Vector3(0, 1.6, 0)
 	player.arm.get_child(0).current = true
+	if name == "Brian" and action.mission.is_empty(): action.start_mission()
 
 # --- saves and settings --------------------------------------------------------
 
@@ -174,9 +182,9 @@ func _process(dt: float) -> void:
 	if state == "play":
 		played += dt
 		var p := Vector2(player.global_position.x, player.global_position.z)
-		ui.hud.text = "%s   %s\nW A S D move   Shift run   Space jump   Tab switch   Esc pause" % [("Dad" if who == "Brian" else who).to_upper(), city.street(p)]
+		ui.hud.text = "%s   %s%s\nW A S D move   Shift run   Space jump   Click/F shoot   E car   Tab switch   Esc pause" % [("Dad" if who == "Brian" else who).to_upper(), city.street(p), action.status()]
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
-	if qa != "": _qa(dt)
+	if qa != "": (_demo(dt) if demo else _qa(dt))
 
 ## QA: distance from the nearest drivable centreline.
 func _off_road(p: Vector2) -> float:
@@ -264,3 +272,80 @@ func _qa(dt: float) -> void:
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
 	if qa == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+## --demo: Dad's whole first mission, played by script for the QA video. Runs, shoots, jacks the car, drives to
+## Granville Pawn, takes out the two thieves, drives the drive home. Prints PASS/FAIL like the normal QA.
+func _demo(dt: float) -> void:
+	qa_t += dt
+	var check := func(ok: bool, what: String):
+		print("PASS " if ok else "FAIL ", what)
+		if not ok: set_meta("failed", true)
+	if qa_t < 4.0: return  # let the loading screen and opening play a little
+	if demo_t < 0.0:
+		new_game(); _become("Brian"); demo_t = 0.0; set_meta("p0", player.global_position)
+		check.call(who == "Brian" and not action.mission.is_empty(), "Dad's mission starts when you play as Dad")
+		return
+	demo_t += dt
+	var A: Node3D = action; var m: Dictionary = A.mission; var t := demo_t
+	var aim_at := func(p: Dictionary):
+		var c: Vector3 = p.node.global_position + Vector3(0, 1.1, 0); var d := c - player.global_position
+		player.yaw = lerp_angle(player.yaw, atan2(-d.x, -d.z), 0.25); A.auto.aim = c; A.auto.shoot = true
+	var nearest := func(role: String):
+		var best = null; var bd := 45.0
+		for p in A.peds:
+			if p.dead or p.role != role: continue
+			var d: float = p.node.global_position.distance_to(player.global_position)
+			if d < bd: bd = d; best = p
+		return best
+	var steer_to := func(to: Vector2):  # drive there: brake early, slow for turns, back out if the bumper is on a wall
+		var c: Vector3 = A.car.global_position; var d := to - Vector2(c.x, c.z); var off := angle_difference(A.car_h, atan2(-d.x, -d.y))
+		if absf(A.car_v) < 0.4 and get_meta("stuck", 0.0) <= 0.0: set_meta("still", get_meta("still", 0.0) + dt)
+		else: set_meta("still", 0.0)
+		if get_meta("still", 0.0) > 0.8: set_meta("stuck", 1.6); set_meta("still", 0.0)
+		if get_meta("stuck", 0.0) > 0.0:
+			set_meta("stuck", get_meta("stuck") - dt); A.auto.throttle = -0.6; A.auto.steer = -signf(off); return
+		var want := minf(22.0, d.length() * 0.45)
+		if absf(off) > 0.5: want = minf(want, 6.0)
+		A.auto.steer = clampf(off * 2.5, -1.0, 1.0)
+		A.auto.throttle = 0.0 if d.length() < 9.0 else (1.0 if A.car_v < want else -1.0)
+		if want > 19.0: Input.action_press("run")
+		else: Input.action_release("run")
+	var run_to := func(to: Vector3) -> float:  # on foot: face it and run
+		var d := to - player.global_position; d.y = 0
+		player.yaw = lerp_angle(player.yaw, atan2(-d.x, -d.z), 0.2)
+		Input.action_press("forward"); Input.action_press("run")
+		return d.length()
+	var stop := func(): Input.action_release("forward"); Input.action_release("run")
+	A.auto.erase("shoot")
+	if t < 3.5:
+		Input.action_press("forward"); Input.action_press("run")
+	elif t < 8.0:
+		stop.call()
+		var p = nearest.call("")
+		if p != null: aim_at.call(p)
+	elif m.step == 0:
+		if not has_meta("jacked"):
+			set_meta("jacked", true); check.call(A.kills >= 1, "Dad shoots people (%d down)" % A.kills)
+			check.call(A.wanted >= 1, "the cops notice (%d stars)" % A.wanted)
+		if run_to.call(m.car.global_position) < 3.5: stop.call(); A.auto.use = true
+	elif m.step == 1 and A.car: steer_to.call(m.pawn)
+	elif m.step == 2:
+		A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
+		if A.car and absf(A.car_v) < 1.0: A.auto.use = true
+		elif not A.car:
+			var p = nearest.call("thief")
+			if p != null: aim_at.call(p)
+	elif m.step == 3:
+		if A.car: A.auto.use = true
+		else: run_to.call(Vector3(m.drive.x, 0, m.drive.y))
+	elif m.step == 4:
+		if run_to.call(m.car.global_position) < 3.5: stop.call(); A.auto.use = true
+	elif m.step == 5 and A.car: steer_to.call(m.garage)
+	elif m.step == 6 and not has_meta("done"):
+		set_meta("done", t); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
+	if has_meta("done") and t - get_meta("done") > 3.0 or t > 120.0:
+		check.call(m.get("step", 0) == 6, "MISSION PASSED: Dad's Hard Drive (%.0f s)" % t)
+		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
+		check.call(player.global_position.distance_to(get_meta("p0")) < 40.0, "Dad drove the drive home")
+		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
+		get_tree().quit(1 if has_meta("failed") else 0)

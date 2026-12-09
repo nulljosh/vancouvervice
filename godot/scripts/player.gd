@@ -20,6 +20,7 @@ var arm: SpringArm3D
 var cam: Camera3D
 var qa_forward := false
 var qa_jump := false
+var shoot_t := 0.0          # seconds left in the shooting pose
 var sens := 1.0
 var turn := 0.0
 var feet: Array[int] = []   # foot/toe bones, for planting the soles on the ground
@@ -81,7 +82,7 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 			if n.ends_with(" hand") or n.ends_with("lefthand") or n.ends_with("righthand"): _hands.append(i)
 		skel.skeleton_updated.connect(_on_pose)
 	if anim:
-		for k in ["idle", "walk", "run"]:
+		for k in ["idle", "walk", "run", "shoot"]:
 			if not anim.has_animation(map.get(k, "")): continue
 			var a := anim.get_animation(map[k]); a.loop_mode = Animation.LOOP_LINEAR
 			if map.get("strip_root", "") != "": # walk cycles that also move the body: keep the bob, drop the drift
@@ -204,8 +205,10 @@ func _physics_process(dt: float) -> void:
 	move_and_slide()
 	if global_position.y < -5.0: global_position.y = 0.5; velocity = Vector3.ZERO  # fell through the world: put him back
 	var moving := flat.length() > 0.3
-	if model and dir.length() > 0.1: model.rotation.y = lerp_angle(model.rotation.y, atan2(dir.x, dir.z) + turn, 10.0 * dt)
-	if air_t > 0.2 and map.has("jump"): _play("jump")
+	if shoot_t > 0.0: shoot_t -= dt
+	elif model and dir.length() > 0.1: model.rotation.y = lerp_angle(model.rotation.y, atan2(dir.x, dir.z) + turn, 10.0 * dt)
+	if shoot_t > 0.0 and map.has("shoot"): _play("shoot")
+	elif air_t > 0.2 and map.has("jump"): _play("jump")
 	elif moving:
 		var fast := flat.length() > WALK + 0.5
 		# clips are authored at a pace; scale them to the real ground speed so feet don't skate
