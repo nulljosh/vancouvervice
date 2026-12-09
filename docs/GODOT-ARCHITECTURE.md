@@ -67,7 +67,7 @@ The player and the camera collide with the real building chunks (physics). Peds,
 - **Peds**: up to 22 (`MAX_PEDS`), spawned every second on the curb near road points 15 to 70 m away, freed past 110 m. Two models in `assets/peds/` share Joshua's 24-bone rig and borrow his animation library. They walk along `street_dir()`, turn around at walls, panic and run within 25 m of a killing.
 - **Cars**: up to 6 parked sedans (`MAX_CARS`) 3.2 m off the lane centre, freed past 160 m. E enters the nearest within 4.5 m (one star), E again exits on the kerb side. `_drive()` is a simple arcade model: speed toward throttle times top speed (19, or 26 with Shift), steering scaled by speed, a bounce off walls, run-over kills above 4 m/s.
 - **Gun**: click or F, 0.28 s cooldown. A ray from the camera picks the nearest ped within 0.65 m of the line. Muzzle flash light, tracer box, gunshot sound. A miss with zero stars still gives one star.
-- **Wanted**: `crime(n)` adds stars up to 5. One star fades every 25 s.
+- **Wanted**: `crime(n)` adds stars up to 5. One star fades every 25 s, but any `crime()` restarts the timer, including wall bumps above 2 m/s while driving.
 - **Cops**: none under 2 stars, 1 cruiser at 2 to 3, 2 at 4 to 5. They spawn 60 to 110 m away, steer at you, slow for sharp turns, and flash red and blue lights with a looping siren.
 
 ## Missions

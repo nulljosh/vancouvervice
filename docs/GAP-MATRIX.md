@@ -11,7 +11,7 @@ The "Web" column is the old status for the three.js and Unreal builds.
 | 3 | Driving feel | Cars should steer with weight, brake hard and slide a little without feeling like toys or bricks. | Sleeping Dogs, GTA V, Mafia DE | M | have | partial (arcade steer, wall bounce, no slide or handbrake) |
 | 4 | HUD | Health, cash, wanted stars and the current job sit on screen, small and easy to read. | GTA V, Sleeping Dogs | S | missing | partial (stars, objective, banner; no health or cash) |
 | 5 | Health, death and respawn | Dying shows a clear screen, costs a little money or time, and drops the player at a hospital or the mission start. | GTA V, Sleeping Dogs | S | web only | missing (STORY.md calls it WASHED OUT) |
-| 6 | Arrest | Cops close in on foot, a few seconds pinned means busted, cash and guns are lost, respawn at the station. | GTA V, GTA IV | S | not tracked | missing (STORY.md calls it BOOKED) |
+| 6 | Arrest | Cops close in, a few seconds pinned means busted, cash and guns are lost, respawn at the station. | GTA V, GTA IV | S | not tracked | missing (STORY.md calls it BOOKED) |
 | 7 | Traffic that drives and reacts | Cars drive the lanes, stop at lights, brake, swerve, honk and pile up when the player crashes into them. | GTA V, Watch Dogs, Mafia DE | M | missing | missing (6 parked sedans only) |
 | 8 | Pedestrians and city life | People walk with purpose, react to guns and crashes, film, call the cops, and change with rain (umbrellas) and hour. | Sleeping Dogs, GTA V, GTA VI previews | M | missing | partial (22 peds, 2 models, panic and die) |
 | 9 | Tutorial and control prompts | A short opening teaches moves, driving and the first job without a wall of text. | GTA V, Sleeping Dogs | S | missing | partial (key hint line, loading tips, no guided opening) |
@@ -22,7 +22,7 @@ The "Web" column is the old status for the three.js and Unreal builds.
 | 14 | Weapons roster and pickups | Several guns found or bought, switched from a wheel, each with its own sound. | GTA V, Saints Row | M | web only | missing (pistol only) |
 | 15 | Melee punch and brawls | A punch lands with feedback, knocks people down and works as a no-gun option. | Sleeping Dogs, Saints Row | S | web only | missing |
 | 16 | Story missions and variety | Missions change shape: chases, tails, timers, stealth, set pieces; no checklist repeats. | Mafia DE, GTA V, Shakedown Hawaii (warning: repetition) | M | have | partial (one mission, hard-coded steps) |
-| 17 | City look and facades | Buildings read as real places: windows, storefronts, roofs, awnings, street furniture. | Sleeping Dogs, Mafia DE, Cyberpunk 2077 | L | have (photo facades) | partial (coloured boxes, signs, landmarks, trees, lamps) |
+| 17 | City look and facades | Buildings read as real places: windows, storefronts, roofs, awnings, street furniture. | Sleeping Dogs, Mafia DE, Cyberpunk 2077 | L | have (photo facades) | partial (procedural window, shopfront and cornice shader in building.gdshader; no night lights, awnings or furniture) |
 | 18 | Day and night cycle | Time passes, lights come on at night, traffic and people change with the hour. | GTA V, Sleeping Dogs | M | missing | missing (dusk on the title only) |
 | 19 | Weather | Rain wets the roads, changes driving, puts umbrellas up and changes how the city looks. | Sleeping Dogs, GTA IV, GTA V | M | missing | partial (rain sound only) |
 | 20 | Radio stations | Driving brings several stations, songs and DJ or talk breaks with local jokes. | GTA V, Mafia DE (period music), Saints Row | M | missing | missing |
@@ -34,7 +34,7 @@ The "Web" column is the old status for the three.js and Unreal builds.
 | 26 | Side activities and free-roam jobs | Small jobs (taxi, races, repo, deliveries) show on the map and pay out. | Sleeping Dogs, GTA V, Saints Row | M | web only | missing |
 | 27 | Ambient street events | Crimes, crashes and fights happen without a job, and the player can stop them or join in. | GTA V, Watch Dogs, Streets of Rogue | M | missing | missing |
 | 28 | Full map and fast travel | The full map shows the whole region, sets waypoints and jumps to visited places. | GTA V, Sleeping Dogs | M | missing | partial (zoom and drag map; no waypoint or travel) |
-| 29 | Saving | Save at a safehouse or anywhere and come back to the same place after quitting. | GTA V, Cyberpunk 2077 | S | missing | have (save on pause, Continue) |
+| 29 | Saving | Save at a safehouse or anywhere and come back to the same place after quitting. | GTA V, Cyberpunk 2077 | S | missing | partial (hero and spots only; missions, stars and cash not saved) |
 | 30 | Character switching | Swap between heroes in place, each with their own life going on. | GTA V | M | not tracked | have (Joshua and Dad on Tab) |
 | 31 | Settings and accessibility | Key rebinding, subtitles, colourblind-safe markers, aim assist, hold-to-toggle, difficulty. | The Last of Us Part II (bar), Cyberpunk 2077, GTA V | S | not tracked | partial (mouse, invert, FOV, audio, view; no rebinding or subtitles) |
 | 32 | Performance and LOD | Steady frame rate on modest machines: impostors far away, culling, presets. | GTA V, Sleeping Dogs | M | not tracked | partial (MultiMesh props, view distance, shadows toggle) |

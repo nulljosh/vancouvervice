@@ -166,6 +166,8 @@ S = under a day, M = a few days, L = a week or more. F0 is the shared prerequisi
 
 ## Build these next (cheapest first)
 
+The live order is roadmap.md "Godot next" (cash, health and BOOKED come first now); the missions below keep this order within it.
+
 1. **Seed Round (1).** Needs F0 and F1 only: the same steal / drive / kill / pickup / return loop as Dad's Hard Drive,
    moved onto real POIs. Building it is the refactor every other mission needs, and it gives Joshua his first mission.
 2. **Burrard Bridge, Rush Hour (3).** Adds F2, a few lines. No targets, no props; tests long drives across a real
