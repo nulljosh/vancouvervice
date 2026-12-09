@@ -81,6 +81,7 @@ var main: Node
 var display: Font
 var body: SystemFont
 var hud: Label
+var cross: Label
 var toast: Label
 var stars: Label
 var goal: Label
@@ -110,6 +111,8 @@ func _ready() -> void:
 	keys = _label("", 14, Color(1, 1, 1, .7)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
 	for l in [stars, goal, big, keys]:
 		l.add_theme_constant_override("outline_size", 8); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, .85)); l.visible = false; add_child(l)
+	cross = _label("+", 30, Color(1, 1, 1, 0.9)); cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER); cross.add_theme_constant_override("outline_size", 6)
+	cross.add_theme_color_override("font_outline_color", Color(0, 0, 0, .8)); cross.visible = false; add_child(cross)
 	toast = _label("", 18, PAPER); toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.modulate.a = 0; add_child(toast)
 	get_viewport().size_changed.connect(func(): if mode == "title": title(_title_text))
 
@@ -405,6 +408,7 @@ func pause() -> void:
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
 	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 6); card.add_child(b)
 	b.add_child(_button("Resume", main.resume))
+	b.add_child(_button("Map", main.open_map))
 	b.add_child(_button("Save game", func(): main.save_game(); say("Saved")))
 	b.add_child(_button("Settings", func(): settings(pause)))
 	b.add_child(_button("Quit to title", main.to_title))
@@ -415,7 +419,7 @@ func settings(back: Callable) -> void:
 	v.add_child(_big("SETTINGS", 72, INK))
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
-	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 16); card.add_child(g)
+	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 16); card.add_child(g)
 	var S: Dictionary = main.settings
 	var slider := func(label: String, key: String, lo: float, hi: float, step: float):
 		g.add_child(_label(label, 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
@@ -425,6 +429,10 @@ func settings(back: Callable) -> void:
 		g.add_child(_label(label, 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
 		var c := CheckButton.new(); c.button_pressed = S[key]; c.toggled.connect(func(x): main.set_setting(key, x)); g.add_child(c)
 	slider.call("Mouse speed", "sens", 0.3, 3.0, 0.1)
+	toggle.call("Invert look", "inv")
+	slider.call("Field of view", "fov", 55.0, 100.0, 1.0)
+	slider.call("Camera distance", "cam", 2.0, 8.0, 0.1)
+	toggle.call("Minimap", "minimap")
 	slider.call("View distance", "view", 600.0, 3000.0, 100.0)
 	toggle.call("Shadows", "shadows")
 	slider.call("Master volume", "master", 0.0, 1.0, 0.05)

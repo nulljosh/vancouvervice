@@ -1,0 +1,176 @@
+extends Control
+## The radar and the big map. The whole city is drawn once into one texture (roads, buildings, parks, water from the
+## map data); the radar is a round window onto it that turns with the camera, the big map (M, or Map in the pause menu)
+## is the same texture flat, north up, with wheel zoom and drag. Overlays: you, the objective, cops and targets.
+
+const MPP := 2.5                       # metres per map pixel
+const LAND := Color("#2a2f35")
+const WATER := Color("#3c6f96")
+const PARK := Color("#3f6b45")
+const BLDG := Color("#454c55")
+const ROAD := Color("#c9ced4")
+const MAJOR := Color("#f2c94c")
+const RADAR := 220.0                   # px across
+
+const SHADER := """
+shader_type canvas_item;
+uniform sampler2D map : filter_linear_mipmap;
+uniform vec2 center;      // map uv under the middle of the rect
+uniform float rot;        // radians, turns the map so camera-forward is up
+uniform vec2 view_m;      // metres across the rect (x, y)
+uniform vec2 map_m;       // metres across the whole texture
+uniform bool round_rect = true;
+uniform vec4 sea : source_color = vec4(0.235, 0.435, 0.588, 1.0);
+void fragment() {
+	vec2 d = UV - 0.5;
+	float r = length(d);
+	if (round_rect && r > 0.5) discard;
+	vec2 m = vec2(cos(rot) * d.x - sin(rot) * d.y, sin(rot) * d.x + cos(rot) * d.y) * view_m;
+	vec2 uv = center + m / map_m;
+	vec4 c = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? sea : texture(map, uv);
+	if (round_rect) c.rgb = mix(c.rgb, vec3(0.02), smoothstep(0.455, 0.5, r));
+	COLOR = vec4(c.rgb, 0.94);
+}
+"""
+
+var main: Node
+var origin := Vector2.ZERO             # world x, z of map pixel (0, 0)
+var size_px := Vector2i.ONE
+var tex: Texture2D
+var disc: ColorRect
+var mat: ShaderMaterial
+var full := false
+var zoom := 1600.0                     # metres across the big map
+var pan := Vector2.ZERO                # world offset of the big map from you
+var _drag := false
+var _blink := 0.0
+
+## Rasterises the map once, on the GPU, in a SubViewport that renders a single frame.
+func build(data: Dictionary, host: Node) -> void:
+	main = host
+	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
+	for r in data.get("roads", []):
+		for q in r.p: lo = lo.min(Vector2(q[0], q[1])); hi = hi.max(Vector2(q[0], q[1]))
+	lo -= Vector2(300, 300); hi += Vector2(300, 300)
+	origin = lo; size_px = Vector2i(ceili((hi.x - lo.x) / MPP), ceili((hi.y - lo.y) / MPP))
+	size_px = size_px.min(Vector2i(8192, 8192))
+	var vp := SubViewport.new(); vp.size = size_px; vp.disable_3d = true; vp.transparent_bg = false
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(vp)
+	var bg := ColorRect.new(); bg.color = LAND; bg.size = Vector2(size_px); vp.add_child(bg)
+	var tri := MeshInstance2D.new(); tri.mesh = _fills(data); vp.add_child(tri)
+	var lines := Node2D.new(); vp.add_child(lines)
+	lines.draw.connect(_roads.bind(lines, data.get("roads", [])))
+	tex = vp.get_texture()
+	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = SHADER
+	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("map_m", Vector2(size_px) * MPP)
+	disc = ColorRect.new(); disc.material = mat; disc.show_behind_parent = true; disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	disc.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(disc)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layout()
+	get_viewport().size_changed.connect(_layout)
+
+func _px(x: float, z: float) -> Vector2: return (Vector2(x, z) - origin) / MPP
+
+## Water, parks and building footprints as one triangle mesh: each polygon triangulated once, invalid ones skipped.
+func _fills(data: Dictionary) -> ArrayMesh:
+	var v := PackedVector2Array(); var c := PackedColorArray()
+	for layer in [["water", WATER], ["parks", PARK], ["buildings", BLDG]]:
+		for poly in data.get(layer[0], []):
+			var ring: Array = poly.p if poly is Dictionary else poly
+			if ring.size() < 3: continue
+			var pts := PackedVector2Array()
+			for q in ring: pts.append(_px(q[0], q[1]))
+			var idx := Geometry2D.triangulate_polygon(pts)
+			for i in idx: v.append(pts[i]); c.append(layer[1])
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_COLOR] = c
+	var m := ArrayMesh.new()
+	if v.size() > 0: m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+## Streets drawn at their real width; the wide arterials and highways in yellow, like a road atlas.
+func _roads(n: Node2D, roads: Array) -> void:
+	for major in [false, true]:
+		for r in roads:
+			var w: float = r.get("w", 8.0)
+			if (w >= 15.0) != major: continue
+			var pts := PackedVector2Array()
+			for q in r.p: pts.append(_px(q[0], q[1]))
+			if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / MPP, 1.6), true)
+
+func _layout() -> void:
+	var s := get_viewport_rect().size
+	if full:
+		position = Vector2.ZERO; size = s
+	else:
+		size = Vector2(RADAR, RADAR); position = Vector2(26, s.y - RADAR - 26)
+
+func show_full(on: bool) -> void:
+	full = on; pan = Vector2.ZERO; _layout(); queue_redraw()
+	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
+
+func _gui_input(e: InputEvent) -> void:
+	if not full: return
+	if e is InputEventMouseButton:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: zoom = clampf(zoom / 1.2, 250.0, 9000.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: zoom = clampf(zoom * 1.2, 250.0, 9000.0)
+		elif e.button_index == MOUSE_BUTTON_LEFT: _drag = e.pressed
+	elif e is InputEventMouseMotion and _drag:
+		pan -= e.relative * zoom / size.x
+
+func _process(dt: float) -> void:
+	if mat == null or main == null or main.player == null: return
+	visible = full or (main.state == "play" and main.settings.get("minimap", true))
+	if not visible: return
+	_blink += dt
+	var A = main.action; var here: Vector2 = A.here() if A else Vector2.ZERO
+	var c := here + (pan if full else Vector2.ZERO)
+	mat.set_shader_parameter("center", (c - origin) / (Vector2(size_px) * MPP))
+	mat.set_shader_parameter("round_rect", not full)
+	if full:
+		mat.set_shader_parameter("rot", 0.0); mat.set_shader_parameter("view_m", Vector2(zoom, zoom * size.y / size.x))
+	else:
+		var span := 260.0 + (minf(absf(A.car_v), 30.0) * 8.0 if A and A.car else 0.0)  # pull out at speed
+		mat.set_shader_parameter("rot", -main.player.yaw); mat.set_shader_parameter("view_m", Vector2(span, span))
+	queue_redraw()
+
+## World point to a spot on this control. The radar turns with the camera and pins far points to its rim.
+func _to_screen(p: Vector2, here: Vector2) -> Vector2:
+	if full:
+		var view := Vector2(zoom, zoom * size.y / size.x)
+		return size * 0.5 + (p - here - pan) / view * size
+	var span: float = mat.get_shader_parameter("view_m").x
+	var d := (p - here).rotated(main.player.yaw) / span * size.x
+	if d.length() > size.x * 0.45: d = d.normalized() * size.x * 0.45
+	return size * 0.5 + d
+
+func _draw() -> void:
+	if main == null or main.player == null or main.action == null: return
+	var A = main.action; var here: Vector2 = A.here()
+	if full:
+		draw_rect(Rect2(0, 0, size.x, 96), Color(0.04, 0.045, 0.06, 0.85)); draw_rect(Rect2(0, size.y - 56, size.x, 56), Color(0.04, 0.045, 0.06, 0.85))
+		var f: Font = main.ui.display
+		draw_string(f, Vector2(40, 72), "VANCOUVER", HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color.WHITE)
+		draw_string(main.ui.body, Vector2(40, size.y - 30), "Wheel to zoom   Drag to move   M or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
+	else:
+		draw_arc(size * 0.5, size.x * 0.5 - 1.0, 0, TAU, 64, Color(0, 0, 0, 0.9), 3.0, true)
+	# targets: mission markers yellow, thieves red, cops flashing red/blue
+	for m in A.mission.get("markers", []):
+		if is_instance_valid(m): _dot(_to_screen(Vector2(m.global_position.x, m.global_position.z), here), Color("#ffd23f"), 7.0)
+	for t in A.mission.get("thieves", []):
+		if t is Dictionary and not t.get("dead", false) and is_instance_valid(t.get("node")):
+			_dot(_to_screen(Vector2(t.node.global_position.x, t.node.global_position.z), here), Color("#ff3b30"), 5.0)
+	for c in A.cops:
+		var on := fmod(_blink, 0.5) < 0.25
+		_dot(_to_screen(Vector2(c.node.global_position.x, c.node.global_position.z), here), Color("#ff3b30") if on else Color("#2a6bff"), 5.0)
+	# you: an arrow pointing the way you face (the radar is already turned to the camera)
+	var face: float = A.car_h if A.car else main.player.model.rotation.y - main.player.turn + PI
+	var cy: float = 0.0 if full else main.player.yaw
+	var rel: float = face - cy
+	var at := _to_screen(here, here)
+	var fwd := Vector2(-sin(rel), -cos(rel)); var side := Vector2(-fwd.y, fwd.x)
+	var tip := at + fwd * 11.0
+	draw_colored_polygon(PackedVector2Array([tip, at - fwd * 7.0 + side * 7.0, at - fwd * 3.0, at - fwd * 7.0 - side * 7.0]), Color.WHITE)
+	draw_polyline(PackedVector2Array([tip, at - fwd * 7.0 + side * 7.0, at - fwd * 3.0, at - fwd * 7.0 - side * 7.0, tip]), Color(0, 0, 0, 0.8), 1.5, true)
+
+func _dot(p: Vector2, col: Color, r: float) -> void:
+	draw_circle(p, r + 1.5, Color(0, 0, 0, 0.85)); draw_circle(p, r, col)

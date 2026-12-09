@@ -22,6 +22,13 @@ var qa_forward := false
 var qa_jump := false
 var shoot_t := 0.0          # seconds left in the shooting pose
 var sens := 1.0
+var inv := false            # invert look up/down
+var base_fov := 70.0
+var arm_len := ARM          # camera distance on foot (settings, mouse wheel)
+var look_t := 99.0          # seconds since the mouse last moved the camera
+var aiming := false         # right mouse: over the shoulder, tighter view, he faces where you look
+var driving := false
+var speed_kick := 0.0       # extra field of view at speed, set by the car
 var turn := 0.0
 var feet: Array[int] = []   # foot/toe bones, for planting the soles on the ground
 var sole := 0.0             # bind-pose height of the lowest foot bone above the mesh's lowest point
@@ -198,10 +205,11 @@ func _play(k: String, speed := 1.0) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.004 * sens; pitch = clamp(pitch - e.relative.y * 0.003 * sens, -1.1, 0.35)
+		yaw -= e.relative.x * 0.004 * sens; pitch = clamp(pitch - e.relative.y * 0.003 * sens * (-1.0 if inv else 1.0), -1.1, 0.35)
+		look_t = 0.0
 	elif e is InputEventMouseButton and e.pressed:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP: arm.spring_length = clampf(arm.spring_length - 0.4, 2.0, 7.0)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: arm.spring_length = clampf(arm.spring_length + 0.4, 2.0, 7.0)
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP: arm_len = clampf(arm_len - 0.4, 2.0, 8.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: arm_len = clampf(arm_len + 0.4, 2.0, 8.0)
 
 func _physics_process(dt: float) -> void:
 	var inp := Input.get_vector("left", "right", "forward", "back")
@@ -221,6 +229,7 @@ func _physics_process(dt: float) -> void:
 	if global_position.y < -5.0: global_position.y = 0.5; velocity = Vector3.ZERO  # fell through the world: put him back
 	var moving := flat.length() > 0.3
 	if shoot_t > 0.0: shoot_t -= dt
+	elif model and aiming: model.rotation.y = lerp_angle(model.rotation.y, yaw + PI + turn, 15.0 * dt)  # strafe facing the crosshair
 	elif model and dir.length() > 0.1: model.rotation.y = lerp_angle(model.rotation.y, atan2(dir.x, dir.z) + turn, 10.0 * dt)
 	if shoot_t > 0.0 and map.has("shoot"): _play("shoot")
 	elif air_t > 0.2 and map.has("jump"): _play("jump")
@@ -239,7 +248,19 @@ func _process(dt: float) -> void:
 	p = Vector3(lerpf(p.x, target.x, minf(1.0, 16.0 * dt)), lerpf(p.y, target.y, minf(1.0, 8.0 * dt)), lerpf(p.z, target.z, minf(1.0, 16.0 * dt)))
 	if p.distance_to(target) > 6.0: p = target  # teleports and Tab swaps: cut, don't fly
 	cam_pivot.global_position = p
-	cam_pivot.rotation = Vector3(pitch, yaw, 0)
+	# gamepad right stick looks around too
+	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
+	if stick.length() > 0.15:
+		yaw -= stick.x * 2.6 * sens * dt; pitch = clamp(pitch - stick.y * 1.8 * sens * dt * (-1.0 if inv else 1.0), -1.1, 0.35); look_t = 0.0
+	look_t += dt
+	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not driving and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	var back := PI if Input.is_action_pressed("look_back") else 0.0
+	var want_len := 1.9 if aiming else (7.5 if driving else arm_len)
+	arm.spring_length = lerpf(arm.spring_length, want_len, minf(1.0, 8.0 * dt))
+	arm.position.x = lerpf(arm.position.x, 0.6 if aiming else 0.0, minf(1.0, 10.0 * dt))  # over the right shoulder
+	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
+	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
+	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
 
 ## Road midpoints make bad places to stand: step sideways off the centreline onto the sidewalk.
 static func curb(city: Node, p: Vector2) -> Vector2:

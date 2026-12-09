@@ -203,7 +203,7 @@ func use() -> void:
 		if city.blocked(Vector2(out.x, out.z)): out = car.global_position - side
 		car = null; car_v = 0.0; engine.stop()
 		h.global_position = out + Vector3(0, 0.2, 0); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 1
-		h.arm.spring_length = h.ARM
+		h.driving = false; h.speed_kick = 0.0
 		return
 	var best: Node3D = null; var bd := 4.5
 	for c in cars:
@@ -212,7 +212,7 @@ func use() -> void:
 	if best == null: return
 	car = best; car_h = best.rotation.y; car_v = 0.0
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
-	h.arm.spring_length = 7.0
+	h.driving = true
 	engine.play()
 	crime(1)  # it's not your car
 
@@ -234,7 +234,9 @@ func _drive(dt: float) -> void:
 	for p in peds:  # run them over
 		if not p.dead and absf(car_v) > 4.0 and p.node.global_position.distance_to(car.global_position) < 2.2: kill(p, car.global_position)
 	h.global_position = car.global_position + Vector3(0, 0.2, 0)
-	h.yaw = lerp_angle(h.yaw, car_h, minf(1.0, 2.5 * dt))  # the camera settles in behind the car
+	h.speed_kick = minf(absf(car_v) * 0.45, 14.0)
+	if h.look_t > 1.5 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car unless you're looking around
+		h.yaw = lerp_angle(h.yaw, car_h, minf(1.0, 2.5 * dt)); h.pitch = lerpf(h.pitch, -0.22, minf(1.0, 1.5 * dt))
 	engine.global_position = car.global_position; engine.pitch_scale = 0.7 + absf(car_v) / 18.0
 
 # --- police --------------------------------------------------------------------------------

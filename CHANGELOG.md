@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.3.0
+A radar in the corner, like the real thing: the streets, parks, water and buildings around you, turned to the camera, with your arrow, the mission marker, the targets and flashing cop dots. It pulls out as you drive faster.
+The big map: press M, or Map in the pause menu, for all of Vancouver north up. Wheel to zoom, drag to move.
+Better camera: right-click to aim over the shoulder with a crosshair, C to look behind, the view widens at speed, a gamepad's right stick looks around, and in a car you can look around before it settles back behind you.
+New settings: invert look, field of view, camera distance and minimap on or off, on top of mouse speed, view distance, shadows, volume and full screen.
+
 ## 2.2.0
 Police come for you: at two stars VPD cruisers with flashing red and blue lights and a siren spawn nearby and stay on your tail until the stars fade.
 The skyline you know: Harbour Centre, the Canada Place sails, the BC Place dome and Science World stand at their real spots, and the North Shore mountains with snow caps fill the north.

@@ -23,7 +23,8 @@ var drone: Camera3D
 var state := "boot"
 var who := "Joshua"
 var spots := {}
-var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8}
+var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true}
+var map: Control   # radar + big map (minimap.gd)
 var played := 0.0
 var drone_t := 0.0
 var qa := ""
@@ -33,7 +34,7 @@ var demo_t := -1.0
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Vancouver Vice")
-	for a in [["forward", KEY_W], ["back", KEY_S], ["left", KEY_A], ["right", KEY_D], ["run", KEY_SHIFT], ["jump", KEY_SPACE], ["swap", KEY_TAB]]:
+	for a in [["forward", KEY_W], ["back", KEY_S], ["left", KEY_A], ["right", KEY_D], ["run", KEY_SHIFT], ["jump", KEY_SPACE], ["swap", KEY_TAB], ["map", KEY_M], ["look_back", KEY_C]]:
 		InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
 	var args := OS.get_cmdline_user_args(); var i := args.find("--qa")
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE)
@@ -57,6 +58,7 @@ func _ready() -> void:
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
 	var props := preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", [])
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
+	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self)
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
 	for k in settings: set_setting(k, settings[k], false)
@@ -108,7 +110,8 @@ func _start() -> void:
 	_dusk(false)
 	if not player:
 		player = preload("res://scripts/player.gd").new(); add_child(player)
-	player.visible = true; player.sens = settings.sens
+	player.visible = true
+	for k in ["sens", "inv", "fov", "cam"]: set_setting(k, settings[k], false)
 	action.reset()
 	_become(who, false)
 	ui.clear(); ui.hud.visible = true; state = "play"; _freeze(false)
@@ -116,6 +119,14 @@ func _start() -> void:
 
 func pause_game() -> void:
 	state = "pause"; _freeze(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; ui.pause()
+
+## The big map: M in the street, or Map in the pause menu. Time stops while you read it.
+func open_map() -> void:
+	ui.clear(); state = "map"; _freeze(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; map.show_full(true)
+	for l in [ui.hud, ui.stars, ui.goal, ui.big, ui.keys, ui.cross]: l.visible = false
+
+func close_map() -> void:
+	map.show_full(false); ui.hud.visible = true; resume()
 
 func resume() -> void:
 	ui.clear(); state = "play"; _freeze(false); _grab()
@@ -164,6 +175,9 @@ func set_setting(k: String, v, store := true) -> void:
 	settings[k] = v
 	match k:
 		"sens": if player: player.sens = v
+		"inv": if player: player.inv = v
+		"fov": if player: player.base_fov = v
+		"cam": if player: player.arm_len = v
 		"view": city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
 		"shadows": sun.shadow_enabled = v
 		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED)
@@ -175,7 +189,9 @@ func set_setting(k: String, v, store := true) -> void:
 # --- per frame -------------------------------------------------------------------
 
 func _unhandled_input(e: InputEvent) -> void:
+	if state == "map" and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("map")): close_map(); get_viewport().set_input_as_handled(); return
 	if state != "play": return
+	if e.is_action_pressed("map"): open_map(); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed: _grab()
 	elif e.is_action_pressed("swap"): _become("Brian" if who == "Joshua" else "Joshua")
@@ -189,7 +205,8 @@ func _process(dt: float) -> void:
 		var st: String = city.street(action.here())   # the car's street while driving
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
-		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Space jump   Click / F shoot   E car   Tab switch   Esc pause")
+		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
+		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 	if qa != "": (_demo(dt) if demo else _qa(dt))
 
@@ -269,6 +286,12 @@ func _qa(dt: float) -> void:
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
 		check.call(who == "Brian" and state == "play", "continue restores the save")
+		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
+		open_map(); check.call(state == "map" and map.full, "M opens the big map")
+		set_setting("fov", 80.0, false); check.call(player.base_fov == 80.0, "field of view setting applies")
+		set_setting("fov", settings.fov, false)
+	if at.call(15.0):
+		shot.call("_7.png"); close_map(); check.call(state == "play" and not map.full, "the map closes back to the street")
 		var tris := 0; var meshes := 0
 		for c in city.get_children():
 			if c is MeshInstance3D and c.mesh is ArrayMesh: meshes += 1; tris += c.mesh.surface_get_array_len(0) / 3
