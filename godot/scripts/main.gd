@@ -360,6 +360,10 @@ func _qa_runner(check: Callable) -> void:
 ## Traffic, simulated 10 s in fixed steps: cars spawn, drive, stay out of buildings and off each other; E pulls a driver out.
 func _qa_traffic(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; T.clear()
+	for k in ["taxi", "van"]:  # the Meshy bodies load and fit the street: right length, wheels on the ground
+		var body: Node3D = A.car_body(k); var fit: Array = A._fits.get(k, [0.0, Vector3.ZERO]); var want: float = A.BODIES[k][1]
+		check.call(body.scene_file_path.ends_with(k + ".glb") and float(fit[0]) > 0.0 and absf(float(fit[0]) * 1.9 - want) < 0.6, "%s body loads at %.1f m" % [k, float(fit[0]) * 1.9])
+		body.free()
 	T.populate(A.here(), 10)
 	var n: int = T.cars.size()
 	for i in 200:

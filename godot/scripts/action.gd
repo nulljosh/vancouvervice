@@ -9,6 +9,9 @@ const CAR := "res://assets/sedan.glb"
 const CAR_SCALE := 2.4
 const CAR_LIFT := 0.74        # sedan.glb's floor sits 0.308 below its origin
 const CAR_TURN := -PI / 2     # the sedan's nose points down -X
+# More traffic bodies made for the game (Higgsfield image, Meshy mesh): [path, length in metres, turn that
+# points the nose down -Z]. car_body() measures each once and fits it to the street: wheels on y = 0, centred.
+const BODIES := {"taxi": ["res://assets/cars/taxi.glb", 4.6, -PI / 2], "van": ["res://assets/cars/van.glb", 5.6, -PI / 2]}
 const MAX_PEDS := 22
 const MAX_CARS := 6
 
@@ -114,6 +117,28 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 		if ap and ap.has_animation("Idle"): ap.play("Idle")
 	peds.append(p)
 	return p
+
+var _fits := {}   # kind -> [scale, offset]
+
+## A car body to parent under a node that faces the car's heading. "sedan" is the tintable default.
+func car_body(kind := "sedan") -> Node3D:
+	if kind == "sedan" or not BODIES.has(kind) or not ResourceLoader.exists(BODIES[kind][0]):
+		var s: Node3D = (load(CAR) as PackedScene).instantiate(); s.scale = Vector3.ONE * CAR_SCALE; s.position.y = CAR_LIFT; s.rotation.y = CAR_TURN; return s
+	var m: Node3D = (load(BODIES[kind][0]) as PackedScene).instantiate()
+	var turn: float = BODIES[kind][2]
+	if not _fits.has(kind):
+		var box := AABB(); var first := true
+		for mi in m.find_children("*", "MeshInstance3D", true, false):
+			var t: Transform3D = mi.transform; var p: Node = mi.get_parent()
+			while p != m and p != null: t = (p as Node3D).transform * t; p = p.get_parent()
+			var b: AABB = t * mi.get_aabb()
+			box = b if first else box.merge(b); first = false
+		var sc: float = BODIES[kind][1] / maxf(box.size.x, box.size.z)
+		var mid := Basis(Vector3.UP, turn) * Vector3(box.get_center().x, 0.0, box.get_center().z) * sc
+		_fits[kind] = [sc, Vector3(-mid.x, -box.position.y * sc, -mid.z)]
+	var f: Array = _fits[kind]
+	m.rotation.y = turn; m.scale = Vector3.ONE * float(f[0]); m.position = f[1]
+	return m
 
 func add_car(at: Vector2, dir: Vector2) -> Node3D:
 	var c := Node3D.new(); add_child(c)

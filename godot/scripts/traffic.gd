@@ -49,9 +49,10 @@ func spawn(at_id: int) -> void:
 	if outs.is_empty(): return
 	var b: int = outs[randi() % outs.size()]
 	var n := Node3D.new(); add_child(n)
-	var m: Node3D = (load(action.CAR) as PackedScene).instantiate(); m.scale = Vector3.ONE * action.CAR_SCALE; m.position.y = action.CAR_LIFT; m.rotation.y = action.CAR_TURN; n.add_child(m)
+	var roll := randf(); var kind := "taxi" if roll < 0.14 else ("van" if roll < 0.26 else "sedan")
+	var m: Node3D = action.car_body(kind); n.add_child(m)
 	var tint := Color(PAINT[randi() % PAINT.size()])
-	for mi in m.find_children("*", "MeshInstance3D", true, false):
+	for mi in (m.find_children("*", "MeshInstance3D", true, false) if kind == "sedan" else []):
 		for i in mi.mesh.get_surface_count():
 			var bm = mi.mesh.surface_get_material(i)
 			if bm is StandardMaterial3D: bm = bm.duplicate(); bm.albedo_color = tint; mi.set_surface_override_material(i, bm)

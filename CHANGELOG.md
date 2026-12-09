@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.7.1
+Traffic now mixes in yellow taxis and white cargo vans, made for the game.
+
 ## 2.7.0
 Sky: real clouds drift over the city, the sun has a glow, and dusk turns them pink.
 Trees: full leafy crowns with ragged edges and branches, dappled shadows, a little sway in the wind, and cherry trees in blossom along the streets.
