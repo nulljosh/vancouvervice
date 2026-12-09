@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.3.2
+The new icon with clean rounded corners (2.3.1 had a faint white edge).
+
 ## 2.3.1
 New app icon: Harbour Centre against a sunset over the North Shore. Fuller trees, clouds and seagulls overhead, twice the pedestrians, and a two-handed shooting stance. Fixed black trees and the radar showing on the title screen.
 
