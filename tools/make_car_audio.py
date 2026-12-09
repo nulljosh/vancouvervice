@@ -1,4 +1,4 @@
-"""Engine and siren loops for the native game, synthesized from scratch (CC0). No numpy needed.
+"""Engine, siren and gull sounds for the native game, synthesized from scratch (CC0). No numpy needed.
 
 The old engine was a pure tone, so when its pitch followed the speed it wailed like a siren the whole drive.
 The new one is a firing-pulse rumble: low harmonics, a per-cycle "putt" and road noise.
@@ -50,10 +50,31 @@ def engine():
     write_ogg("engine.ogg", x)
 
 
+def gull(seed):
+    """A gull's laugh: 3 to 5 harsh 'kyow' barks, each snapping high and dropping fast, ragged and breathy.
+    The old gull was a clean sawtooth gliding up and back down, which is exactly what a siren does."""
+    rnd = random.Random(seed); calls = rnd.randint(3, 5); gap = rnd.uniform(0.2, 0.26)
+    n = int((calls * gap + 0.35) * SR); out = [0.0] * n
+    for c in range(calls):
+        top = rnd.uniform(1250, 1550) * (1.0 - 0.05 * c); dur = rnd.uniform(0.13, 0.19); m = int(dur * SR); ph = 0.0
+        breath = lowpass(highpass([rnd.uniform(-1, 1) for _ in range(m)], 900), 3500)
+        for i in range(m):
+            t = i / SR; f = top * (0.62 + 0.38 * math.exp(-t / (dur * 0.35))) * (1 + 0.03 * rnd.uniform(-1, 1))
+            ph += 2 * math.pi * f / SR
+            env = min(1.0, t / 0.008) * math.exp(-t / (dur * 0.55))
+            rough = 0.55 + 0.45 * abs(math.sin(2 * math.pi * rnd.uniform(90, 140) * t))
+            v = math.tanh(2.2 * (math.sin(ph) + 0.5 * math.sin(2 * ph + 0.7) + 0.3 * math.sin(3 * ph))) * rough + 0.35 * breath[i]
+            k = int(c * gap * SR) + i
+            if k < n: out[k] += v * env * (0.7 + 0.3 * rnd.random())
+    return highpass(lowpass(out, 4200), 500)
+
+
 def siren():
-    # Wail: 680 Hz up to 1550 Hz and back in 4 s, twice. The phase is scaled to whole cycles so the loop never clicks.
-    n = SR * 8; T = 4.0
-    freq = [680 + 870 * (0.5 - 0.5 * math.cos(2 * math.pi * (i / SR) / T)) for i in range(n)]
+    # Two wails (680 Hz up to 1550 Hz and back in 4 s), then 4 s of yelp (the fast whoop a cruiser uses up close).
+    # The phase is scaled to whole cycles so the 12 s loop never clicks.
+    n = SR * 12; T = 4.0
+    freq = [680 + 870 * (0.5 - 0.5 * math.cos(2 * math.pi * (i / SR) / T)) if i < SR * 8 else
+            700 + 850 * ((i / SR - 8.0) % (1 / 3.0)) * 3.0 for i in range(n)]
     total = sum(freq) / SR; k = round(total) / total
     x = []; ph = 0.0
     for i in range(n):
@@ -68,4 +89,6 @@ def siren():
 
 
 if __name__ == "__main__":
-    engine(); siren(); print("engine.ogg, siren.ogg written")
+    engine(); siren()
+    for k in range(2): write_ogg("gull_%d.ogg" % k, gull(11 + k * 5))
+    print("engine.ogg, siren.ogg, gull_0.ogg, gull_1.ogg written")

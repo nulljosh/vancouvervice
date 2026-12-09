@@ -67,7 +67,7 @@ func _ready() -> void:
 	arm = SpringArm3D.new(); arm.spring_length = ARM; arm.margin = 0.2
 	var probe := SphereShape3D.new(); probe.radius = 0.25; arm.shape = probe  # a ball, not a ray: the near plane never pokes through walls
 	arm.add_excluded_object(get_rid()); cam_pivot.add_child(arm)
-	cam = Camera3D.new(); cam.fov = 70; cam.near = 0.05; cam.far = 3000; arm.add_child(cam); cam.current = true
+	cam = Camera3D.new(); cam.doppler_tracking = Camera3D.DOPPLER_TRACKING_PHYSICS_STEP; cam.fov = 70; cam.near = 0.05; cam.far = 3000; arm.add_child(cam); cam.current = true
 
 func wear(scene: PackedScene, anims: Dictionary) -> void:
 	if model: model.queue_free()

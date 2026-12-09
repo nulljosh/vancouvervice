@@ -342,7 +342,7 @@ func _cruiser(q: Vector2) -> Dictionary:
 		var l := OmniLight3D.new(); l.light_color = col; l.omni_range = 14.0; l.position = bar.position + Vector3(0, 0.4, 0); n.add_child(l)
 		out["red" if k == 0 else "blue"] = l; out["red_m" if k == 0 else "blue_m"] = bm2
 	var s: AudioStreamOggVorbis = load("res://assets/audio/siren.ogg"); s.loop = true
-	var sp := AudioStreamPlayer3D.new(); sp.stream = s; sp.bus = "SFX"; sp.unit_size = 18.0; sp.volume_db = -6.0; n.add_child(sp); sp.play()
+	var sp := AudioStreamPlayer3D.new(); sp.stream = s; sp.bus = "SFX"; sp.unit_size = 18.0; sp.volume_db = -6.0; sp.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP; sp.attenuation_filter_cutoff_hz = 3500.0; n.add_child(sp); sp.play(randf() * 8.0)
 	return out
 
 # --- missions ----------------------------------------------------------------------------------

@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.9.2
+The "siren" you kept hearing was the seagulls: a clean sweep up and down every few seconds. Gulls are now short, rough barks, and you hear one every half minute or so. The real siren only plays when cruisers are after you, alternates wail and yelp, and shifts pitch as they pass.
+
 ## 2.9.1
 The engine no longer sounds like a siren. It was a pure tone that wailed as you sped up; now it's a low rumble that climbs with speed. Sirens only play when cruisers are actually after you (2 stars and up), and they're a proper rise-and-fall wail now.
 Ben's cap has an interlocked white LA, like his real Dodgers cap.

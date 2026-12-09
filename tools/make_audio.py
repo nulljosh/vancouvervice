@@ -175,8 +175,7 @@ if __name__ == "__main__":
     os.makedirs(OUT, exist_ok=True)
     write("title_theme", *music(), level=0.85)
     write("city_rain", *city(), level=0.8)
-    for k in range(2):
-        g = gull(11 + k); write("gull_%d" % k, g, g, level=0.8)
+    # gull_0/1.ogg now come from tools/make_car_audio.py (the old glide sounded like a siren)
     for k in range(4):
         s = step(21 + k); write("step_%d" % k, s, s, level=0.8)
     h = blip([1760], 0, 0.035, 0.5); write("ui_hover", h, h, level=0.5)

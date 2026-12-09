@@ -28,7 +28,7 @@ func _ready() -> void:
 	var rain: AudioStreamOggVorbis = load(DIR + "city_rain.ogg"); rain.loop = true
 	music = _player(theme, "Music", -4.0); bed = _player(rain, "SFX", -80.0)
 	ui_player = _player(null, "SFX", -6.0); ui_player.max_polyphony = 4
-	gull = AudioStreamPlayer3D.new(); gull.bus = "SFX"; gull.unit_size = 25.0; gull.volume_db = -2.0; add_child(gull)
+	gull = AudioStreamPlayer3D.new(); gull.bus = "SFX"; gull.unit_size = 25.0; gull.volume_db = -9.0; add_child(gull)
 	for k in 4: steps.append(load(DIR + "step_%d.ogg" % k))
 	for k in 2: gulls.append(load(DIR + "gull_%d.ogg" % k))
 	hover = load(DIR + "ui_hover.ogg"); click = load(DIR + "ui_click.ogg")
@@ -73,7 +73,7 @@ func _city(dt: float) -> void:
 		_stride = 0.55
 	_gull_in -= dt
 	if _gull_in <= 0.0:
-		_gull_in = randf_range(7.0, 18.0)
+		_gull_in = randf_range(25.0, 55.0)  # now and then, not a constant whoop
 		var a := randf() * TAU
 		gull.global_position = p.global_position + Vector3(cos(a) * 22.0, 14.0, sin(a) * 22.0)
 		gull.stream = gulls[randi() % gulls.size()]; gull.pitch_scale = randf_range(0.9, 1.12); gull.play()
