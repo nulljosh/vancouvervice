@@ -22,7 +22,7 @@ GTA 3 B-, GTA 4 C-, GTA 5 D, GTA 6 F. Strong: real map, two heroes, a full missi
 
 ## Next, in order
 Full ranking (13 items) is in roadmap.md "Godot next, in order"; the reasons and the genre research are in `docs/GAP-MATRIX.md`.
-1. Cash on the HUD, mission rewards from `docs/STORY.md`, saved with the game.
+1. (done) Cash, health, BOOKED, GPS. Tag v2.4.0.
 2. Health and WASHED OUT: health on the HUD, damage, respawn at VGH or the mission marker with a cash fee.
 3. BOOKED: at 2+ stars, on foot within 8 m of a stopped cruiser for 3 s, respawn at VPD on Cambie, lose some cash.
 4. Waypoints on the big map with a GPS route on the radar; missions reuse it.
