@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.7.0
+Sky: real clouds drift over the city, the sun has a glow, and dusk turns them pink.
+Trees: full leafy crowns with ragged edges and branches, dappled shadows, a little sway in the wind, and cherry trees in blossom along the streets.
+Light: colour and contrast tuned for the renderer, so whites are white and shade has depth. Inside corners of buildings collect shadow, outside corners get a pier, and windows no longer get cut in half at a corner.
+Same frame rate as 2.6.
+
 ## 2.6.0
 Traffic: cars drive the real streets, keep their lane, slow for corners and queue behind each other. Block one and it honks, then turns around. Press E next to one to pull the driver out and take it.
 Buildings: up close every window shows a room behind the glass, with furniture, ceiling lights and the odd one lit up. Shopfronts look into real shops, many low-rises are brick, and windows have frames, mullions and sills. Downtown towers wear their names: Bentall, One Wall Centre, Royal Centre and the rest.

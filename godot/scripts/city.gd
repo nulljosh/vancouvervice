@@ -280,10 +280,10 @@ func _buildings(list: Array) -> void:
 		for p in poly: cx += p
 		cx /= poly.size()
 		var k := _key(cx.x, cx.y, CHUNK)
-		if not chunks.has(k): chunks[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector3Array()]
+		if not chunks.has(k): chunks[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector3Array(), PackedVector2Array()]
 		var ch: Array = chunks[k]
 		var col: Color = (TOWER[pick % TOWER.size()] if h > 40.0 else (HOUSE[pick % HOUSE.size()] if h < 12.0 else PALETTE[pick % PALETTE.size()]))
-		var verts: PackedVector3Array = ch[0]; var norms: PackedVector3Array = ch[1]; var cols: PackedColorArray = ch[2]; var uvs: PackedVector2Array = ch[3]; var coll: PackedVector3Array = ch[4]
+		var verts: PackedVector3Array = ch[0]; var norms: PackedVector3Array = ch[1]; var cols: PackedColorArray = ch[2]; var uvs: PackedVector2Array = ch[3]; var coll: PackedVector3Array = ch[4]; var edges: PackedVector2Array = ch[5]
 		var n0 := verts.size()
 		var nm: String = String(b.get("n", "")).split(" - ")[0].strip_edges()
 		if nm != "" and h >= 18.0:  # its name goes on the longest wall
@@ -303,12 +303,19 @@ func _buildings(list: Array) -> void:
 			var m := verts.size()
 			_tri(verts, A, C, Ch, out); _tri(verts, A, Ch, Ah, out)
 			for j in verts.size() - m: norms.append(out)
+			# UV2 for the facade shader: metres along this wall, and its length plus 1000 per inside corner
+			# (1000 = the start corner is concave, 2000 = the end one), for corner shadows and window margins.
+			var pv := poly[(i - 1 + poly.size()) % poly.size()]; var pn := poly[(i + 2) % poly.size()]
+			var cs := 1.0 if (a - pv).cross(e) * area < 0.0 else 0.0
+			var ce := 1.0 if e.cross(pn - c) * area < 0.0 else 0.0
+			var el := minf(e.length(), 999.0); var ed := e / e.length()
+			for j in range(m, verts.size()): edges.append(Vector2(Vector2(verts[j].x - a.x, verts[j].z - a.y).dot(ed), el + 1000.0 * cs + 2000.0 * ce))
 			for j in range(m, verts.size()): coll.append(verts[j])
 		var t := _tris(poly); var pp: PackedVector2Array = t[0]; var idx: PackedInt32Array = t[1]
 		var m2 := verts.size()
 		for i in range(0, idx.size(), 3):
 			_tri(verts, Vector3(pp[idx[i]].x, h, pp[idx[i]].y), Vector3(pp[idx[i + 1]].x, h, pp[idx[i + 1]].y), Vector3(pp[idx[i + 2]].x, h, pp[idx[i + 2]].y), Vector3.UP)
-		for j in verts.size() - m2: norms.append(Vector3.UP)
+		for j in verts.size() - m2: norms.append(Vector3.UP); edges.append(Vector2(-1.0, 0.0))
 		for j in verts.size() - n0: cols.append(col); uvs.append(Vector2(seed, h))
 		var r := 0.0
 		for p in poly: r = max(r, p.distance_to(cx))
@@ -319,7 +326,7 @@ func _buildings(list: Array) -> void:
 				_blocks[g].append(poly)
 	for k in chunks:
 		var ch: Array = chunks[k]
-		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ch[0]; arr[Mesh.ARRAY_NORMAL] = ch[1]; arr[Mesh.ARRAY_COLOR] = ch[2]; arr[Mesh.ARRAY_TEX_UV] = ch[3]
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ch[0]; arr[Mesh.ARRAY_NORMAL] = ch[1]; arr[Mesh.ARRAY_COLOR] = ch[2]; arr[Mesh.ARRAY_TEX_UV] = ch[3]; arr[Mesh.ARRAY_TEX_UV2] = ch[5]
 		var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, _wall_mat)
 		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.visibility_range_end = 1800.0; add_child(mi)
 		var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var shape := ConcavePolygonShape3D.new()

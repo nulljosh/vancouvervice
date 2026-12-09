@@ -9,7 +9,8 @@ render_mode cull_disabled;
 varying vec3 wpos;
 varying vec3 wn;
 varying vec2 info;
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; info = UV; }
+varying vec2 edge;   // UV2: metres along the wall, wall length + 1000 per inside corner (see city.gd)
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; info = UV; edge = UV2; }
 
 float h1(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -76,13 +77,21 @@ void fragment() {
 		float win = band(ly, 0.5 - hfrac * 0.5 + 0.08, 0.5 + hfrac * 0.5 + 0.08, fwy) * band(lx, 0.5 - wfrac * 0.5, 0.5 + wfrac * 0.5, fwx);
 		win *= step(fh, y);                                      // no upper-floor windows on the ground floor
 		win *= 1.0 - smoothstep(top - 0.9, top - 0.6, y);        // keep the cornice solid
+		// Corners: inside corners collect shadow, outside corners get a pier, and no window is cut in half by one.
+		float fl = floor(edge.y / 1000.0 + 0.0001); float wl = edge.y - fl * 1000.0;
+		float cs = mod(fl, 2.0), ce = step(1.5, fl);
+		float d0 = edge.x, d1 = wl - edge.x, dc = min(d0, d1);
+		float cfw = fwidth(edge.x);
+		float margin = smoothstep(0.45 - cfw, 0.75 + cfw, dc);
+		float pier = (1.0 - tower) * max((1.0 - cs) * (1.0 - smoothstep(0.3 - cfw, 0.3 + cfw, d0)), (1.0 - ce) * (1.0 - smoothstep(0.3 - cfw, 0.3 + cfw, d1)));
+		float cao = 1.0 - 0.4 * max(cs * (1.0 - smoothstep(0.0, 1.6, d0)), ce * (1.0 - smoothstep(0.0, 1.6, d1)));
 		// Shopfront: tall glass between thin mullions, under a dark sign band.
 		float sx = fract(along / (bw * 2.0));
 		float sf = shop * band(y, 0.35, 3.0, fwidth(y)) * band(sx, 0.04, 0.96, fwidth(along / (bw * 2.0)));
 		float sign = shop * band(y, 3.15, 3.75, fwidth(y));
 		// Distant facades blend to the average so the grid never moires.
 		float far = smoothstep(0.25, 0.6, max(fwx, fwy));
-		win = mix(win, wfrac * hfrac * step(fh, y), far);
+		win = mix(win, wfrac * hfrac * step(fh, y), far) * margin;
 		// Per-window variation: blinds, lights, tint.
 		vec2 cell = vec2(floor(fx), floor(fy));
 		float r = h2(cell + seed * 97.0);
@@ -127,6 +136,8 @@ void fragment() {
 		wall = mix(wall, wall * 0.72, cornice);
 		wall = mix(wall, vec3(0.06, 0.065, 0.07), sign);
 		wall = mix(wall, wall * 1.35 + 0.04, sill * near);
+		wall = mix(wall, wall * 1.18 + 0.02, pier);
+		sf *= margin;
 		float g = max(win, sf);
 		vec3 shopc = vec3(0.08, 0.1, 0.11) + fres * 0.25;
 		if (sf > 0.01 && near > 0.01 && rd.z < 0.0) {  // shops: deep, bright and always lit
@@ -137,6 +148,7 @@ void fragment() {
 		vec3 col = mix(wall, sf > 0.5 ? shopc : glass, g);
 		col = mix(col, vec3(0.1, 0.11, 0.12), frame * win * near * 0.9);
 		col *= mix(0.62, 1.0, smoothstep(0.0, 2.2, y));          // contact shadow at the street
+		col *= cao * mix(0.86, 1.0, smoothstep(2.0, 24.0, y));   // street canyons get less sky than rooftops
 		ALBEDO = col;
 		ROUGHNESS = mix(0.85, 0.12, g);
 		METALLIC = g * 0.3;

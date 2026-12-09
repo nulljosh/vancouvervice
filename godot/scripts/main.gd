@@ -69,14 +69,15 @@ func _ready() -> void:
 	if state == "intro": ui.intro()
 
 func _sky() -> void:
-	env = Environment.new(); var sky := Sky.new(); var mat := ProceduralSkyMaterial.new()
-	mat.sky_top_color = Color("#4f7fb5"); mat.sky_horizon_color = Color("#c4d4e4"); mat.ground_horizon_color = Color("#c4d4e4")
-	sky.sky_material = mat; env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 6.0; env.tonemap_exposure = 0.7
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.1; env.adjustment_saturation = 1.15
+	env = Environment.new(); var sky := Sky.new(); var mat := ShaderMaterial.new(); mat.shader = preload("res://scripts/sky.gdshader")
+	sky.sky_material = mat; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.background_mode = Environment.BG_SKY; env.sky = sky
+	# The Mobile renderer only keeps light up to 2.0, so white has to sit at or under 2 or the image goes flat.
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 2.0; env.tonemap_exposure = 0.78
+	env.adjustment_enabled = true; env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.12
+	env.glow_enabled = true; env.glow_hdr_threshold = 0.9; env.glow_intensity = 0.35; env.glow_bloom = 0.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	# Neutral fill so shaded streets read as daylight, not blue murk; the sky still tints it a little.
 	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
-	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; mat.ground_bottom_color = Color("#55595d"); mat.energy_multiplier = 1.1
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true; env.fog_light_color = Color("#c4d4e4"); env.fog_density = 0.0008; env.fog_sky_affect = 0.2
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, -35, 0); sun.shadow_enabled = true
@@ -85,10 +86,11 @@ func _sky() -> void:
 
 ## The opening and title sit in a pink Vancouver dusk; the game itself is a clear day.
 func _dusk(on: bool) -> void:
-	var m: ProceduralSkyMaterial = env.sky.sky_material
-	m.sky_top_color = Color("#5a6fa8") if on else Color("#4f7fb5")
-	m.sky_horizon_color = Color("#f2b8c6") if on else Color("#c4d4e4"); m.ground_horizon_color = m.sky_horizon_color
-	env.fog_light_color = m.sky_horizon_color; env.fog_density = (0.45 if on else 1.4) / settings.view
+	var m: ShaderMaterial = env.sky.sky_material
+	var hz := Color("#f2b8c6") if on else Color("#c4d4e4")
+	m.set_shader_parameter("top_color", Color("#5a6fa8") if on else Color("#2f62a3")); m.set_shader_parameter("horizon_color", hz)
+	m.set_shader_parameter("cloud_light", Color("#ffd9c9") if on else Color("#fdfcf8")); m.set_shader_parameter("cloud_shade", Color("#7d6f93") if on else Color("#9aa6b8"))
+	env.fog_light_color = hz; env.fog_density = (0.45 if on else 1.4) / settings.view
 	sun.light_color = Color("#ffd2b8") if on else Color("#fff2e2"); sun.light_energy = 1.5 if on else 2.0; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
 
 # --- flow ------------------------------------------------------------------

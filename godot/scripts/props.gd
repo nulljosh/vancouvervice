@@ -29,8 +29,7 @@ func build(city: Node) -> void:
 		var h := hash(Vector2i(roundi(p.x), roundi(p.y)))
 		if h % 5 == 0: cells[k].lamps.append(p)
 		elif h % 5 < 4: cells[k].trees.append(p)
-	var trunk := CylinderMesh.new(); trunk.top_radius = 0.13; trunk.bottom_radius = 0.18; trunk.height = 2.6; trunk.radial_segments = 6; trunk.rings = 1
-	trunk.material = _mat(Color("#4a3a2c"))
+	var trunk := _trunk()
 	var crown := _canopy()
 	var pole := CylinderMesh.new(); pole.top_radius = 0.06; pole.bottom_radius = 0.09; pole.height = 6.0; pole.radial_segments = 6; pole.rings = 1
 	pole.material = _mat(Color("#2b2e33"))
@@ -39,7 +38,7 @@ func build(city: Node) -> void:
 	var n := 0
 	for k in cells:
 		var c: Dictionary = cells[k]
-		_multi(trunk, c.trees, 1.3, false, k); _multi(crown, c.trees, 3.2, true, k)
+		_multi(trunk, c.trees, 1.3, true, k); _multi(crown, c.trees, 3.2, true, k, true)
 		_multi(pole, c.lamps, 3.0, false, k); _multi(head, c.lamps, 6.0, false, k)
 		n += c.trees.size() + c.lamps.size()
 	_landmarks(); _mountains(); _sky_life()
@@ -59,18 +58,33 @@ func _mat(col: Color) -> StandardMaterial3D:
 static func _near_fade(m: BaseMaterial3D) -> void:
 	m.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER; m.distance_fade_min_distance = 1.2; m.distance_fade_max_distance = 3.0
 
-## A lumpy canopy: five overlapping leaf clusters, darker underneath, in one mesh so a MultiMesh draws thousands.
+## A crown of eight lumpy leaf clusters in one mesh, so a MultiMesh draws thousands; foliage.gdshader
+## makes the leaves (clumps, ragged edges, cherry blossom on some).
 func _canopy() -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var blobs := [[Vector3(0, 1.3, 0), 1.55], [Vector3(0.95, 0.75, 0.3), 1.15], [Vector3(-0.85, 0.85, -0.45), 1.2], [Vector3(0.2, 0.7, -1.0), 1.05], [Vector3(-0.3, 2.3, 0.25), 1.0]]
+	var blobs := [[Vector3(0, 1.3, 0), 1.5], [Vector3(1.0, 0.8, 0.35), 1.1], [Vector3(-0.9, 0.9, -0.45), 1.15], [Vector3(0.25, 0.7, -1.05), 1.0],
+		[Vector3(-0.4, 0.75, 0.95), 1.0], [Vector3(-0.3, 2.3, 0.25), 1.0], [Vector3(0.65, 2.0, -0.4), 0.85], [Vector3(0.0, 0.2, 0.0), 1.05]]
 	for b in blobs:
-		var sm := SphereMesh.new(); sm.radius = b[1]; sm.height = b[1] * 1.8; sm.radial_segments = 12; sm.rings = 6
+		var sm := SphereMesh.new(); sm.radius = b[1]; sm.height = b[1] * 1.7; sm.radial_segments = 10; sm.rings = 6
 		var a := sm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for i in idx:
-			var q: Vector3 = v[i] + b[0]
+			var j := hash(Vector3i(roundi(v[i].x * 97.0), roundi(v[i].y * 97.0), roundi(v[i].z * 97.0)))  # same jitter on shared seam verts
+			var q: Vector3 = v[i] * (0.86 + (j % 29) / 100.0) + b[0]
 			st.set_normal(nn[i]); st.add_vertex(q)
-	var m := StandardMaterial3D.new(); m.albedo_color = Color("#477f3d"); m.roughness = 0.95; m.metallic_specular = 0.05; _near_fade(m)
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/foliage.gdshader")
 	st.set_material(m); return st.commit()
+
+## Trunk plus three limbs reaching up into the crown.
+func _trunk() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts := [[0.12, 0.17, 2.6, Basis(), Vector3.ZERO], [0.05, 0.09, 1.7, Basis(Vector3(0, 0, 1), 0.6), Vector3(-0.35, 1.3, 0)],
+		[0.05, 0.08, 1.5, Basis(Vector3(1, 0, 0), -0.55), Vector3(0, 1.2, 0.3)], [0.04, 0.08, 1.5, Basis(Vector3(0.7, 0, -0.7).normalized(), 0.65), Vector3(0.28, 1.15, 0.28)]]
+	for p in parts:
+		var cm := CylinderMesh.new(); cm.top_radius = p[0]; cm.bottom_radius = p[1]; cm.height = p[2]; cm.radial_segments = 6; cm.rings = 1
+		var a := cm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		var bs: Basis = p[3]; var off: Vector3 = p[4]
+		for i in idx: st.set_normal(bs * nn[i]); st.add_vertex(bs * v[i] + off)
+	st.set_material(_mat(Color("#584a40"))); return st.commit()
 
 func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := false) -> void:
 	if pts.is_empty(): return
@@ -81,7 +95,7 @@ func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := f
 		var s := 0.8 + (h % 100) / 180.0 if vary else 1.0
 		var b := Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3(s, s, s))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + (s - 1.0) * 1.2, p.y) - origin))
-		if tint: mm.set_instance_color(i, Color(0.85 + (h % 7) * 0.05, 0.9 + (h % 5) * 0.04, 0.8 + (h % 3) * 0.06))  # no two trees the same green
+		if tint: mm.set_instance_color(i, Color((h % 20) / 19.0, (h % 13) / 12.0, 0.0))  # foliage.gdshader: r picks cherry, g the green
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = origin; mi.visibility_range_end = SEE; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if vary else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
