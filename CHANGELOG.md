@@ -2,6 +2,11 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.9.0
+Joshua's first mission is now Genius Bar: his MacBook is ready at the Apple Store on Robson, but a guy in a vest picked it up first. Get it back from FastFollow by the Steam Clock and upload the build on the store's free Wi-Fi. No more crypto anywhere in the story.
+Ben gets his first job, No Pay, No Door: take Dad's work van to Harlan Vance's showhome, fix the garage door, and take the remote when he won't pay.
+Ben's cap is Dodger blue now, with a white VV stitched on the front.
+
 ## 2.8.1
 Ben's snapback is a real cap now: six panels with seams, eyelets, a button, a flat brim and the snap strap. He wears it backwards.
 

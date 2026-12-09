@@ -96,10 +96,10 @@ Any step can take `time` (seconds; at zero MISSION FAILED and the mission restar
 1. Write it as steps from the table above (STORY.md has the plan per mission).
 2. Add it to `MISSIONS`. Places at real coordinates: convert lat/lon with `props.at()`, or take `[x, z]` from `downtown.json` `pois`; they are snapped to the street with `city.open_spot()`.
 3. Start it from `_become()` or a marker the player walks into.
-4. Satire rule: targets are crypto bros, developers and hired muscle, never vulnerable people.
+4. Satire rule: targets are tech bros, developers and hired muscle, never vulnerable people.
 5. `_demo()` plays steps by type (`steal`, `drive_to`, `kill`, `pickup`), so a mission made of those needs no new autopilot; new types need a branch there.
 6. Add an autopilot to `main.gd` `_demo()` (or a sibling) that plays it through `action.auto` and ends with `check.call(m.step == last, "MISSION PASSED: ...")`.
-7. Satire rule: targets are crypto bros, developers and hired muscle, never vulnerable people.
+7. Satire rule: targets are tech bros, developers and hired muscle, never vulnerable people.
 
 ## QA harness (main.gd)
 

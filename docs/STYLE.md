@@ -73,6 +73,6 @@ All original and synthesized (`tools/make_audio.py`, CC0, `assets/audio/CREDITS.
 
 ## Satire
 - Funny Vancouver satire is the voice: the rain, the rent, presales, parking, the traffic, seagulls, crows, raccoons, yoga pants, the Lions Gate middle lane.
-- The targets are crypto bros, condo developers and hired muscle. Never make vulnerable groups the punchline (homelessness, addiction, poverty, mental illness).
-- Real places and real shop names are scenery, not targets. Villains and their businesses are fictional (Pierce Kowalchuk, RainCoin, Harlan Vance, Granville Pawn).
+- The targets are tech bros, condo developers and hired muscle. Never make vulnerable groups the punchline (homelessness, addiction, poverty, mental illness).
+- Real places and real shop names are scenery, not targets. Villains and their businesses are fictional (Pierce Kowalchuk, FastFollow, Harlan Vance, Granville Pawn).
 - Tips are one or two short sentences, deadpan, and often hide a real control hint.

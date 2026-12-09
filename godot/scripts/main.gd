@@ -10,15 +10,9 @@ const HEROES := {
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
 	# Joshua's brother: Yaletown, grey hoodie, blue snapback (player._hat). Same rig, so Joshua's clips again.
 	"Ben": {"scene": "res://assets/ben.glb", "at": Vector2(-203, 978),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#4b6e8e", "hat_back": true}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true}},
 }
 # QA only (`--demo --as Ben`): Ben has no missions yet, so the demo drives him around on the step runner.
-const BEN_ROAM := {"hero": "Ben", "title": "DAY OFF", "sub": "No jobs today. Just English Bay.",
-	"places": {"start": "home", "bay": [-1677, -389, "curb"], "beach": [-1677, -389, "curb"]},
-	"car": ["start", "bay"], "reward": 0, "passed": "A whole day and nobody asked about a hard drive.",
-	"steps": [{"type": "steal", "text": "Steal a car (E)"},
-		{"type": "drive_to", "at": "bay", "r": 16.0, "text": "Drive to English Bay"},
-		{"type": "walk_to", "at": "beach", "r": 3.0, "text": "Walk to the beach"}]}
 var SAVE := "user://save.json"  # QA runs use their own file so they never touch a real save
 const CFG := "user://settings.json"
 
@@ -118,7 +112,7 @@ func new_game() -> void:
 func continue_game() -> void:
 	var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
-	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else [])  # saves before 2.5.0 have no "done"
+	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	_start()
 
@@ -277,10 +271,10 @@ func _qa(dt: float) -> void:
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
 		for h in spots: check.call(_off_road(spots[h]) > 3.0, "%s spawns off the road centre (%.1f m)" % [h, _off_road(spots[h])])
 		var sr: Dictionary = action.mission
-		check.call(sr.get("id", "") == "seed_round" and action.objective() == "Steal a car (E)", "new game starts Seed Round for Joshua")
-		var sc: Vector2 = sr.at.clock; var ho: Vector2 = sr.at.hotel; var lo: Vector2 = sr.at.loft
-		check.call(sc.distance_to(Vector2(715, -129)) < 40.0 and ho.distance_to(Vector2(116, -546)) < 40.0 and lo.distance_to(sc) < 30.0, "Seed Round places: Steam Clock %s, Fairmont %s, loft %.0f m from the clock" % [sc.round(), ho.round(), lo.distance_to(sc)])
-		var leg: PackedVector2Array = map.astar.get_point_path(map.nearest(sr.at.start), map.nearest(sc))
+		check.call(sr.get("id", "") == "genius_bar" and action.objective() == "Steal a car (E)", "new game starts Genius Bar for Joshua")
+		var sc: Vector2 = sr.at.clock; var ap: Vector2 = sr.at.store; var lo: Vector2 = sr.at.loft
+		check.call(sc.distance_to(Vector2(715, -129)) < 40.0 and ap.distance_to(Vector2(8, 16)) < 80.0 and lo.distance_to(sc) < 30.0, "Genius Bar places: Apple Store %s, Steam Clock %s, loft %.0f m from the clock" % [ap.round(), sc.round(), lo.distance_to(sc)])
+		var leg: PackedVector2Array = map.astar.get_point_path(map.nearest(ap), map.nearest(sc))
 		check.call(leg.size() > 3, "GPS has a road route from the Apple Store to the Steam Clock (%d points)" % leg.size())
 	if qa_t > 8.6 and qa_t < 10.9 and state == "play":  # steady walking frames, traffic and peds on, for the BENCH
 		var now := Time.get_ticks_usec(); var ft: Array = get_meta("ft", [])
@@ -302,7 +296,7 @@ func _qa(dt: float) -> void:
 	if at.call(11.6):
 		shot.call("_8.png"); Input.action_release("look_back"); player.arm_len = get_meta("arm")
 		_become("Brian"); check.call(who == "Brian" and player.model != null, "Tab switches to Dad")
-		check.call(action.mission.get("id", "") == "dads_drive", "switching to Dad drops Seed Round and starts Dad's Hard Drive")
+		check.call(action.mission.get("id", "") == "dads_drive", "switching to Dad drops Genius Bar and starts Dad's Hard Drive")
 	if at.call(12.0):
 		_qa_body(check)
 		# walk Dad straight at the nearest wall: he should stop at it, not pass through
@@ -321,14 +315,14 @@ func _qa(dt: float) -> void:
 		var wp := Vector2(player.global_position.x, player.global_position.z); var cp: Vector3 = player.cam.global_position
 		if get_meta("wall") != Vector2.ZERO: check.call(not city.blocked(wp), "Dad stops at a building wall (%.1f m away at start)" % get_meta("wall").length())
 		check.call(not city.blocked(Vector2(cp.x, cp.z)), "camera stays outside buildings")
-		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position); cash = 1234; action.done = ["seed_round"]
+		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position); cash = 1234; action.done = ["genius_bar"]
 		save_game(); check.call(FileAccess.file_exists(SAVE) and _save_summary().begins_with("Dad"), "save writes Dad's position")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
 		check.call(who == "Brian" and state == "play", "continue restores the save")
 		check.call(cash == 1234 and ui.dollars(cash) == "$1,234", "cash survives save and Continue ($1,234)")
-		check.call(action.done == ["seed_round"] and action.next_for("Joshua") == "", "passed missions survive Continue and don't start again")
+		check.call(action.done == ["genius_bar"] and action.next_for("Joshua") == "", "passed missions survive Continue and don't start again")
 		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		set_setting("fov", 80.0, false); check.call(player.base_fov == 80.0, "field of view setting applies")
@@ -426,8 +420,7 @@ func _demo(dt: float) -> void:
 		new_game(); _become(as_who); demo_t = 0.0
 		var mi := OS.get_cmdline_user_args().find("--mission")
 		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
-		if action.mission.is_empty() and as_who == "Ben": action.run_mission(BEN_ROAM, "qa_roam")
-		elif action.mission.is_empty(): action.start_mission()
+		if action.mission.is_empty(): action.start_mission()
 		set_meta("p0", player.global_position)
 		check.call(who == as_who and not action.mission.is_empty(), "the mission starts as %s" % as_who)
 		return
@@ -498,7 +491,7 @@ func _demo(dt: float) -> void:
 		var best = m.get("car")
 		if best != null and not is_instance_valid(best): best = null
 		var bd: float = best.global_position.distance_to(player.global_position) if best else INF
-		if bd < 60.0: return best
+		if bd < 60.0 or best and A.step().get("this", false): return best  # the step wants the mission car, however far
 		for c in A.cars:
 			if c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
 		return best
@@ -531,7 +524,8 @@ func _demo(dt: float) -> void:
 		if not has_meta("jacked") and spree:
 			set_meta("jacked", true); check.call(A.kills >= 1, "%s shoots people (%d down)" % [who, A.kills])
 			check.call(A.wanted >= 1, "the cops notice (%d stars)" % A.wanted)
-		if not A.car:
+		if A.car and st.get("this", false) and A.car != m.get("car") and absf(A.car_v) < 1.0: A.auto.use = true  # wrong car: get out
+		elif not A.car:
 			var mc: Node3D = car_near.call()
 			if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
 	elif typ == "drive_to" and A.car: follow.call(A.goal())
@@ -546,6 +540,7 @@ func _demo(dt: float) -> void:
 		elif not A.car:
 			var p = nearest.call("thief")
 			if p != null: aim_at.call(p)
+	elif typ == "hold": stop.call(); A.auto.throttle = 0.0; A.auto.steer = 0.0
 	elif typ == "pickup":
 		if A.car: A.auto.use = true
 		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))

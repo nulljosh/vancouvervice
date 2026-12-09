@@ -5,7 +5,7 @@ The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and 
 
 ## Where things stand (v2.7.0 released)
 - Two heroes on Tab: Joshua (downtown) and Dad (Brian, Kitsilano). Walk, run, jump, shoot, steal and drive cars, wanted stars, VPD cruisers that chase.
-- Missions are data in `action.MISSIONS` run by one step runner: Seed Round (Joshua) and Dad's Hard Drive (Dad). Story for the rest is in `docs/STORY.md`.
+- Missions are data in `action.MISSIONS` run by one step runner: Genius Bar (Joshua, Apple Store), Dad's Hard Drive (Dad) and No Pay, No Door (Ben, the work van). No crypto anywhere: Joshua asked for it gone. Story for the rest is in `docs/STORY.md`.
 - Traffic (`traffic.gd`): 14 rail cars on the GPS graph near the player, queueing, honking, U-turns when blocked, carjack on E.
 - City: buildings with interior-mapped windows, brick, frames, corner shading and tower names; leafy trees (some cherry blossom) from `foliage.gdshader`; cloud sky from `sky.gdshader`; tonemap white 2.0 for the Mobile renderer.
 - HUD: radar, full map on M with GPS, objective, banners, stars, cash, health.
@@ -21,6 +21,7 @@ GTA 3 B, GTA 4 C, GTA 5 D+. Driving/autopilot A-, missions B+, HUD B, city layou
 ## Round log
 - v2.5.0: Seed Round, missions per hero, GPS fixes.
 - v2.6.0: traffic, camera and tree fade fixes, grid lookups, interior-mapped windows, brick, frames, tower names, pause banner fix, QA clock clamp.
+- v2.9.0: Genius Bar replaces Seed Round (Apple Store start and finish, FastFollow app-cloner villain); Ben's first job No Pay, No Door (van body for mission cars, demo prefers the mission car); Dodger-blue cap with a white VV logo; STORY de-crypto'd. Site deploy works from here when Joshua asks.
 - v2.8.1: Blender installed (~/Applications, 4.5 LTS Intel); tools/snapback.py builds the cap; Ben wears it backwards (hat_back); BEN_ROAM demo for Ben (Yaletown to English Bay, about 3.5 min, passes 2 of 2).
 - v2.8.0: Ben, third hero (Meshy rigged GLB from his face scan, 44 credits, about 57 left), blue snapback built in code, Tab cycles three heroes, QA close-up shot s_8.
 - v2.7.1: taxi and van traffic bodies (Higgsfield image to Meshy GLB, 38 credits each), fitted at load by `action.car_body()`; about 100 credits left.

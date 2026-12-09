@@ -3,7 +3,7 @@
 Your brother is right: we'll never be Rockstar. GTA 6 has a team of about 2,000 and a budget of about two billion dollars. We don't need to beat them. We need a game people in and around Vancouver can't resist, sold where indie games sell. All prices are in CAD.
 
 ## The pitch
-GTA in the real Vancouver: every street, the Steam Clock, the Burrard Bridge at rush hour, rent jokes, crypto bros and Dad's hard drive. Funny satire of a city that's famous worldwide and famously expensive to live in. Rockstar will never make this, so we have no competition.
+GTA in the real Vancouver: every street, the Steam Clock, the Burrard Bridge at rush hour, rent jokes, app-cloning tech bros and Dad's hard drive. Funny satire of a city that's famous worldwide and famously expensive to live in. Rockstar will never make this, so we have no competition.
 
 ## What we sell
 
@@ -39,7 +39,7 @@ Most indie games land in the first row; a strong local hook pushes toward the se
 - **The name and look.** No "GTA" in the title, store page or tags, and no Rockstar logo style or font. "GTA-like" in a description is fine. Our comic style is already our own.
 - **Real brands.** Building names and shop signs come straight from OpenStreetMap (Royal Bank Tower, TD Tower, real shops). Before selling, swap brand marks for parodies (Royal Bank Tower becomes Royal Bunk Tower), as GTA does. Keep place names like the Steam Clock, Burrard Bridge and Harbour Centre.
 - **Credits and licences.** OpenStreetMap needs "© OpenStreetMap contributors" in the game and on the store page, and any shared map data stays under its open licence (ODbL). The sedan model is CC BY 4.0, so credit vicent091036. The Rocketbox people are MIT. Check Higgsfield's commercial terms for each generated model, picture and sound we ship.
-- **Satire rule.** Punch up at crypto bros, developers, landlords and rent, never at people struggling on the Downtown Eastside. One bad clip could sink the launch.
+- **Satire rule.** Punch up at tech bros, developers, landlords and rent, never at people struggling on the Downtown Eastside. One bad clip could sink the launch.
 - **Stability.** No crashes, saves that never break, and a 60 fps target on the 8 GB iMac. The headless QA and the frame budget already guard this.
 
 ## Milestones

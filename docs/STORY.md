@@ -8,18 +8,20 @@ from `x = (lon + 123.1187) * 72614`, `z = -(lat - 49.2833) * 111200`. "POI" mean
 
 Joshua is an indie dev in a downtown shoebox whose rent went up again while his app is still "almost done".
 His dad Brian runs a garage door business out of a garage on Yew Street in Kitsilano and has opinions about all of it.
-To cover rent, Joshua takes one job from Pierce Kowalchuk, founder of RainCoin (a token that pays out every day it
-rains, so it has never gone down) and brags about the Bitcoin he mined at fifteen on an old hard drive in Dad's garage.
-Pierce's guys rob the garage the same night. RainCoin is about to meet its first dry spell in years, and Pierce
-needs that wallet before condo king Harlan Vance finds out his presale deposits are parked in RainCoin. Father and
-son spend the rain, the traffic, the parking and the seagulls getting the drive back, again and again. The drive's
-password is the garage door code. It's always the garage door code.
+His MacBook dies a week before launch, so it goes to the Genius Bar at the Apple Store on Robson, and someone else
+picks it up first: Pierce Kowalchuk, founder of FastFollow, a Gastown app studio that ships a copy of your app
+before you do. Joshua gets the laptop back, but every backup he has made since he was fifteen lives on an old hard
+drive in Dad's garage, and Pierce's guys rob the garage the same night. Condo king Harlan Vance is FastFollow's
+biggest investor, with his presale buyers' deposits. Father and sons spend the rain, the traffic, the parking and
+the seagulls getting the drive back, again and again. The drive's password is the garage door code. It's always
+the garage door code.
 
 **Cast.** Joshua (hero, downtown, fast talker). Brian "Dad" (hero, Kits, dry, practical, owns the garage door
-opener and the high ground). Ben (hero, Joshua's brother, Yaletown, grey hoodie and a blue snapback; his missions are
-still to write). Pierce Kowalchuk (RainCoin founder, Patagonia vest, Gastown loft by the Steam Clock).
+opener and the high ground). Ben (hero, Joshua's brother, Yaletown, grey hoodie and a backwards Dodger-blue cap; fixes garage
+doors for Dad and takes the work van home). Pierce Kowalchuk (FastFollow founder, Patagonia vest, Gastown loft by
+the Steam Clock).
 Harlan Vance (presale developer, Coal Harbour yacht). Christine, Mom (phone only: she calls during missions).
-Pierce's "community": guys in vests. The targets are always crypto bros, developers and hired muscle; never the
+Pierce's "community": guys in vests. The targets are always tech bros, developers and hired muscle; never the
 people the city is hardest on (CLAUDE.md rule).
 
 **Fail states (all missions, new).** WASHED OUT: the hero goes down. BOOKED: busted at 4+ stars, or stopped next to
@@ -46,22 +48,31 @@ Every step below is one of these. Types 1 to 9 run on the step runner in `action
 
 ## Act one: Rent Is Due
 
-**1. Seed Round** (Joshua) *built, `seed_round` in `action.MISSIONS`*
-Pierce pays half of Joshua's rent to collect a hardware wallet from a rival bro's hotel suite.
-Where: Apple Store POI (8, 16) start; Steam Clock (715, -129), Pierce's loft; Fairmont Pacific Rim POI (116, -546).
-Steps: steal; drive_to Steam Clock; walk_to the loft door (briefing banner); steal; drive_to Fairmont Pacific Rim;
-kill 2 (the rival's security); pickup the wallet; steal; drive_to Steam Clock.
-Fail: WASHED OUT, BOOKED. Reward: $1,200 (half of one month in a Yaletown one-bedroom).
-> PIERCE: "We're not a currency, Josh. We're a weather-backed community."
-> Objective: *Bring Pierce the wallet. Try not to mention your dad's hard drive.* (He mentions it.)
+**1. Genius Bar** (Joshua) *built, `genius_bar` in `action.MISSIONS`*
+Joshua's MacBook is ready at the Genius Bar. A guy in a vest picked it up an hour ago, and he knew Joshua's name.
+Where: Apple Store on Robson (8, 16) start and finish; FastFollow's loft by the Steam Clock (715, -129).
+Steps: steal; drive_to Steam Clock; kill 2 (Pierce's vests); pickup the MacBook; steal; drive_to the Apple Store;
+walk_to the door; hold 8 s inside while the build uploads on the free Wi-Fi.
+Fail: WASHED OUT, BOOKED. Reward: $1,200 (first week of sales, half the rent).
+> GENIUS: "A guy in a vest picked it up an hour ago. He knew your name."
+> Objective: *Uploading to App Review. Stay in the store.*
 
 **2. Dad's Hard Drive** (Brian) *built, in `action.gd`*
-Pierce's guys rob the garage, can't get past the password, and pawn the drive for forty bucks.
+Pierce wants Joshua's backups. His guys rob the garage, can't get past the password, and pawn the drive for forty bucks.
 Where: Dad's garage on Yew St (-2668, 1636; next to the Arc'teryx POI); "Granville Pawn" (fictional), auto-placed down
 the street (W 4th Ave). Steps: steal; drive_to pawn; kill 2; pickup drive; steal; drive_to garage.
 Fail: none yet (WASHED OUT once fail states land). Reward: $500.
 > DAD: "Forty dollars. I paid two hundred for that drive in 2011."
 > Objective: *Someone pawned Dad's hard drive. Get it back.*
+
+**2b. No Pay, No Door** (Ben) *built, `no_pay_no_door` in `action.MISSIONS`*
+Harlan Vance's presale showhome on Davie opens at noon and its garage door is off its track. Dad sends Ben.
+Where: Ben's place in Yaletown (-203, 978), the work van out front; the showhome at Davie and Burrard (-893, 400).
+Steps: steal the van; drive_to the showhome (200 s); walk_to the door; hold 6 s (re-track it); Harlan pays
+"net 90", so pickup his remote; steal the van; stars(1) (he calls the cops on his own garage door guy); drive_to home.
+Fail: WASHED OUT, BOOKED. Reward: $350.
+> HARLAN: "Bill my assistant. Net 90."
+> DAD: "Net 90. He gets his remote back in 90 days."
 
 **3. Burrard Bridge, Rush Hour** (Joshua)
 Pierce reports Joshua's car stolen (it is) and his vests come hunting; Joshua runs for Dad's across the bridge.
@@ -69,10 +80,10 @@ Where: Steam Clock (715, -129) start; Burrard Street Bridge midspan (-1336, 901;
 Dad's garage (-2668, 1636). Steps: steal; stars(2); lose_stars; drive_to bridge midspan; drive_to garage;
 walk_to the garage door.
 Fail: WASHED OUT, BOOKED. Reward: Dad's garage becomes Joshua's save point too; Mom calls for the first time.
-> DAD: "You mined *what* on my drive?"
+> DAD: "Your whole app is on *my* drive? Since you were fifteen?"
 > Objective: *Lose the cops, then get to Dad's. The bridge is backed up. It's always backed up.*
 
-## Act two: Bull Market
+## Act two: Fast Follow
 
 **4. Repo** (Brian)
 Pierce seizes Dad's work van as "collateral". Dad repossesses it from Pierce's condo parkade.
@@ -83,16 +94,16 @@ Fail: WASHED OUT, BOOKED, van left behind. Reward: the work van (slow, heavy, ra
 > Objective: *Take back the van. Leave the parking ticket.*
 
 **5. Launch Party** (Joshua)
-Crash RainCoin's token launch on Granville, take Pierce's laptop, and learn Harlan Vance is in it.
+Crash FastFollow's launch party on Granville, where Pierce is demoing Joshua's app with a new icon. Take his laptop and learn Harlan Vance is in it.
 Where: Levels Nightclub POI (288, 4), Granville St; Coal Harbour marina (-457, -801).
 Steps: drive_to the club; kill 2 bouncers; Pierce's driver grabs the laptop and runs; steal; stars(3); chase
 the driver's car toward the marina; kill 1 (the driver); pickup the laptop; lose_stars.
-Fail: WASHED OUT, BOOKED, driver reaches the marina before you. Reward: $2,000; reveals the forecast plot.
-> SCREEN ON STAGE: "RAINCOIN: The only Vancouver asset that goes up."
-> Objective: *The forecast says nine dry days. Pierce needs your Bitcoin by Friday.*
+Fail: WASHED OUT, BOOKED, driver reaches the marina before you. Reward: $2,000; reveals Vance's money in FastFollow.
+> SCREEN ON STAGE: "FASTFOLLOW. Ship first. Ask never."
+> Objective: *Same app. New icon. Same bugs.*
 
 **6. Seagull Season** (Brian)
-Dad keeps the wallet's backup USB in his fish-and-chips hand at Kits Beach. A seagull takes both.
+Dad keeps the backup USB in his fish-and-chips hand at Kits Beach. A seagull takes both.
 Where: garage start; Kits Beach (-2593, 979); Paradiso Italian Gelato POI (-2621, 1228), where the gull drops it.
 Steps: drive_to Kits Beach; chase the gull on foot (moving marker, 3 perches along the beach);
 pickup USB at the gelato shop; drive_to garage. No guns: shooting near the beach is a 3-star crime and the gull
@@ -113,15 +124,15 @@ Fail: WASHED OUT, BOOKED (harbour patrol), boat sinks. Reward: boats unlocked; t
 
 ## Act three: Rainy Day Fund
 
-**8. Sliding Doors** (Brian)
-Dad clones the parkade gate remote at Vance's presale centre to grab the ledger: the deposits are in RainCoin.
+**8. Sliding Doors** (Ben)
+Ben clones the parkade gate remote at Vance's presale centre to grab the ledger: the presale deposits paid for FastFollow.
 Where: Vance's presale centre (fictional), Yaletown, by Yaletown–Roundhouse station (-233, 969) and the Yaletown
 Brewing Company POI (-168, 868).
 Steps: drive_to the parkade; hold(gate, 10) while the remote learns the code; kill 3 guards; pickup ledger;
 steal; stars(3); lose_stars; drive_to garage.
 Fail: WASHED OUT, BOOKED, leaving the gate zone resets the hold. Reward: $5,000; Vance's yacht berth.
-> DAD: "Thirty years of garage doors. Every gate in this city opens on the same four chips."
-> Objective: *Stand by the gate. Look like you belong. You're a guy in a fleece in Yaletown. You belong.*
+> BEN: "Dad taught me this. Every gate in this city opens on the same four chips."
+> Objective: *Stand by the gate. Look like you belong. You're a guy in a work shirt in Yaletown. You belong.*
 
 **9. Expo Line** (Joshua)
 Pierce's runner snatches the drive outside Granville station and jumps the SkyTrain. Race it along the guideway.
@@ -140,10 +151,10 @@ Where: Waterfront station (471, -318) pickup; Canada Place (552, -612; FlyOver C
 Steps (as Brian): steal the work van; drive_to Waterfront; (Joshua gets in) switch(Joshua); kill 4 vests from
 the passenger seat while the van follows the seawall to the marina (AI driver); switch(Brian); kill 2 on the dock;
 pickup the drive from the yacht; stars(4); lose_stars; drive_to garage.
-Fail: WASHED OUT (either hero), BOOKED, yacht clears Canada Place. Reward: the wallet opens. After tax and one year
+Fail: WASHED OUT (either hero), BOOKED, yacht clears Canada Place. Reward: the drive comes home and the app ships. After tax and one year
 of rent, Joshua can afford a Yaletown parking spot. Pierce and Vance are BOOKED in the closing banner.
-> DAD: "Next time, ask before you mine anything in my garage."
-> Closing banner: *It starts raining. RainCoin is up 400%. Nobody involved is allowed to own any.*
+> DAD: "Next time, back up to the cloud like a normal person."
+> Closing banner: *It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.*
 
 ## New engine work, ranked by cost
 
@@ -168,7 +179,7 @@ S = under a day, M = a few days, L = a week or more. F0 is the shared prerequisi
 
 The live order is roadmap.md "Godot next" (cash, health and BOOKED come first now); the missions below keep this order within it.
 
-1. **Seed Round (1).** Needs F0 and F1 only: the same steal / drive / kill / pickup / return loop as Dad's Hard Drive,
+1. **Genius Bar (1).** Needs F0 and F1 only: the same steal / drive / kill / pickup / return loop as Dad's Hard Drive,
    moved onto real POIs. Building it is the refactor every other mission needs, and it gives Joshua his first mission.
 2. **Burrard Bridge, Rush Hour (3).** Adds F2, a few lines. No targets, no props; tests long drives across a real
    bridge and the cops end to end. Links Joshua's story to Dad's garage.

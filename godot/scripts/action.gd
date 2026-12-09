@@ -140,9 +140,9 @@ func car_body(kind := "sedan") -> Node3D:
 	m.rotation.y = turn; m.scale = Vector3.ONE * float(f[0]); m.position = f[1]
 	return m
 
-func add_car(at: Vector2, dir: Vector2) -> Node3D:
+func add_car(at: Vector2, dir: Vector2, kind := "sedan") -> Node3D:
 	var c := Node3D.new(); add_child(c)
-	var m: Node3D = (load(CAR) as PackedScene).instantiate(); m.scale = Vector3.ONE * CAR_SCALE; m.position.y = CAR_LIFT; m.rotation.y = CAR_TURN; c.add_child(m)
+	var m: Node3D = car_body(kind); c.add_child(m)
 	var side := dir.orthogonal() * 3.2  # parked at the kerb, not in the lane centre
 	var p := at + side
 	if city.blocked(p): p = at - side
@@ -256,6 +256,8 @@ func use() -> void:
 	for c in cars:
 		var d := c.global_position.distance_to(h.global_position)
 		if d < bd: bd = d; best = c
+	var want = mission.get("car") if not mission.is_empty() and step().get("this", false) else null
+	if want != null and is_instance_valid(want) and want.global_position.distance_to(h.global_position) < 5.5: best = want; bd = -1.0  # the step wants the mission car: never jack a passing taxi instead
 	var tc = traffic.nearest(h.global_position, 4.5)
 	if tc != null and tc.node.global_position.distance_to(h.global_position) < bd:  # pull the driver out
 		best = traffic.take(tc); cars.append(best)
@@ -361,21 +363,20 @@ func _cruiser(q: Vector2) -> Dictionary:
 ## Any step can add "time" (seconds to finish it, or MISSION FAILED and back to step one), "say" ([title, sub],
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
-	"seed_round": {
-		"hero": "Joshua", "title": "SEED ROUND", "sub": "Bring Pierce the wallet. Try not to mention your dad's hard drive.",
-		"places": {"start": "home", "clock": [715, -129], "loft": [715, -129, "curb"], "hotel": [116, -546]},  # Apple Store, Steam Clock, Fairmont Pacific Rim
-		"car": ["start", "clock"], "reward": 1200, "passed": "Half the rent. Pierce asked about the hard drive anyway.",
+	"genius_bar": {
+		"hero": "Joshua", "title": "GENIUS BAR", "sub": "Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.",
+		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # Apple Store on Robson, FastFollow by the Steam Clock
+		"car": ["store", "clock"], "reward": 1200, "passed": "Approved overnight. First week of sales: half the rent.",
 		"fail": ["WASHED OUT", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
-			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to the Steam Clock in Gastown"},
-			{"type": "walk_to", "at": "loft", "r": 3.0, "text": "Walk to Pierce's loft door"},
-			{"type": "steal", "text": "Get back in a car (E)", "say": ["PIERCE", "\"We're not a currency, Josh. We're a weather-backed community.\""]},
-			{"type": "drive_to", "at": "hotel", "r": 16.0, "text": "Drive to the Fairmont Pacific Rim"},
-			{"type": "kill", "at": "hotel", "n": 2, "text": "Take out the rival's security (red tags)", "say": ["FAIRMONT PACIFIC RIM", "The rival's security. Two of them."]},
-			{"type": "pickup", "at": "drop", "color": "#f2a900", "text": "Pick up the hardware wallet", "say": ["THEY'RE DOWN", "Grab the wallet."]},
-			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "One hardware wallet. Pierce is at the Steam Clock."]},
-			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Bring Pierce the wallet at the Steam Clock"},
+			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to FastFollow by the Steam Clock"},
+			{"type": "kill", "at": "loft", "n": 2, "text": "Take out Pierce's vests (red tags)", "say": ["FASTFOLLOW", "Pierce's app studio. Two vests are reading your code."]},
+			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your MacBook", "say": ["THEY'RE DOWN", "Grab the MacBook."]},
+			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Pierce ships his copy Friday. Ship yours first."]},
+			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Apple Store"},
+			{"type": "walk_to", "at": "store", "r": 3.0, "text": "Walk in for the free Wi-Fi"},
+			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to App Review. Stay in the store", "say": ["APPLE STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
 		],
 	},
 	"dads_drive": {
@@ -390,6 +391,22 @@ const MISSIONS := {
 			{"type": "pickup", "at": "drop", "text": "Pick up Dad's hard drive", "say": ["THEY'RE DOWN", "Grab the drive."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Dad's drive. Now get it home."]},
 			{"type": "drive_to", "at": "garage", "r": 12.0, "slow": 3.0, "text": "Bring it home to the garage"},
+		],
+	},
+	"no_pay_no_door": {
+		"hero": "Ben", "title": "NO PAY, NO DOOR", "sub": "Dad: \"Harlan Vance's showhome door is off its track. Take the van. No discounts.\"",
+		"places": {"home": "home", "show": [-893, 400, "curb"], "remote": [-846, 378, "curb"]},  # Ben's in Yaletown, Vance's showhome at Davie and Burrard
+		"car": ["home", "show"], "body": "van", "reward": 350, "passed": "Dad: \"Net 90. He gets his remote back in 90 days.\"",
+		"fail": ["WASHED OUT", "BOOKED"],
+		"steps": [
+			{"type": "steal", "this": true, "text": "Get in Dad's van (E)"},
+			{"type": "drive_to", "at": "show", "r": 16.0, "slow": 4.0, "time": 200.0, "text": "Get to Harlan's showhome before it opens"},
+			{"type": "walk_to", "at": "show", "r": 3.0, "text": "Walk to the garage door"},
+			{"type": "hold", "at": "show", "r": 5.0, "s": 6.0, "text": "Put the door back on its track", "say": ["SHOWHOME", "Off its track. Two cables and a bent roller."]},
+			{"type": "pickup", "at": "remote", "color": "#3aa0ff", "text": "No pay, no door. Take his remote", "say": ["HARLAN", "\"Bill my assistant. Net 90.\""]},
+			{"type": "steal", "this": true, "text": "Back in the van (E)"},
+			{"type": "stars", "n": 1, "text": "Get the van home", "say": ["HARLAN CALLED THE COPS", "On his own garage door guy."]},
+			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Get the van home to Yaletown"},
 		],
 	},
 }
@@ -421,7 +438,7 @@ func run_mission(def: Dictionary, id := "") -> void:
 	if def.has("car"):
 		var a: Vector2 = at[def.car[0]]; var b: Vector2 = at[def.car[1]]; var d := street_dir(a)
 		if d.dot(b - a) < 0.0: d = -d  # along the street, nose toward where you're going
-		var mc := add_car(a, d); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
+		var mc := add_car(a, d, def.get("body", "sedan")); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
 		mission.car = mc
 	_enter(0)
 	_say(def.title, def.get("sub", ""))
