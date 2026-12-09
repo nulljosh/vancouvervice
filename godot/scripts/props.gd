@@ -37,7 +37,7 @@ func build(city: Node) -> void:
 	var n := 0
 	for k in cells:
 		var c: Dictionary = cells[k]
-		_multi(trunk, c.trees, 1.3, false, k); _multi(crown, c.trees, 3.2, true, k, true)
+		_multi(trunk, c.trees, 1.3, false, k); _multi(crown, c.trees, 3.2, true, k)
 		_multi(pole, c.lamps, 3.0, false, k); _multi(head, c.lamps, 6.0, false, k)
 		n += c.trees.size() + c.lamps.size()
 	_landmarks(); _mountains(); _sky_life()
@@ -59,9 +59,8 @@ func _canopy() -> ArrayMesh:
 		var a := sm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for i in idx:
 			var q: Vector3 = v[i] + b[0]
-			st.set_color(Color("#2f5f2c").lerp(Color("#5a9a48"), clampf(q.y / 3.2, 0.0, 1.0)))
 			st.set_normal(nn[i]); st.add_vertex(q)
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95; m.metallic_specular = 0.05
+	var m := StandardMaterial3D.new(); m.albedo_color = Color("#477f3d"); m.roughness = 0.95; m.metallic_specular = 0.05
 	st.set_material(m); return st.commit()
 
 func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := false) -> void:

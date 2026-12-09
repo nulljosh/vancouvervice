@@ -118,8 +118,7 @@ func _gui_input(e: InputEvent) -> void:
 		pan -= e.relative * zoom / size.x
 
 func _process(dt: float) -> void:
-	if mat == null or main == null or main.player == null: return
-	visible = full or (main.state == "play" and main.settings.get("minimap", true))
+	visible = mat != null and main != null and main.player != null and (full or (main.state == "play" and main.settings.get("minimap", true)))
 	if not visible: return
 	_blink += dt
 	var A = main.action; var here: Vector2 = A.here() if A else Vector2.ZERO
