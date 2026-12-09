@@ -1,0 +1,16 @@
+Vancouver Vice native build: audio credits
+
+Every sound in this folder is original and synthesized from scratch by tools/make_audio.py
+(wavetable oscillators, filtered noise, envelopes; no samples, no third-party recordings).
+Released under CC0 1.0 Universal (public domain dedication): https://creativecommons.org/publicdomain/zero/1.0/
+
+title_theme.ogg   title music, 100 bpm, Am F C G, 19.2 s loop
+city_rain.ogg     city bed: rain, drops, downtown rumble, cars on wet road, 24 s loop
+gull_0/1.ogg      gull calls, played in 3D around the player
+step_0..3.ogg     footsteps on wet pavement
+ui_hover.ogg      menu focus blip
+ui_click.ogg      menu press blip
+
+Regenerate: python3 tools/make_audio.py
+
+Font (not audio, listed for completeness): assets/Anton.woff2, Anton by The Anton Project Authors, SIL Open Font License 1.1 (assets/Anton-OFL.txt).

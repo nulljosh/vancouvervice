@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bxpre4uh77263"
-path="res://.godot/imported/brian_Map #9-Map #9.png-75eede6fa4a573e9eee70e86e88dc307.ctex"
+uid="uid://4t8y6cwgfm02"
+path="res://.godot/imported/getaway.jpg-1d50fffe04d1fc1ff4fadabac410f006.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "2485f8c11746202d0be0aebfacb55ed7"
 }
 
 [deps]
 
-source_file="res://assets/brian_Map #9-Map #9.png"
-dest_files=["res://.godot/imported/brian_Map #9-Map #9.png-75eede6fa4a573e9eee70e86e88dc307.ctex"]
+source_file="res://assets/art/getaway.jpg"
+dest_files=["res://.godot/imported/getaway.jpg-1d50fffe04d1fc1ff4fadabac410f006.ctex"]
 
 [params]
 

@@ -5,9 +5,9 @@ extends Node3D
 
 const HEROES := {
 	"Joshua": {"scene": "res://assets/joshua.glb", "at": Vector2(8, 16),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "turn": PI}},
-	"Brian": {"scene": "res://assets/brian.glb", "at": Vector2(-2668, 1636),
-		"anims": {"idle": "walk", "walk": "walk", "freeze_idle": true, "strip_root": "Bip01"}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump"}},
+	"Brian": {"scene": "res://assets/dad.glb", "at": Vector2(-2668, 1636),
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "anims_from": "res://assets/joshua.glb"}},
 }
 var SAVE := "user://save.json"  # QA runs use their own file so they never touch a real save
 const CFG := "user://settings.json"
@@ -15,13 +15,14 @@ const CFG := "user://settings.json"
 var city: Node3D
 var player: CharacterBody3D
 var ui: CanvasLayer
+var audio: Node
 var sun: DirectionalLight3D
 var env: Environment
 var drone: Camera3D
 var state := "boot"
 var who := "Joshua"
 var spots := {}
-var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false}
+var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8}
 var played := 0.0
 var drone_t := 0.0
 var qa := ""
@@ -37,8 +38,12 @@ func _ready() -> void:
 	if f != "": settings.merge(JSON.parse_string(f), true)
 	_sky()
 	ui = preload("res://scripts/ui.gd").new(); ui.main = self; add_child(ui)
+	audio = preload("res://scripts/audio.gd").new(); audio.main = self; add_child(audio)
+	for k in ["master", "music", "sfx"]: audio.set_volume(k.capitalize() if k != "sfx" else "SFX", settings[k])
 	ui.loading()
 	await get_tree().process_frame; await get_tree().process_frame
+	if qa != "" and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(qa + "_0.png")
 	var path := "res://data/downtown.json"
 	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/downtown.json")
 	var t0 := Time.get_ticks_msec()
@@ -54,11 +59,15 @@ func _sky() -> void:
 	env = Environment.new(); var sky := Sky.new(); var mat := ProceduralSkyMaterial.new()
 	mat.sky_top_color = Color("#4f7fb5"); mat.sky_horizon_color = Color("#c4d4e4"); mat.ground_horizon_color = Color("#c4d4e4")
 	sky.sky_material = mat; env.background_mode = Environment.BG_SKY; env.sky = sky
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 6.0
+	# Neutral fill so shaded streets read as daylight, not blue murk; the sky still tints it a little.
+	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY; mat.ground_bottom_color = Color("#55595d"); mat.energy_multiplier = 1.1
 	env.fog_enabled = true; env.fog_light_color = Color("#c4d4e4"); env.fog_density = 0.0008; env.fog_sky_affect = 0.2
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, -35, 0); sun.shadow_enabled = true
-	sun.directional_shadow_max_distance = 120.0; sun.light_energy = 1.2; add_child(sun)
+	sun.directional_shadow_max_distance = 120.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.light_energy = 2.0; sun.shadow_bias = 0.05; add_child(sun)
 
 ## The opening and title sit in a pink Vancouver dusk; the game itself is a clear day.
 func _dusk(on: bool) -> void:
@@ -66,7 +75,7 @@ func _dusk(on: bool) -> void:
 	m.sky_top_color = Color("#5a6fa8") if on else Color("#4f7fb5")
 	m.sky_horizon_color = Color("#f2b8c6") if on else Color("#c4d4e4"); m.ground_horizon_color = m.sky_horizon_color
 	env.fog_light_color = m.sky_horizon_color; env.fog_density = (0.45 if on else 1.4) / settings.view
-	sun.light_color = Color("#ffd2b8") if on else Color.WHITE; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
+	sun.light_color = Color("#ffd2b8") if on else Color("#fff2e2"); sun.light_energy = 1.5 if on else 2.0; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
 
 # --- flow ------------------------------------------------------------------
 
@@ -77,7 +86,7 @@ func show_title() -> void:
 	ui.title(_save_summary())
 
 func new_game() -> void:
-	spots.clear(); for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
+	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at))
 	who = "Joshua"; played = 0.0; _start()
 
 func continue_game() -> void:
@@ -94,13 +103,13 @@ func _start() -> void:
 	player.visible = true; player.sens = settings.sens
 	_become(who, false)
 	ui.clear(); ui.hud.visible = true; state = "play"; _freeze(false)
-	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	_grab()
 
 func pause_game() -> void:
 	state = "pause"; _freeze(true); Input.mouse_mode = Input.MOUSE_MODE_VISIBLE; ui.pause()
 
 func resume() -> void:
-	ui.clear(); state = "play"; _freeze(false); Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	ui.clear(); state = "play"; _freeze(false); _grab()
 
 func to_title() -> void:
 	save_game(); show_title()
@@ -120,7 +129,7 @@ func _become(name: String, keep := true) -> void:
 	var h: Dictionary = HEROES[name]
 	player.wear(load(h.scene), h.anims)
 	var p: Vector2 = spots[name]
-	player.global_position = Vector3(p.x, 0.2, p.y); player.velocity = Vector3.ZERO
+	player.global_position = Vector3(p.x, 0.2, p.y); player.velocity = Vector3.ZERO; player.face_open(city)
 	player.cam_pivot.global_position = player.global_position + Vector3(0, 1.6, 0)
 	player.arm.get_child(0).current = true
 
@@ -147,6 +156,9 @@ func set_setting(k: String, v, store := true) -> void:
 		"view": city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
 		"shadows": sun.shadow_enabled = v
 		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else DisplayServer.WINDOW_MODE_WINDOWED)
+		"master": audio.set_volume("Master", v)
+		"music": audio.set_volume("Music", v)
+		"sfx": audio.set_volume("SFX", v)
 	if store: FileAccess.open(CFG, FileAccess.WRITE).store_string(JSON.stringify(settings))
 
 # --- per frame -------------------------------------------------------------------
@@ -154,7 +166,7 @@ func set_setting(k: String, v, store := true) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if state != "play": return
 	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
-	elif e is InputEventMouseButton and e.pressed: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif e is InputEventMouseButton and e.pressed: _grab()
 	elif e.is_action_pressed("swap"): _become("Brian" if who == "Joshua" else "Joshua")
 
 func _process(dt: float) -> void:
@@ -165,6 +177,20 @@ func _process(dt: float) -> void:
 		ui.hud.text = "%s   %s\nW A S D move   Shift run   Space jump   Tab switch   Esc pause" % [("Dad" if who == "Brian" else who).to_upper(), city.street(p)]
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 	if qa != "": _qa(dt)
+
+## QA: distance from the nearest drivable centreline.
+func _off_road(p: Vector2) -> float:
+	var bd := INF
+	for list in city._drive.values():
+		for sg in list: bd = minf(bd, p.distance_to(Geometry2D.get_closest_point_to_segment(p, sg[0], sg[1])))
+	return bd
+
+## QA: the hero stands on the ground with arms down (no T-pose, no sinking). Heights are above his feet.
+func _qa_body(check: Callable) -> void:
+	var b: Dictionary = player.body
+	if b.is_empty(): check.call(false, "%s has a posed skeleton" % who); return
+	check.call(absf(b.sole) < 0.08, "%s's soles on the ground (%.2f m)" % [who, b.sole])
+	check.call(b.hands < b.hip + 0.1, "%s's arms hang down, no T-pose (hands %.2f m, hips %.2f m)" % [who, b.hands, b.hip])
 
 ## The opening and the title screen float over downtown: one slow glide in, then a wide, slow circle.
 func _fly(dt: float) -> void:
@@ -194,6 +220,10 @@ func _qa(dt: float) -> void:
 	if at.call(8.0):
 		shot.call("_3.png"); new_game(); player.qa_forward = true; set_meta("p0", player.global_position)
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
+		for h in spots: check.call(_off_road(spots[h]) > 3.0, "%s spawns off the road centre (%.1f m)" % [h, _off_road(spots[h])])
+	if at.call(9.5): _qa_body(check)
+	if at.call(10.0): player.qa_jump = true; set_meta("y0", player.global_position.y)
+	if at.call(10.3): check.call(player.global_position.y - get_meta("y0") > 0.4, "Space jumps (%.2f m up)" % (player.global_position.y - get_meta("y0")))
 	if at.call(11.0):
 		shot.call("_4.png"); player.qa_forward = false
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
@@ -201,9 +231,23 @@ func _qa(dt: float) -> void:
 		check.call(city.street(Vector2(player.global_position.x, player.global_position.z)) != "", "HUD names the street")
 		_become("Brian"); check.call(who == "Brian" and player.model != null, "Tab switches to Dad")
 	if at.call(12.0):
-		var p0 := player.global_position; player.global_position = Vector3(city.open_spot(Vector2(8, 16)).x, 0.2, city.open_spot(Vector2(8, 16)).y); set_meta("wall", player.global_position)
+		_qa_body(check)
+		# walk Dad straight at the nearest wall: he should stop at it, not pass through
+		var c: Vector2 = city.open_spot(Vector2(8, 16)); var to := Vector2.ZERO
+		for i in 32:
+			var d := Vector2.from_angle(i * TAU / 32.0)
+			for r in range(1, 24):
+				if not city.blocked(c + d * r * 0.5): continue
+				if to == Vector2.ZERO or r * 0.5 < to.length(): to = d * r * 0.5
+				break
+		if to.length() > 2.0: c += to - to.normalized() * 2.0; to = to.normalized() * 2.0  # 2 m out: a 1 s walk would carry him 0.4 m inside
+		player.global_position = Vector3(c.x, 0.2, c.y); player.velocity = Vector3.ZERO; set_meta("wall", to)
+		if to != Vector2.ZERO: player.yaw = atan2(-to.x, -to.y)
 		player.qa_forward = true
 	if at.call(13.0):
+		var wp := Vector2(player.global_position.x, player.global_position.z); var cp: Vector3 = player.cam.global_position
+		if get_meta("wall") != Vector2.ZERO: check.call(not city.blocked(wp), "Dad stops at a building wall (%.1f m away at start)" % get_meta("wall").length())
+		check.call(not city.blocked(Vector2(cp.x, cp.z)), "camera stays outside buildings")
 		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position)
 		save_game(); check.call(FileAccess.file_exists(SAVE) and _save_summary().begins_with("Dad"), "save writes Dad's position")
 	if at.call(14.0):
@@ -216,3 +260,7 @@ func _qa(dt: float) -> void:
 		print("BENCH meshes ", meshes, " triangles ", tris, " mem ", int(OS.get_static_memory_usage() / 1048576.0), " MB, frame ", "%.2f" % (Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0), " ms process")
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
 		get_tree().quit(1 if has_meta("failed") else 0)
+
+## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
+func _grab() -> void:
+	if qa == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED

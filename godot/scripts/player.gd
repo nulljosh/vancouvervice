@@ -5,71 +5,248 @@ const WALK := 2.4
 const RUN := 6.5
 const JUMP := 5.0
 const GRAV := 18.0
+const ACCEL := 14.0        # ground: how fast speed follows the stick
+const AIR_ACCEL := 3.0     # air: a little steering, no full stops mid-jump
+const ARM := 4.2           # camera distance
 
 var model: Node3D
 var anim: AnimationPlayer
+var skel: Skeleton3D
 var map := {}
 var yaw := 0.0
 var pitch := -0.2
 var cam_pivot: Node3D
 var arm: SpringArm3D
+var cam: Camera3D
 var qa_forward := false
+var qa_jump := false
 var sens := 1.0
 var turn := 0.0
-var freeze_idle := false
+var feet: Array[int] = []   # foot/toe bones, for planting the soles on the ground
+var sole := 0.0             # bind-pose height of the lowest foot bone above the mesh's lowest point
+var lift := 0.0             # model.position.y that keeps the soles on the ground
+var air_t := 0.0
+var body := {}              # final pose after modifiers, model space: hip, hands (highest), sole heights
+var _hip := -1
+var _hands: Array[int] = []
+
+## Lowers arms that a clip leaves in an A/T-pose and swings them against the legs, after the animation runs.
+class ArmFix extends SkeletonModifier3D:
+	var arms := []   # [upper arm, forearm, thigh, calf] bone indices per side
+	func _process_modification_with_delta(_dt: float) -> void:
+		var sk := get_skeleton()
+		if not sk: return
+		var m: Transform3D = (sk.get_parent() as Node3D).transform * sk.transform
+		var inv := m.basis.inverse()
+		var down := (inv * Vector3.DOWN).normalized(); var fwd := (inv * Vector3.BACK).normalized()
+		for a in arms:
+			var g := sk.get_bone_global_pose(a[0])
+			var dir := (sk.get_bone_global_pose(a[1]).origin - g.origin).normalized()
+			var out := dir - down * dir.dot(down); out -= fwd * out.dot(fwd)
+			out = out.normalized() if out.length() > 0.001 else Vector3.ZERO
+			# opposite leg drives the swing: right thigh forward, left arm forward
+			var leg := (sk.get_bone_global_pose(a[3]).origin - sk.get_bone_global_pose(a[2]).origin).normalized()
+			var target := (down + out * 0.2 + fwd * clampf(-leg.dot(fwd) * 1.1, -0.45, 0.45)).normalized()
+			g.basis = Basis(Quaternion(dir, target)) * g.basis
+			sk.set_bone_global_pose(a[0], g)
 
 func _ready() -> void:
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
 	cs.shape = cap; cs.position.y = 0.9; add_child(cs)
+	floor_snap_length = 0.3; floor_max_angle = deg_to_rad(50)
 	cam_pivot = Node3D.new(); cam_pivot.top_level = true; add_child(cam_pivot)
-	arm = SpringArm3D.new(); arm.spring_length = 4.2; arm.margin = 0.3; arm.add_excluded_object(get_rid()); cam_pivot.add_child(arm)
-	var cam := Camera3D.new(); cam.fov = 70; cam.far = 3000; arm.add_child(cam); cam.current = true
+	arm = SpringArm3D.new(); arm.spring_length = ARM; arm.margin = 0.2
+	var probe := SphereShape3D.new(); probe.radius = 0.25; arm.shape = probe  # a ball, not a ray: the near plane never pokes through walls
+	arm.add_excluded_object(get_rid()); cam_pivot.add_child(arm)
+	cam = Camera3D.new(); cam.fov = 70; cam.near = 0.05; cam.far = 3000; arm.add_child(cam); cam.current = true
 
 func wear(scene: PackedScene, anims: Dictionary) -> void:
 	if model: model.queue_free()
 	model = scene.instantiate(); add_child(model); map = anims
-	turn = anims.get("turn", 0.0); freeze_idle = anims.get("freeze_idle", false)
+	turn = anims.get("turn", 0.0)
 	model.rotation.y = yaw + PI + turn
 	var found := model.find_children("*", "AnimationPlayer", true, false)
 	anim = found[0] if found.size() else null
+	if map.has("anims_from") and anim: _borrow_anims(map.anims_from)
+	var sks := model.find_children("*", "Skeleton3D", true, false)
+	skel = sks[0] if sks.size() else null
+	_materials()
+	_feet()
+	if map.get("arms_down", false) and skel: _arm_fix()
+	if skel:
+		_hip = -1; _hands.clear(); body = {}
+		for i in skel.get_bone_count():
+			var n := skel.get_bone_name(i).to_lower()
+			if _hip < 0 and (n.ends_with("pelvis") or n == "hips"): _hip = i
+			if n.ends_with(" hand") or n.ends_with("lefthand") or n.ends_with("righthand"): _hands.append(i)
+		skel.skeleton_updated.connect(_on_pose)
 	if anim:
 		for k in ["idle", "walk", "run"]:
 			if not anim.has_animation(map.get(k, "")): continue
 			var a := anim.get_animation(map[k]); a.loop_mode = Animation.LOOP_LINEAR
-			if map.get("strip_root", "") != "": # walk cycles that also move the body: keep the legs, drop the drift
-				for ti in range(a.get_track_count() - 1, -1, -1):
-					if a.track_get_type(ti) == Animation.TYPE_POSITION_3D and String(a.track_get_path(ti)).ends_with(map.strip_root): a.remove_track(ti)
+			if map.get("strip_root", "") != "": # walk cycles that also move the body: keep the bob, drop the drift
+				for ti in a.get_track_count():
+					if a.track_get_type(ti) == Animation.TYPE_POSITION_3D and String(a.track_get_path(ti)) == map.strip_root:
+						var y0: Vector3 = a.track_get_key_value(ti, 0)
+						for kk in a.track_get_key_count(ti):
+							var v: Vector3 = a.track_get_key_value(ti, kk); a.track_set_key_value(ti, kk, Vector3(y0.x, v.y, y0.z))
+		anim.speed_scale = 1.0
 		_play("idle")
+		anim.advance(0.0)
+	lift = 0.0; _ground_feet(1.0)
+
+## Dad's model shares Joshua's 24-bone rig, so he borrows Joshua's whole clip library (walk, run, jump, shoot).
+func _borrow_anims(path: String) -> void:
+	var donor := (load(path) as PackedScene).instantiate()
+	var dp := donor.find_children("*", "AnimationPlayer", true, false)
+	if dp.size():
+		var lib: AnimationLibrary = (dp[0] as AnimationPlayer).get_animation_library("").duplicate(true)
+		if anim.has_animation_library(""): anim.remove_animation_library("")
+		anim.add_animation_library("", lib)
+	donor.free()
+
+## Exported PBR materials come in fully metallic when there's no metal map, which turns cloth and skin black.
+## Pure-white albedo (sneakers, collars) blows out under the filmic sun, so it's toned to a soft off-white.
+func _materials() -> void:
+	for mi in model.find_children("*", "MeshInstance3D", true, false):
+		var mesh: Mesh = mi.mesh
+		for i in mesh.get_surface_count():
+			var m := mesh.surface_get_material(i)
+			if not (m is BaseMaterial3D): continue
+			m = m.duplicate()
+			if m.metallic_texture == null: m.metallic = 0.0
+			m.roughness = maxf(m.roughness, 0.7)
+			mi.set_surface_override_material(i, m)
+
+func _feet() -> void:
+	feet.clear(); sole = 0.0
+	if not skel: return
+	for i in skel.get_bone_count():
+		var n := skel.get_bone_name(i).to_lower()
+		if n.contains("foot") and not n.contains("footstep") or n.contains("toe"): feet.append(i)
+	# how far the lowest foot bone sits above the sole, from the skin's bind pose (mesh space = model space)
+	var mi: MeshInstance3D = null
+	for m in skel.find_children("*", "MeshInstance3D", true, false): mi = m; break
+	if not mi or not mi.skin or feet.is_empty(): feet.clear(); return
+	var lowest := INF
+	for bi in mi.skin.get_bind_count():
+		var bone := skel.find_bone(mi.skin.get_bind_name(bi)) if mi.skin.get_bind_name(bi) != "" else mi.skin.get_bind_bone(bi)
+		if bone in feet: lowest = minf(lowest, mi.skin.get_bind_pose(bi).affine_inverse().origin.y)
+	if lowest == INF: feet.clear(); return
+	sole = maxf(0.0, lowest - mi.get_aabb().position.y)
+
+## Records the final pose (after the arm fix) for QA; get_bone_global_pose only shows it at this moment.
+func _on_pose() -> void:
+	var m := model.transform * _skel_in_model(); var hands := -INF; var low := INF
+	for i in _hands: hands = maxf(hands, (m * skel.get_bone_global_pose(i)).origin.y)
+	for i in feet: low = minf(low, (m * skel.get_bone_global_pose(i)).origin.y)
+	body = {"hip": (m * skel.get_bone_global_pose(_hip)).origin.y if _hip >= 0 else 0.0, "hands": hands, "sole": low - sole}
+
+## The skeleton's transform in the model's own space, without needing the tree.
+func _skel_in_model() -> Transform3D:
+	var t := Transform3D.IDENTITY; var n: Node = skel
+	while n and n != model:
+		if n is Node3D: t = (n as Node3D).transform * t
+		n = n.get_parent()
+	return t
+
+## Keeps the soles on the ground whatever the clip does to the hips. Runs on the floor only, so jumps still read.
+func _ground_feet(k: float) -> void:
+	if not skel or feet.is_empty(): return
+	var m := _skel_in_model(); var lowest := INF
+	for i in feet: lowest = minf(lowest, (m * skel.get_bone_global_pose(i)).origin.y)
+	lift = lerpf(lift, clampf(sole - lowest, -0.6, 0.6), k)
+	model.position.y = lift
+
+func _arm_fix() -> void:
+	var fix := ArmFix.new(); skel.add_child(fix)
+	var B := func(names: Array) -> int:
+		for n in names:
+			var i := skel.find_bone(n)
+			if i >= 0: return i
+		return -1
+	for s in [["L", "Left"], ["R", "Right"]]:
+		var o := "R" if s[0] == "L" else "L"
+		var up: int = B.call(["Bip01 %s UpperArm" % s[0], "%sArm" % s[1]])
+		var fore: int = B.call(["Bip01 %s Forearm" % s[0], "%sForeArm" % s[1]])
+		var th: int = B.call(["Bip01 %s Thigh" % o, ("Right" if s[1] == "Left" else "Left") + "UpLeg"])
+		var ca: int = B.call(["Bip01 %s Calf" % o, ("Right" if s[1] == "Left" else "Left") + "Leg"])
+		if up >= 0 and fore >= 0 and th >= 0 and ca >= 0: fix.arms.append([up, fore, th, ca])
 
 func _play(k: String, speed := 1.0) -> void:
 	if not anim: return
-	if k == "idle" and freeze_idle: # no usable idle clip: hold a feet-together frame of the walk
-		if anim.current_animation != map.walk or anim.speed_scale != 0.0: anim.play(map.walk, 0.2); anim.seek(anim.current_animation_length * 0.125, true)
-		anim.speed_scale = 0.0; return
 	var n: String = map.get(k, map.get("walk", ""))
-	if anim.current_animation != n: anim.play(n, 0.2)
+	if not anim.has_animation(n): return
+	if anim.current_animation != n: anim.play(n, 0.25)
 	anim.speed_scale = speed
 
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.004 * sens; pitch = clamp(pitch - e.relative.y * 0.003 * sens, -1.2, 0.5)
+		yaw -= e.relative.x * 0.004 * sens; pitch = clamp(pitch - e.relative.y * 0.003 * sens, -1.1, 0.35)
+	elif e is InputEventMouseButton and e.pressed:
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP: arm.spring_length = clampf(arm.spring_length - 0.4, 2.0, 7.0)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: arm.spring_length = clampf(arm.spring_length + 0.4, 2.0, 7.0)
 
 func _physics_process(dt: float) -> void:
 	var inp := Input.get_vector("left", "right", "forward", "back")
 	if qa_forward: inp = Vector2(0, -1)
 	var dir := Basis(Vector3.UP, yaw) * Vector3(inp.x, 0, inp.y)
 	var running := Input.is_action_pressed("run")
-	var speed := RUN if running else WALK
-	velocity.x = dir.x * speed; velocity.z = dir.z * speed
+	var speed := (RUN if running else WALK) * minf(1.0, inp.length())
+	var flat := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z).normalized() * speed, (ACCEL if is_on_floor() else AIR_ACCEL) * (RUN if running else WALK) * dt)
+	velocity.x = flat.x; velocity.z = flat.y
 	if is_on_floor():
-		if Input.is_action_just_pressed("jump"): velocity.y = JUMP
-	else: velocity.y -= GRAV * dt
+		air_t = 0.0
+		if Input.is_action_just_pressed("jump") or qa_jump: velocity.y = JUMP; qa_jump = false; floor_snap_length = 0.0
+	else:
+		air_t += dt; velocity.y -= GRAV * dt
+		if velocity.y < 0.0: floor_snap_length = 0.3
 	move_and_slide()
-	if model and dir.length() > 0.1: model.rotation.y = lerp_angle(model.rotation.y, atan2(dir.x, dir.z) + turn, 12.0 * dt)
-	if not is_on_floor() and map.has("jump"): _play("jump")
-	elif dir.length() > 0.1: _play("run" if running else "walk", 1.0 if map.has("run") or not running else 2.0)
+	if global_position.y < -5.0: global_position.y = 0.5; velocity = Vector3.ZERO  # fell through the world: put him back
+	var moving := flat.length() > 0.3
+	if model and dir.length() > 0.1: model.rotation.y = lerp_angle(model.rotation.y, atan2(dir.x, dir.z) + turn, 10.0 * dt)
+	if air_t > 0.2 and map.has("jump"): _play("jump")
+	elif moving:
+		var fast := flat.length() > WALK + 0.5
+		# clips are authored at a pace; scale them to the real ground speed so feet don't skate
+		var base: float = map.get("run_speed", RUN) if fast and map.has("run") else map.get("walk_speed", WALK)
+		_play("run" if fast and map.has("run") else "walk", clampf(flat.length() / base, 0.5, 2.6))
 	else: _play("idle")
 
 func _process(dt: float) -> void:
-	cam_pivot.global_position = cam_pivot.global_position.lerp(global_position + Vector3(0, 1.6, 0), min(1.0, 14.0 * dt))
+	if model and is_on_floor(): _ground_feet(minf(1.0, 12.0 * dt))
+	var target := global_position + Vector3(0, 1.6, 0)
+	var p := cam_pivot.global_position
+	# snappy sideways, softer vertically so jumps and curbs don't jolt the view
+	p = Vector3(lerpf(p.x, target.x, minf(1.0, 16.0 * dt)), lerpf(p.y, target.y, minf(1.0, 8.0 * dt)), lerpf(p.z, target.z, minf(1.0, 16.0 * dt)))
+	if p.distance_to(target) > 6.0: p = target  # teleports and Tab swaps: cut, don't fly
+	cam_pivot.global_position = p
 	cam_pivot.rotation = Vector3(pitch, yaw, 0)
+
+## Road midpoints make bad places to stand: step sideways off the centreline onto the sidewalk.
+static func curb(city: Node, p: Vector2) -> Vector2:
+	var drive = city.get("_drive")
+	if typeof(drive) != TYPE_DICTIONARY: return p
+	var seg := []; var bd := INF
+	for list in drive.values():
+		for s in list:
+			var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1]))
+			if d < bd: bd = d; seg = s
+	if seg.is_empty() or bd > 3.0: return p
+	var a: Vector2 = seg[0]; var b: Vector2 = seg[1]
+	var side := (b - a).normalized().orthogonal()
+	for sgn in [1.0, -1.0]:
+		var wall := 14.0
+		for k in range(2, 29):
+			if city.blocked(p + side * sgn * k * 0.5): wall = k * 0.5; break
+		if wall < 14.0 and wall > 4.0: return p + side * sgn * (wall - 1.2)  # just off the building line
+	return p + side * 5.5
+
+## Turns him (and the camera) toward the longest clear line of sight, so a spawn never starts nose to a wall.
+func face_open(city: Node) -> void:
+	var p := Vector2(global_position.x, global_position.z); var best := -1.0
+	for i in 16:
+		var d := Vector2.from_angle(i * TAU / 16.0); var r := 0.5
+		while r < 30.0 and not city.blocked(p + d * r): r += 0.5
+		if r > best + 0.5: best = r; yaw = atan2(-d.x, -d.y)
+	if model: model.rotation.y = yaw + PI + turn

@@ -1,14 +1,80 @@
 extends CanvasLayer
-## Everything you see on top of the city: the opening, the title screen, settings, the pause card and the HUD.
-## Look: Rockstar's black-and-red restraint, Wes Anderson's symmetry and pastel frame. Upright Seawall for the
-## wordmark, Futura for everything you read. Centered, calm, no italics.
+## Everything you see on top of the city: the loading card, the opening, the title screen, settings, the pause card and the HUD.
+## Look: the open-world loading screen. Inked comic panels of the game's own art in a grid with black gutters,
+## a tall condensed wordmark (Anton, OFL, assets/Anton-OFL.txt), a red TIP tag with a Vancouver joke, a spinner
+## and a progress bar. The title keeps the live city in one panel of the grid. Futura for everything you read.
 
 const NIGHT := Color("#0c0d10")
 const ASPHALT := Color("#15171c")
+const CURB := Color("#25272d")
 const FOG := Color("#a3a6ad")
 const PAPER := Color("#f3f1ec")
+const INK := Color("#ffffff")
 const RED := Color("#e0362c")
 const PINK := Color("#f2b8c6")
+
+## Panels: the key art's five illustrations (cropped out of key-art.png) and the menu paintings, all inked by COMIC.
+const KEY := "res://assets/art/key-art.png"
+const ART := [
+	{"name": "Joshua, Coal Harbour", "tex": KEY, "region": Rect2(32, 32, 2000, 1120), "ink": 0.5},
+	{"name": "Downtown", "tex": "res://assets/art/panel0.jpg", "ink": 0.9},
+	{"name": "The tail", "tex": KEY, "region": Rect2(2064, 32, 1104, 544), "ink": 0.5},
+	{"name": "Kits Beach", "tex": KEY, "region": Rect2(2064, 608, 1104, 544), "ink": 0.5},
+	{"name": "Gastown", "tex": KEY, "region": Rect2(32, 1184, 976, 584), "ink": 0.5},
+	{"name": "Expo Line", "tex": KEY, "region": Rect2(1040, 1184, 992, 584), "ink": 0.5},
+	{"name": "English Bay", "tex": "res://assets/art/panel1.jpg", "ink": 0.9},
+	{"name": "Robson Street", "tex": "res://assets/art/panel2.jpg", "ink": 0.9},
+	{"name": "Canada Place", "tex": "res://assets/art/panel3.jpg", "ink": 0.9},
+	{"name": "The heist", "tex": "res://assets/art/heist.jpg", "ink": 1.0},
+	{"name": "Burrard Bridge", "tex": "res://assets/art/getaway.jpg", "ink": 1.0},
+]
+
+## Loading tips. The joke is on the rain, the rent, the traffic and the seagulls, never on people having a hard time.
+const TIPS := [
+	"If it isn't raining, wait five minutes. If it is raining, wait until April.",
+	"A one-bedroom in Yaletown costs more than your getaway car. The car has better parking.",
+	"Seagulls at Kits Beach outrank the police. Guard your fries.",
+	"The crows remember your face. Never steal from the crows.",
+	"The Lions Gate Bridge has three lanes and strong opinions about which way the middle one goes.",
+	"The Gastown Steam Clock runs on steam. Your getaway car does not.",
+	"Saying sorry to an officer won't lower your wanted level. It is still expected.",
+	"Yoga pants count as formal wear from Kitsilano to Whistler.",
+	"The North Shore mountains are always watching. Mostly from behind a cloud.",
+	"Parking downtown takes cash, cards and a small piece of your soul.",
+	"The SkyTrain has no driver. The chase cars have three each.",
+	"Every new tower downtown is glass. Check your reflection before the heist.",
+	"A Canucks playoff run doubles the chaos in the city. Plan accordingly.",
+	"Raccoons in Stanley Park have seen more crime than you ever will.",
+	"Your landlord just raised the rent while you read this tip.",
+	"Tab switches between Joshua and Dad. Dad still has the garage door opener.",
+	"Shift to run. Locals only run for the SeaBus.",
+	"Esc pauses and saves. The rain keeps going without you.",
+]
+
+const COMIC := """
+shader_type canvas_item;
+// Inks a picture like a comic panel: outlines from the edges, flat colour bands, halftone dots in the shadows.
+uniform float ink : hint_range(0.0, 1.0) = 0.8;
+uniform float levels = 6.0;
+uniform float dots = 0.4;
+float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+void fragment() {
+	vec4 t = texture(TEXTURE, UV);
+	vec2 o = TEXTURE_PIXEL_SIZE * 1.3;
+	float a = lum(texture(TEXTURE, UV + vec2(-o.x, -o.y)).rgb), b = lum(texture(TEXTURE, UV + vec2(0.0, -o.y)).rgb), c = lum(texture(TEXTURE, UV + vec2(o.x, -o.y)).rgb);
+	float d = lum(texture(TEXTURE, UV + vec2(-o.x, 0.0)).rgb), f = lum(texture(TEXTURE, UV + vec2(o.x, 0.0)).rgb);
+	float g = lum(texture(TEXTURE, UV + vec2(-o.x, o.y)).rgb), h = lum(texture(TEXTURE, UV + vec2(0.0, o.y)).rgb), i = lum(texture(TEXTURE, UV + vec2(o.x, o.y)).rgb);
+	float e = length(vec2(c + 2.0 * f + i - a - 2.0 * d - g, g + 2.0 * h + i - a - 2.0 * b - c));
+	float l = lum(t.rgb);
+	vec3 s = clamp(mix(vec3(l), t.rgb, 1.3) * 1.06, 0.0, 1.0);
+	s = floor(s * levels + 0.5) / levels;
+	vec2 p = FRAGCOORD.xy / 5.0; p = vec2(p.x - p.y, p.x + p.y) * 0.7071;
+	float dot_r = (1.0 - l) * 0.62;
+	s *= 1.0 - dots * 0.45 * (1.0 - smoothstep(dot_r - 0.06, dot_r, length(fract(p) - 0.5)));
+	s = mix(s, vec3(0.03, 0.03, 0.05), smoothstep(0.22, 0.5, e) * ink);
+	COLOR = vec4(s, COLOR.a);
+}
+"""
 
 var main: Node
 var display: Font
@@ -18,14 +84,22 @@ var toast: Label
 var mode := ""
 var screen: Control
 var _intro: Tween
+var _comic: Shader
+var _tex := {}
+var _tip := 0
+var _title_text := ""
+var _built := 0
 
 func _ready() -> void:
 	layer = 10
-	display = load("res://assets/Seawall.ttf")
+	display = load("res://assets/Anton.woff2")
 	body = SystemFont.new(); body.font_names = PackedStringArray(["Futura", "Helvetica Neue"])
+	_comic = Shader.new(); _comic.code = COMIC
+	_tip = randi() % TIPS.size()
 	hud = _label("", 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT); hud.position = Vector2(24, 18)
 	hud.add_theme_constant_override("outline_size", 6); hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, .8)); hud.visible = false; add_child(hud)
 	toast = _label("", 18, PAPER); toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.modulate.a = 0; add_child(toast)
+	get_viewport().size_changed.connect(func(): if mode == "title": title(_title_text))
 
 # --- pieces ---------------------------------------------------------------
 
@@ -40,10 +114,16 @@ func _label(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_C
 func _caps(text: String, size: int, col: Color) -> Label:
 	return _label(text, size, col, HORIZONTAL_ALIGNMENT_CENTER, _spaced(body, 6))
 
-func _wordmark(size: int) -> VBoxContainer:
-	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -int(size * 0.22))
-	v.add_child(_label("VANCOUVER", size, PAPER, HORIZONTAL_ALIGNMENT_CENTER, display))
-	v.add_child(_label("VICE", size, RED, HORIZONTAL_ALIGNMENT_CENTER, display))
+## Tall condensed display type with a hard black outline, like a printed logo.
+func _big(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_CENTER) -> Label:
+	var l := _label(text, size, col, align, _spaced(display, maxi(1, size / 40)))
+	l.add_theme_constant_override("outline_size", maxi(4, size / 9)); l.add_theme_color_override("font_outline_color", Color.BLACK)
+	return l
+
+func _wordmark(size: int, align := HORIZONTAL_ALIGNMENT_CENTER) -> VBoxContainer:
+	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -int(size * 0.36))
+	v.add_child(_big("VANCOUVER", size, INK, align))
+	v.add_child(_big("VICE", int(size * 1.25), RED, align))
 	return v
 
 func _rule(w := 260) -> Control:
@@ -57,22 +137,28 @@ func _box(bg: Color, border: Color, pad := 24) -> StyleBoxFlat:
 	s.set_content_margin_all(pad); return s
 
 func _card() -> PanelContainer:
-	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _box(Color(ASPHALT, .94), PINK, 26))
+	var p := PanelContainer.new(); p.add_theme_stylebox_override("panel", _box(Color(ASPHALT, .94), CURB, 26))
 	p.custom_minimum_size = Vector2(380, 0); return p
 
-func _button(text: String, cb: Callable) -> Button:
-	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(320, 50); b.focus_mode = Control.FOCUS_ALL
+func _button(text: String, cb: Callable, align := HORIZONTAL_ALIGNMENT_CENTER) -> Button:
+	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(320, 50); b.focus_mode = Control.FOCUS_ALL; b.alignment = align
 	b.add_theme_font_override("font", body); b.add_theme_font_size_override("font_size", 21)
-	b.add_theme_color_override("font_color", PAPER); b.add_theme_color_override("font_hover_color", PAPER); b.add_theme_color_override("font_focus_color", PAPER)
-	b.add_theme_stylebox_override("normal", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 10))
-	b.add_theme_stylebox_override("hover", _box(RED, Color(0, 0, 0, 0), 10))
-	b.add_theme_stylebox_override("focus", _box(Color(RED, .85), Color(0, 0, 0, 0), 10))
-	b.add_theme_stylebox_override("pressed", _box(RED.darkened(.2), Color(0, 0, 0, 0), 10))
-	b.mouse_entered.connect(b.grab_focus); b.pressed.connect(cb); return b
+	b.add_theme_color_override("font_color", PAPER); b.add_theme_color_override("font_hover_color", INK); b.add_theme_color_override("font_focus_color", INK)
+	b.add_theme_stylebox_override("normal", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 14))
+	b.add_theme_stylebox_override("hover", _box(RED, Color(0, 0, 0, 0), 14))
+	b.add_theme_stylebox_override("focus", _box(Color(RED, .85), Color(0, 0, 0, 0), 14))
+	b.add_theme_stylebox_override("pressed", _box(RED.darkened(.2), Color(0, 0, 0, 0), 14))
+	b.mouse_entered.connect(b.grab_focus); b.pressed.connect(cb)
+	b.focus_entered.connect(func(): if Time.get_ticks_msec() - _built > 200: _sfx("hover"))
+	b.pressed.connect(_sfx.bind("click"), CONNECT_DEFERRED); return b
+
+func _sfx(what: String) -> void:
+	if main and main.get("audio"): main.audio.ui(what)
 
 func _screen(shade: float) -> VBoxContainer:
+	if _intro and _intro.is_valid(): _intro.kill()
 	if screen: screen.queue_free()
-	screen = Control.new(); screen.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(screen); move_child(screen, 0)
+	screen = Control.new(); screen.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(screen); move_child(screen, 0); _built = Time.get_ticks_msec()
 	var bg := ColorRect.new(); bg.color = Color(NIGHT, shade); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; screen.add_child(bg)
 	var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); screen.add_child(cc)
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); cc.add_child(v)
@@ -81,59 +167,218 @@ func _screen(shade: float) -> VBoxContainer:
 func _focus_first(c: Node) -> void:
 	for b in c.find_children("*", "Button", true, false): (b as Button).grab_focus.call_deferred(); return
 
+func _size() -> Vector2:
+	return get_viewport().get_visible_rect().size
+
+func _art(i: int) -> Texture2D:
+	var a: Dictionary = ART[posmod(i, ART.size())]
+	var key := "%s%s" % [a.tex, a.get("region", "")]
+	if not _tex.has(key):
+		var t: Texture2D = load(a.tex)
+		if a.has("region"):
+			var at := AtlasTexture.new(); at.atlas = t; at.region = a.region; t = at
+		_tex[key] = t
+	return _tex[key]
+
+## One comic panel: inked art that drifts slowly inside a white keyline, clipped to its cell.
+func _panel(r: Rect2, i: int, drift := true) -> Control:
+	var cell := Control.new(); cell.position = r.position; cell.size = r.size; cell.clip_contents = true; cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var tr := TextureRect.new(); tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS; tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_ink(tr, i); var pad := r.size * 0.08; tr.size = r.size + pad; tr.position = -pad * (0.0 if i % 2 else 1.0); cell.add_child(tr)
+	cell.set_meta("art", tr); cell.set_meta("i", i)
+	var edge := Panel.new(); edge.set_anchors_preset(Control.PRESET_FULL_RECT); edge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new(); sb.draw_center = false; sb.border_color = INK; sb.set_border_width_all(3); edge.add_theme_stylebox_override("panel", sb); cell.add_child(edge)
+	if drift:
+		var tw := cell.create_tween().set_loops().set_trans(Tween.TRANS_SINE)
+		tw.tween_property(tr, "position", -pad * (1.0 if i % 2 else 0.0), 14.0)
+		tw.tween_property(tr, "position", -pad * (0.0 if i % 2 else 1.0), 14.0)
+	return cell
+
+func _ink(tr: TextureRect, i: int) -> void:
+	tr.texture = _art(i)
+	var m := ShaderMaterial.new(); m.shader = _comic; m.set_shader_parameter("ink", ART[posmod(i, ART.size())].ink); tr.material = m
+
+## A caption tag in the corner of a panel: red block, condensed white type.
+func _tag(text: String, size := 22) -> PanelContainer:
+	var p := PanelContainer.new(); var sb := _box(RED, Color(0, 0, 0, 0), 0); sb.content_margin_left = 12; sb.content_margin_right = 12; sb.content_margin_top = 2; sb.content_margin_bottom = 2
+	p.add_theme_stylebox_override("panel", sb); p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	p.add_child(_label(text, size, INK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(display, 2))); return p
+
+## The black frame of the grid, with an optional window cut out for the live city.
+func _frame(hole := Rect2()) -> Control:
+	var f := Control.new(); f.set_anchors_preset(Control.PRESET_FULL_RECT); f.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	f.draw.connect(func():
+		var s := f.size
+		if hole.size == Vector2.ZERO: f.draw_rect(Rect2(Vector2.ZERO, s), NIGHT); return
+		f.draw_rect(Rect2(0, 0, s.x, hole.position.y), NIGHT)
+		f.draw_rect(Rect2(0, hole.end.y, s.x, s.y - hole.end.y), NIGHT)
+		f.draw_rect(Rect2(0, hole.position.y, hole.position.x, hole.size.y), NIGHT)
+		f.draw_rect(Rect2(hole.end.x, hole.position.y, s.x - hole.end.x, hole.size.y), NIGHT))
+	return f
+
+## The bottom strip every loading screen has: TIP tag, the joke, and on the right a spinner, a word and a bar.
+func _tip_bar(h: float, loading: bool) -> Control:
+	var s := _size()
+	var bar := Control.new(); bar.position = Vector2(0, s.y - h); bar.size = Vector2(s.x, h); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, .82); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bar.add_child(bg)
+	var row := HBoxContainer.new(); row.position = Vector2(28, 0); row.size = Vector2(s.x - 56, h); row.add_theme_constant_override("separation", 16); row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var tag := _tag("TIP", 20); tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(tag)
+	var tip := _label(TIPS[_tip], 17, PAPER, HORIZONTAL_ALIGNMENT_LEFT); tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.size_flags_vertical = Control.SIZE_FILL
+	row.add_child(tip); bar.set_meta("tip", tip); bar.add_child(row)
+	if loading:
+		var spin := Control.new(); spin.custom_minimum_size = Vector2(26, 26); spin.size_flags_vertical = Control.SIZE_SHRINK_CENTER; spin.pivot_offset = Vector2(13, 13)
+		spin.draw.connect(func():
+			spin.draw_arc(Vector2(13, 13), 10, 0, TAU, 32, Color(INK, .18), 3.0, true)
+			spin.draw_arc(Vector2(13, 13), 10, 0, TAU * 0.3, 16, INK, 3.0, true))
+		spin.create_tween().set_loops().tween_property(spin, "rotation", TAU, 0.9).from(0.0)
+		row.add_child(spin); var w := _label("LOADING", 22, INK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(display, 3)); w.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(w)
+		bar.set_meta("word", w)
+		var track := ColorRect.new(); track.color = Color(INK, .12); track.position = Vector2(0, 0); track.size = Vector2(s.x, 4); bar.add_child(track)
+		var fill := ColorRect.new(); fill.color = RED; fill.size = Vector2(s.x * 0.34, 4); bar.add_child(fill); bar.set_meta("fill", fill)
+	return bar
+
+func _next_tip(bar: Control) -> void:
+	var tip: Label = bar.get_meta("tip")
+	var tw := tip.create_tween(); tw.tween_property(tip, "modulate:a", 0.0, 0.35)
+	tw.tween_callback(func(): _tip = (_tip + 1) % TIPS.size(); tip.text = TIPS[_tip])
+	tw.tween_property(tip, "modulate:a", 1.0, 0.35)
+
 func say(text: String) -> void:
 	toast.text = text; toast.modulate.a = 1
 	create_tween().tween_property(toast, "modulate:a", 0.0, 0.6).set_delay(1.4)
 
 func clear() -> void:
+	if _intro and _intro.is_valid(): _intro.kill()
 	if screen: screen.queue_free(); screen = null
 	mode = ""
+
+func _blank() -> Control:
+	if _intro and _intro.is_valid(): _intro.kill()
+	if screen: screen.queue_free()
+	screen = Control.new(); screen.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(screen); move_child(screen, 0); _built = Time.get_ticks_msec()
+	return screen
+
+## The loading card: one big inked panel, the wordmark in the corner, the tip strip with spinner and bar.
+## The city builds on this thread, so this is the frame you see until it is done; the intro picks it up from here.
+func _loading_card() -> Control:
+	var s := _size(); var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	root.add_child(_frame())
+	var h := 64.0; root.add_child(_panel(Rect2(10, 10, s.x - 20, s.y - h - 20), 0))
+	var mark := _wordmark(64, HORIZONTAL_ALIGNMENT_RIGHT); mark.position = Vector2(s.x - 360, s.y - h - 196); mark.size = Vector2(320, 170); root.add_child(mark)
+	var bar := _tip_bar(h, true); root.add_child(bar); root.set_meta("bar", bar)
+	return root
 
 # --- screens ---------------------------------------------------------------
 
 func loading() -> void:
-	mode = "loading"; var v := _screen(1.0); v.add_child(_caps("LOADING VANCOUVER", 16, FOG))
+	mode = "loading"; _blank().add_child(_loading_card())
 
-## About ten seconds, any key skips: a card, the city from the air, a place name, the wordmark.
+## About nine seconds, any key skips. The loading card finishes, inked panels slam into a grid one by one,
+## the grid falls away to the city from the air with a place card, then the wordmark lands.
 func intro() -> void:
-	mode = "intro"; _screen(0.0)
-	var black := ColorRect.new(); black.color = NIGHT; black.set_anchors_preset(Control.PRESET_FULL_RECT); screen.add_child(black)
-	var pres := _caps("JAYBULB  PRESENTS", 18, PINK); pres.set_anchors_preset(Control.PRESET_FULL_RECT); pres.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var place := _caps("VANCOUVER,  BRITISH COLUMBIA", 16, PAPER); place.set_anchors_preset(Control.PRESET_FULL_RECT); place.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM; place.offset_bottom = -70
-	var mark := _wordmark(120); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); cc.add_child(mark)
-	for n in [pres, place, cc]: n.modulate.a = 0; screen.add_child(n)
-	var skip := _label("Press any key", 13, FOG); skip.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT); skip.position += Vector2(-150, -40); screen.add_child(skip)
+	mode = "intro"; var root := _blank(); var s := _size()
+	var grid := Control.new(); grid.set_anchors_preset(Control.PRESET_FULL_RECT); grid.mouse_filter = Control.MOUSE_FILTER_IGNORE; grid.modulate.a = 0; root.add_child(grid); grid.pivot_offset = s / 2
+	grid.add_child(_frame())
+	var k := Vector2(s.x / 1600.0, s.y / 900.0)
+	var cells := [Rect2(16, 16, 1000, 560), Rect2(1032, 16, 552, 272), Rect2(1032, 304, 552, 272), Rect2(16, 592, 488, 292), Rect2(520, 592, 496, 292)]
+	var pick := [9, 10, 3, 4, 5]
+	var panels := []
+	for n in cells.size():
+		var r: Rect2 = cells[n]; var p := _panel(Rect2(r.position * k, r.size * k), pick[n])
+		p.pivot_offset = p.size / 2; p.modulate.a = 0; grid.add_child(p); panels.append(p)
+	var red := Control.new(); red.position = Vector2(1032, 592) * k; red.size = Vector2(552, 292) * k; red.modulate.a = 0; red.pivot_offset = red.size / 2
+	var rb := ColorRect.new(); rb.color = RED; rb.set_anchors_preset(Control.PRESET_FULL_RECT); red.add_child(rb)
+	var pres := _big("JAYBULB\nPRESENTS", int(64 * k.y), INK); pres.set_anchors_preset(Control.PRESET_FULL_RECT); pres.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	pres.add_theme_constant_override("line_spacing", -int(18 * k.y)); red.add_child(pres); grid.add_child(red); panels.append(red)
+	var place := _tag("VANCOUVER, BRITISH COLUMBIA", 30); place.position = Vector2(48, s.y - 110); place.modulate.a = 0; root.add_child(place)
+	var scrim := ColorRect.new(); scrim.color = Color(0, 0, 0, .48); scrim.set_anchors_preset(Control.PRESET_FULL_RECT); scrim.modulate.a = 0; root.add_child(scrim)
+	var mark := _wordmark(150); var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); cc.add_child(mark); cc.modulate.a = 0
+	cc.pivot_offset = s / 2; root.add_child(cc)
+	var card := _loading_card(); root.add_child(card)
+	var bar: Control = card.get_meta("bar"); var fill: ColorRect = bar.get_meta("fill")
+	var skip := _label("Press any key to skip", 13, FOG, HORIZONTAL_ALIGNMENT_RIGHT); skip.position = Vector2(s.x - 240, 14); skip.size.x = 220; root.add_child(skip)
 	_intro = create_tween()
-	_intro.tween_property(pres, "modulate:a", 1.0, 1.0).set_delay(0.4)
-	_intro.tween_property(pres, "modulate:a", 0.0, 0.7).set_delay(1.0)
-	_intro.tween_property(black, "color:a", 0.0, 1.8)
-	_intro.tween_property(place, "modulate:a", 1.0, 0.9)
-	_intro.tween_property(place, "modulate:a", 0.0, 0.9).set_delay(1.8)
-	_intro.tween_property(cc, "modulate:a", 1.0, 1.2)
-	_intro.tween_interval(1.6)
+	_intro.tween_property(fill, "size:x", s.x, 0.8).set_trans(Tween.TRANS_CUBIC)
+	_intro.tween_callback(func(): (bar.get_meta("word") as Label).text = "READY")
+	_intro.tween_interval(0.2)
+	_intro.tween_property(card, "modulate:a", 0.0, 0.3)
+	_intro.tween_callback(func(): grid.modulate.a = 1)
+	for p in panels:
+		_intro.tween_callback(func(): p.scale = Vector2(1.12, 1.12))
+		_intro.tween_property(p, "modulate:a", 1.0, 0.08)
+		_intro.parallel().tween_property(p, "scale", Vector2.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_intro.tween_interval(0.22)
+	_intro.tween_interval(0.9)
+	_intro.tween_property(grid, "modulate:a", 0.0, 0.7)
+	_intro.parallel().tween_property(grid, "scale", Vector2(1.06, 1.06), 0.7)
+	_intro.tween_property(place, "modulate:a", 1.0, 0.25)
+	_intro.tween_interval(1.0)
+	_intro.tween_property(place, "modulate:a", 0.0, 0.3)
+	_intro.tween_callback(func(): cc.scale = Vector2(1.25, 1.25))
+	_intro.tween_property(cc, "modulate:a", 1.0, 0.12)
+	_intro.parallel().tween_property(scrim, "modulate:a", 1.0, 0.4)
+	_intro.parallel().tween_property(cc, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_intro.tween_interval(2.0)
 	_intro.tween_callback(main.show_title)
 
+## Title: a comic grid. Left, the wordmark and the menu on asphalt. Top right, a window onto the live city.
+## Bottom right, three panels that swap art every few seconds. Along the bottom, the tip strip.
 func title(continue_text: String) -> void:
-	mode = "title"; var v := _screen(0.45)
-	v.add_child(_caps("A  JAYBULB  GAME", 14, PINK))
-	v.add_child(_wordmark(104))
-	v.add_child(_rule())
-	v.add_child(_label("Welcome to Vancouver. Don't get caught.", 20, PAPER))
-	var gap := Control.new(); gap.custom_minimum_size.y = 8; v.add_child(gap)
-	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
-	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 6); card.add_child(b)
+	mode = "title"; _title_text = continue_text; var root := _blank(); var s := _size()
+	var g := 10.0; var tip_h := 52.0; var left := clampf(s.x * 0.34, 400.0, 560.0)
+	var bottom := s.y - tip_h - g; var split := g + (bottom - g) * 0.6
+	var live := Rect2(left + g, g, s.x - left - 2 * g, split - g)
+	root.add_child(_frame(live))
+	var keyline := Panel.new(); keyline.position = live.position; keyline.size = live.size; keyline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var sb := StyleBoxFlat.new(); sb.draw_center = false; sb.border_color = INK; sb.set_border_width_all(3); keyline.add_theme_stylebox_override("panel", sb); root.add_child(keyline)
+	var where := _tag("DOWNTOWN, LIVE", 18); where.position = live.position + Vector2(16, live.size.y - 46); root.add_child(where)
+	var w := (s.x - left - 4 * g) / 3.0; var start := randi() % ART.size()
+	var cells := []
+	for n in 3:
+		var p := _panel(Rect2(left + g + n * (w + g), split + g, w, bottom - split - g), start + n * 3); root.add_child(p); cells.append(p)
+	var tw := root.create_tween().set_loops()
+	for n in 3:
+		var p: Control = cells[n]; var tr: TextureRect = p.get_meta("art")
+		tw.tween_interval(2.6)
+		tw.tween_property(tr, "modulate:a", 0.0, 0.3)
+		tw.tween_callback(_swap.bind(p, cells))
+		tw.tween_property(tr, "modulate:a", 1.0, 0.3)
+	# menu column
+	var col := ColorRect.new(); col.color = ASPHALT; col.position = Vector2(g, g); col.size = Vector2(left - g, bottom - g); root.add_child(col)
+	var edge := Panel.new(); edge.position = col.position; edge.size = col.size; edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.add_theme_stylebox_override("panel", sb); root.add_child(edge)
+	var v := VBoxContainer.new(); v.position = col.position + Vector2(36, 30); v.size = Vector2(col.size.x - 72, col.size.y - 60); v.add_theme_constant_override("separation", 6)
+	root.add_child(v)
+	v.add_child(_label("A  JAYBULB  GAME", 13, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
+	var size := int(clampf(col.size.x * 0.21, 72.0, 120.0)); v.add_child(_wordmark(size, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(_label("Welcome to Vancouver. Don't get caught.", 17, FOG, HORIZONTAL_ALIGNMENT_LEFT))
+	var gap := Control.new(); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(gap)
+	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 2); v.add_child(b)
+	var L := HORIZONTAL_ALIGNMENT_LEFT
 	if continue_text != "":
-		b.add_child(_button("Continue", main.continue_game))
-		var s := _label(continue_text, 14, FOG); b.add_child(s)
-	b.add_child(_button("New game", main.new_game))
-	b.add_child(_button("Settings", func(): settings(title.bind(continue_text))))
-	b.add_child(_button("Quit", main.quit_game))
-	var foot := _label("Native build 0.1", 13, FOG); foot.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); foot.position.y -= 40; screen.add_child(foot)
+		b.add_child(_button("Continue", main.continue_game, L))
+		var c := _label(continue_text, 13, FOG, L); c.add_theme_constant_override("margin_left", 14); b.add_child(c)
+	b.add_child(_button("New game", main.new_game, L))
+	b.add_child(_button("Settings", func(): settings(title.bind(continue_text)), L))
+	b.add_child(_button("Quit", main.quit_game, L))
+	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0
+	var foot := _label("Native build 0.1", 12, FOG, L); v.add_child(foot)
+	var bar := _tip_bar(tip_h, false); root.add_child(bar)
+	var ver := root.create_tween().set_loops(); ver.tween_interval(7.0); ver.tween_callback(_next_tip.bind(bar))
 	_focus_first(b)
+
+## Next picture for a title panel, skipping any the other panels are showing.
+func _swap(p: Control, cells: Array) -> void:
+	var used := []
+	for c in cells: used.append(posmod(c.get_meta("i"), ART.size()))
+	var i: int = p.get_meta("i") + 1
+	while posmod(i, ART.size()) in used: i += 1
+	p.set_meta("i", i); _ink(p.get_meta("art"), i)
 
 func pause() -> void:
 	mode = "pause"; var v := _screen(0.55)
-	v.add_child(_label("PAUSED", 56, PAPER, HORIZONTAL_ALIGNMENT_CENTER, display))
+	v.add_child(_big("PAUSED", 72, INK))
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
 	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 6); card.add_child(b)
@@ -144,8 +389,8 @@ func pause() -> void:
 	_focus_first(b)
 
 func settings(back: Callable) -> void:
-	var was := mode; mode = "settings_" + was; var v := _screen(0.6 if was == "pause" else 0.45)
-	v.add_child(_label("SETTINGS", 56, PAPER, HORIZONTAL_ALIGNMENT_CENTER, display))
+	var was := mode; mode = "settings_" + was; var v := _screen(0.6 if was == "pause" else 0.7)
+	v.add_child(_big("SETTINGS", 72, INK))
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
 	var g := GridContainer.new(); g.columns = 2; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 16); card.add_child(g)
@@ -160,6 +405,9 @@ func settings(back: Callable) -> void:
 	slider.call("Mouse speed", "sens", 0.3, 3.0, 0.1)
 	slider.call("View distance", "view", 600.0, 3000.0, 100.0)
 	toggle.call("Shadows", "shadows")
+	slider.call("Master volume", "master", 0.0, 1.0, 0.05)
+	slider.call("Music", "music", 0.0, 1.0, 0.05)
+	slider.call("Sound effects", "sfx", 0.0, 1.0, 0.05)
 	toggle.call("Full screen", "fullscreen")
 	var bc := CenterContainer.new(); var back_b := _button("Back", back); bc.add_child(back_b); v.add_child(bc); back_b.grab_focus.call_deferred()
 	set_meta("back", back)

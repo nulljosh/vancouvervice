@@ -2,19 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqokh2cowujl5"
-path="res://.godot/imported/brian_Map #0.jpg-82fe27f701e23bf7f82f349c6a962b33.ctex"
+uid="uid://dco1ke47n4ywg"
+path="res://.godot/imported/panel2.jpg-886d1c5ce353a3d37c80b7a9ee5f00d9.ctex"
 metadata={
 "vram_texture": false
-}
-generator_parameters={
-"md5": "75a9e8493f40af8e4b6432cfc452475c"
 }
 
 [deps]
 
-source_file="res://assets/brian_Map #0.jpg"
-dest_files=["res://.godot/imported/brian_Map #0.jpg-82fe27f701e23bf7f82f349c6a962b33.ctex"]
+source_file="res://assets/art/panel2.jpg"
+dest_files=["res://.godot/imported/panel2.jpg-886d1c5ce353a3d37c80b7a9ee5f00d9.ctex"]
 
 [params]
 

@@ -103,11 +103,17 @@ footer{max-width:1200px;margin:120px auto 0;padding:24px;border-top:1px solid va
 </section>
 <section id="download" class="final reveal">
   <h2 class="disp">Don't get caught</h2>
-  <p class="lead" style="margin:0 auto 32px">Free. Download it for your computer or phone.</p>
-  <a class="btn" href="https://github.com/nulljosh/vancouvervice/releases/latest">Mac</a><a class="btn" href="https://github.com/nulljosh/vancouvervice/releases/latest">Windows</a><a class="btn" href="https://github.com/nulljosh/vancouvervice/releases/latest">Linux</a><a class="btn" href="https://github.com/nulljosh/vancouvervice/releases/latest">Android</a>
+  <p class="lead" style="margin:0 auto 32px">Free. Download it for your computer, or play right here on your phone.</p>
+  <a class="btn" id="dl-best" href="/play">Play in your browser</a>
+  <p style="margin:18px 0 0"><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-mac.zip">Mac</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-windows.zip">Windows</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-linux.zip">Linux</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest">Android</a><a class="btn ghost" href="/play">Browser</a></p>
 </section>
 <footer>Made on a Mac Mini in Vancouver. <a href="https://github.com/nulljosh/vancouvervice">Source</a> · <a href="privacy.html">Privacy</a> · Apache 2.0 License. Display type: Anton, SIL Open Font License.</footer>
 <script>
+// one button, the right engine: computers download the native build for their OS, phones play in the browser
+(() => { const ua = navigator.userAgent, b = document.getElementById("dl-best"), R = "https://github.com/nulljosh/vancouvervice/releases/latest/download/";
+  if (/iPhone|iPad|Android|Mobile/i.test(ua)) return;
+  const os = /Mac/i.test(ua) ? ["mac", "Mac"] : /Win/i.test(ua) ? ["windows", "Windows"] : /Linux/i.test(ua) ? ["linux", "Linux"] : null;
+  if (os) { b.href = R + "VancouverVice-" + os[0] + ".zip"; b.textContent = "Download for " + os[1]; } })();
 // hero push-in: --p runs 0 to 1 over the pinned screen; sections fade up as they arrive
 const hero = document.querySelector(".hero"), root = document.documentElement;
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) addEventListener("scroll", () => root.style.setProperty("--p", Math.min(1, Math.max(0, scrollY / (hero.offsetHeight - innerHeight))).toFixed(3)), { passive: true });
