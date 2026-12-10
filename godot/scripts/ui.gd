@@ -425,9 +425,9 @@ func title(continue_text: String) -> void:
 	for i in main.SLOTS: any = any or not main.slot_info(i).is_empty()
 	if any: b.add_child(_button("Load game", func(): settings(title.bind(continue_text), "SAVES"), L))
 	b.add_child(_button("Settings", func(): settings(title.bind(continue_text)), L))
-	b.add_child(_button("Quit", main.quit_game, L))
+	if not (OS.has_feature("web") or OS.has_feature("ios")): b.add_child(_button("Quit", main.quit_game, L))  # browsers and iOS have no quit
 	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0
-	var foot := _label("Native build 0.1", 12, FOG, L); v.add_child(foot)
+	var foot := _label("Version " + str(ProjectSettings.get_setting("application/config/version", "")), 12, FOG, L); v.add_child(foot)
 	var bar := _tip_bar(tip_h, false); root.add_child(bar)
 	var ver := root.create_tween().set_loops(); ver.tween_interval(7.0); ver.tween_callback(_next_tip.bind(bar))
 	_focus_first(b)

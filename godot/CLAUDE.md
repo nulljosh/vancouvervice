@@ -46,7 +46,7 @@ Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design
 
 ## Build and release
 - Local app: `sh tools/godot_app.sh` makes `godot/export/Vancouver Vice.app` (no export templates needed).
-- Release: bump `application/short_version`, `version`, `file_version` and `product_version` in `godot/export_presets.cfg`, add a `CHANGELOG.md` entry, then push a `v*` tag. `.github/workflows/release.yml` exports Mac, Windows and Linux with Godot 4.7.2, reruns the headless QA and attaches the zips.
+- Release: bump `config/version` in `godot/project.godot`, `application/short_version`, `version`, `file_version` and `product_version` in `godot/export_presets.cfg`, add a `CHANGELOG.md` entry, then push a `v*` tag. `.github/workflows/release.yml` exports Mac, Windows and Linux with Godot 4.7.2, reruns the headless QA and attaches the zips.
 
 ## Rules
 - Never pop a window, take the cursor or steal focus. Headless or off-screen only. `_grab()` never captures the mouse in QA runs, and audio is muted in QA unless recording a movie.
