@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   native-shells:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,7 +30,7 @@ jobs:
       - run: GS_QA=1 ./vancouvervice
         working-directory: apps/topdown
   map-data:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -79,7 +79,7 @@ jobs:
       - run: xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build -quiet
         working-directory: apps/apple
   online:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

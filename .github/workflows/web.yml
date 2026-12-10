@@ -8,7 +8,7 @@ on:
 concurrency: { group: web-build, cancel-in-progress: true }
 jobs:
   export:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     env: { GV: "4.7.2" }
     steps:
@@ -33,7 +33,7 @@ jobs:
         with: { name: web-build, path: godot/export/web/, retention-days: 7 }
   missions:
     # Every hero's story mission played by the demo bot, headless (fast, no GPU): the filmed Reel runs are an hour, this is minutes.
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     strategy: { fail-fast: false, matrix: { hero: [Joshua, Brian, Ben] } }
     env: { GV: "4.7.2" }
