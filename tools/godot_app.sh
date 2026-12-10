@@ -8,6 +8,7 @@ rm -rf "$A"; mkdir -p export data; python3 ../tools/godot_data.py; cp -R "$G" "$
 P="$A/Contents/Info.plist"
 for k in CFBundleName CFBundleDisplayName; do plutil -replace $k -string "Vancouver Vice" "$P"; done
 plutil -replace CFBundleIdentifier -string com.jaybulb.vancouvervice "$P"
+plutil -remove CFBundleIconName "$P" 2>/dev/null || true; rm -f "$A/Contents/Resources/Assets.car" "$A/Contents/Resources/GodotLG.icns"
 plutil -replace CFBundleIconFile -string vv.icns "$P"; cp icon.icns "$A/Contents/Resources/vv.icns"
 codesign --force --deep -s - "$A" 2>/dev/null || true
 ls -la "$A/Contents/Resources/Godot.pck" && echo "built: godot/$A"
