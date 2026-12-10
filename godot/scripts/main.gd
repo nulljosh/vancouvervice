@@ -1437,6 +1437,8 @@ func _demo(dt: float) -> void:
 	var seen: Array = get_meta("seen", [])
 	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)
 	var spree: bool = m.get("id", "") == "dads_drive"
+	var shaking: bool = typ in ["walk_to", "hold", "pickup"] and A.wanted >= 2  # cops book you on foot at 2+ stars: lose them first, like a player
+	var far: bool = A.here().distance_to(A.goal()) > 30.0 if typ in ["walk_to", "hold", "pickup"] else false
 	if int(t / 5.0) != int((t - dt) / 5.0):
 		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d health %.0f" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size(), health])
 		if typ in ["pickup", "walk_to", "kill", "hold", "steal"] and absf(player.velocity.length()) < 0.3:  # on foot and not moving: why
@@ -1455,6 +1457,19 @@ func _demo(dt: float) -> void:
 		stop.call()
 		var p = nearest.call("")
 		if p != null and A.kills < 1: aim_at.call(p)
+	elif shaking:  # drive away from the job until the stars drop, then come back
+		if A.car:
+			var me5: Vector2 = A.here(); var away: Vector2 = get_meta("escape", Vector2.INF)
+			if away == Vector2.INF or me5.distance_to(away) < 40.0:
+				var dir5: Vector2 = (me5 - A.goal()).normalized() if me5.distance_to(A.goal()) > 1.0 else Vector2.RIGHT
+				away = me5 + dir5.rotated(randf_range(-0.6, 0.6)) * 500.0; set_meta("escape", away)
+			follow.call(away)
+		else:
+			var mc: Node3D = car_near.call()
+			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
+	elif far and A.car:  # stars gone: drive back to the job
+		if has_meta("escape"): remove_meta("escape")
+		follow.call(A.goal())
 	elif typ == "steal":
 		if not has_meta("jacked") and spree:
 			set_meta("jacked", true); check.call(A.kills >= 1, "%s shoots people (%d down)" % [who, A.kills])
@@ -1493,19 +1508,26 @@ func _demo(dt: float) -> void:
 			set_meta("kill_still", still4)
 			if p != null and p.node.global_position.distance_to(player.global_position) > 4.0 and still4 < 1.5: run_to.call(p.node.global_position)  # point blank: parked cars stop rounds, so close in past them
 			elif p != null: stop.call(); aim_at.call(p)  # there, or blocked: shoot from where he stands
-	elif typ == "hold": stop.call(); A.auto.throttle = 0.0; A.auto.steer = 0.0
+	elif typ == "hold":  # in the marker on foot (back from shaking the cops: out of the car, walk in)
+		var g9: Vector2 = A.goal(); A.auto.throttle = 0.0; A.auto.steer = 0.0
+		if A.car:
+			if absf(A.car_v) < 1.0: A.auto.use = true
+		elif A.here().distance_to(g9) > 2.0: run_to.call(Vector3(g9.x, 0, g9.y))
+		else: stop.call()
 	elif typ == "pickup":
 		if A.car: A.auto.use = true
 		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))
 	elif typ == "passed" and not has_meta("done"):
 		set_meta("done", t); set_meta("won", m); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
-	if not has_meta("done") and t > 420.0: set_meta("done", t - 3.0); set_meta("won", m)  # out of time: report what we have
+	var limit := 420.0 if Engine.get_write_movie_path() != "" else 900.0  # headless has time for a retry or two, like a player; a film stays short
+	if not has_meta("done") and t > limit: set_meta("done", t - 3.0); set_meta("won", m)  # out of time: report what we have
 	if has_meta("done") and t - get_meta("done") > 3.0 and not has_meta("after"):
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at[last.at]; var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
 		var instant := func(i: int) -> bool: return i < steps.size() and steps[i].type == "stars"  # a stars step passes the frame it starts: the bot may never see it
-		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = get_meta("seen", []).filter(func(i): return not instant.call(i))
+		var seen_all: Array = get_meta("seen", []); var last0: int = seen_all.rfind(0)  # a failed try starts over at step 0: judge the winning try
+		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = seen_all.slice(maxi(last0, 0)).filter(func(i): return not instant.call(i))
 		check.call(got == want, "the runner took every step in order (%s)" % str(get_meta("seen", [])))
 		check.call(cash >= pay, "mission pays %s (cash %s)" % [ui.dollars(pay), ui.dollars(cash)])
 		check.call(w.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
