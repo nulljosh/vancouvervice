@@ -17,9 +17,9 @@ void fragment() {
 	float period = mix(4.0, 7.0, r);                                                 // metres between drops in a column
 	float y = fract((lp.y + TIME * speed * (0.85 + r * 0.3)) / period + r * 7.0);     // y grows upward, so + time falls
 	float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.16, y));    // bright head at the bottom, a tail above
-	float thin = 1.0 - smoothstep(0.08, 0.32, abs(fract(a * cols) - 0.5));
+	float thin = 1.0 - smoothstep(0.03, 0.12, abs(fract(a * cols) - 0.5));  // hairlines: wider read as sticks on film
 	float on = step(1.0 - amount * 0.85, h(c + 31.7));                                 // more columns rain as it gets heavier
 	float ends = smoothstep(0.0, 0.15, lp.y / height + 0.5) * smoothstep(1.0, 0.85, lp.y / height + 0.5);
 	ALBEDO = vec3(0.78, 0.82, 0.88);
-	ALPHA = streak * thin * on * 0.45 * ends;
+	ALPHA = streak * thin * on * 0.38 * ends;
 }

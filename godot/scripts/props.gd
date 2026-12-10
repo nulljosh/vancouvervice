@@ -60,9 +60,11 @@ func furniture(astar: AStar2D, city: Node) -> void:
 
 var signals := 0
 var lamp_mat: StandardMaterial3D
+var cloud_mat: StandardMaterial3D
 ## Street lamps: a soft glow by day, bright heads at night (main._daylight).
 func set_night(n: float) -> void:
 	if lamp_mat: lamp_mat.emission_energy_multiplier = lerpf(0.4, 6.0, n)
+	if cloud_mat: cloud_mat.albedo_color = Color(1, 1, 1, 0.82).lerp(Color(0.2, 0.23, 0.32, 0.7), n)  # unshaded: they glowed white at night
 var hydrants := 0
 func _mm(mesh: Mesh, xf: Array) -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = xf.size()
@@ -409,7 +411,7 @@ var _sky_t := 0.0
 func _sky_life() -> void:
 	clouds = Node3D.new(); add_child(clouds)
 	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_color = Color(1, 1, 1, 0.82)
-	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.disable_fog = true
+	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.disable_fog = true; cloud_mat = cm
 	for i in 22:
 		var c := Node3D.new(); clouds.add_child(c)
 		c.position = Vector3(float(hash(i * 3) % 3000) - 1500.0, 320.0 + float(hash(i * 7) % 140), float(hash(i * 11) % 3000) - 1500.0)
