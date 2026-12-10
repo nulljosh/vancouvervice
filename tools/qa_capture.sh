@@ -2,6 +2,10 @@
 # Hands-off QA of the Godot build: runs the scripted --qa pass with an off-screen window (real GPU render, nothing pops up),
 # saves screenshots s_0..s_6.png, records the whole run with sound to qa.mp4 (audio checked not silent), prints PASS/FAIL + bench. Usage: sh tools/qa_capture.sh [outdir]
 set -e; cd "$(dirname "$0")/../godot"
+# The shared 8 GB iMac kernel-panicked twice on 2026-12-10 (WindowServer watchdog) while this off-screen GPU render
+# ran beside Chrome. Renders and movies run in CI or on the M4 only; headless logic QA is fine everywhere.
+if [ "$(sysctl -n hw.memsize)" -le 8589934592 ] && [ -z "$VV_ALLOW_RENDER" ]; then
+  echo "qa_capture: no GPU render on an 8 GB Mac (panics WindowServer). Headless only: Godot --headless --path godot -- --qa <dir>"; exit 2; fi
 G=${GODOT:-$HOME/Applications/Godot.app/Contents/MacOS/Godot}
 OUT=${1:-${TMPDIR:-/tmp}/vvqa-$(date +%Y%m%d-%H%M%S)}; mkdir -p "$OUT"
 while pgrep -qf "Godot.*--qa"; do sleep 2; done   # one Godot at a time on the 8 GB Mac

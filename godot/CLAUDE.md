@@ -51,6 +51,7 @@ Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design
 ## Rules
 - Never pop a window, take the cursor or steal focus. Headless or off-screen only. `_grab()` never captures the mouse in QA runs, and audio is muted in QA unless recording a movie.
 - One Godot at a time. The target Mac has 8 GB.
+- On the 8 GB iMac: `--headless` only. No off-screen GPU render, `--write-movie` or editor launch (two kernel panics on 2026-12-10, WindowServer watchdog). Video and screenshots come from CI (`ios.yml`) or the M4. `tools/qa_capture.sh` refuses there.
 - Type GDScript vars explicitly when the value comes from an untyped dict or array: `var p: Vector2 = spots[name]`, not `:=`. Inference fails on Variants and breaks the whole script.
 - Blender 4.5 LTS (Intel) is in `~/Applications/Blender.app` on the iMac. Props built in code: `Blender -b --factory-startup --python tools/snapback.py -- godot/assets/snapback.glb`.
 - Draco-compressed GLBs can't import. Re-export without Draco.
