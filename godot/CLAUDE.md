@@ -15,7 +15,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - `aim.gd`: SkeletonModifier3D that lays a two-handed pistol stance over any clip.
 - `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader.
 - `ui.gd`: CanvasLayer for loading card, opening, title, pause, settings and HUD labels. Holds the COMIC ink shader.
-- `audio.gd`: Master, Music and SFX buses, title theme, rain bed, footsteps, gulls, UI clicks.
+- `audio.gd`: Master, Music and SFX buses, title theme, rain bed, footsteps, gulls, UI clicks, and the score (`_score`): cruise in cars, mission loop, chase stems by stars. Music comes from `tools/make_music.py` (see `docs/MUSIC.md`).
 - `engine_pick.gd`: autoload. Hands off to the Unreal app on Apple Silicon with 16 GB if it is installed. Skipped with `-- --engine=godot` or `--qa`.
 
 ## Conventions

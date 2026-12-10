@@ -43,7 +43,7 @@ func _ready() -> void:
 	DisplayServer.window_set_title("Vancouver Vice")
 	if not "--qa" in OS.get_cmdline_user_args() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)  # open big; QA runs keep their fixed off-screen 1280x720
-	for a in [["forward", KEY_W], ["back", KEY_S], ["left", KEY_A], ["right", KEY_D], ["run", KEY_SHIFT], ["jump", KEY_SPACE], ["swap", KEY_TAB], ["map", KEY_M], ["look_back", KEY_C]]:
+	for a in [["forward", KEY_W], ["back", KEY_S], ["left", KEY_A], ["right", KEY_D], ["run", KEY_SHIFT], ["jump", KEY_SPACE], ["swap", KEY_TAB], ["map", KEY_M], ["look_back", KEY_C], ["aim_toggle", KEY_Q]]:
 		InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
 	var args := OS.get_cmdline_user_args(); var i := args.find("--qa")
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE)
@@ -199,7 +199,7 @@ func set_setting(k: String, v, store := true) -> void:
 		"cam": if player: player.arm_len = v
 		"view": city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
 		"shadows": sun.shadow_enabled = v
-		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v else (DisplayServer.WINDOW_MODE_WINDOWED if qa != "" else DisplayServer.WINDOW_MODE_MAXIMIZED))  # windowed means a big window
+		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v or "--fullscreen" in OS.get_cmdline_args() else (DisplayServer.WINDOW_MODE_WINDOWED if qa != "" else DisplayServer.WINDOW_MODE_MAXIMIZED))  # windowed means a big window
 		"master": audio.set_volume("Master", v)
 		"music": audio.set_volume("Music", v)
 		"sfx": audio.set_volume("SFX", v)
@@ -225,7 +225,7 @@ func _process(dt: float) -> void:
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
 		ui.money.text = ui.dollars(cash) + ("" if action.car else ("\nRELOADING" if action.reload_t > 0.0 else "\n%d / %d" % [action.ammo, action.MAG])); ui.set_health(health / 100.0)
-		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
+		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Q or right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
 		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 	if qa != "": (_demo(dt) if demo else _qa(dt))
@@ -328,13 +328,21 @@ func _qa(dt: float) -> void:
 		check.call(action.done == ["genius_bar"] and action.next_for("Joshua") == "", "passed missions survive Continue and don't start again")
 		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
+		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
+		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom
+		var minus := InputEventKey.new(); minus.keycode = KEY_MINUS; minus.pressed = true; map._input(minus)
+		check.call(z1 < z0 * 0.9 and map.zoom > z1 * 1.2, "big map zooms: wheel and pinch in %.0f -> %.0f m, minus key back to %.0f m" % [z0, z1, map.zoom])
 		set_setting("fov", 80.0, false); check.call(player.base_fov == 80.0, "field of view setting applies")
 		set_setting("fov", settings.fov, false)
 	if at.call(15.0):
 		shot.call("_7.png"); close_map(); check.call(state == "play" and not map.full, "the map closes back to the street")
 		cash = 500; action.hurt(40.0); check.call(health == 60.0, "damage lowers health (60)")
 		action.hurt(100.0); var at_v := Vector2(player.global_position.x, player.global_position.z)
-		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "WASHED OUT: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
+		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "CANUCKED: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
+		check.call(action.death_fx != null and action.death_fx.get_node("Title").text == "CANUCKED" and not action.dying, "the CANUCKED screen is built (grey-out shader and title)")
+		var q := InputEventAction.new(); q.action = "aim_toggle"; q.pressed = true; player._unhandled_input(q)
+		check.call(player.aim_lock, "Q toggles aiming without the right mouse button")
+		player.aim_lock = false
 		map.waypoint = at_v + Vector2(400, -300); map.update_route()
 		var r: PackedVector2Array = map.route
 		check.call(r.size() > 3 and r[0].distance_to(at_v) < 60.0 and r[r.size() - 1].distance_to(map.waypoint) < 80.0, "GPS routes along roads to a waypoint (%d points)" % r.size())
@@ -524,6 +532,8 @@ func _qa_police(check: Callable) -> void:
 	for k in 40: A._walk(0.1)
 	check.call(A.shots_at_hero > s1, "mission targets shoot back (%d shots in 4 s)" % (A.shots_at_hero - s1))
 	A.peds.erase(th); th.node.queue_free()
+	A.wanted = 3; audio._score(10.0, "city"); var sc: Dictionary = audio.score
+	check.call(sc.size() == 5 and sc.chase_3.volume_db > -10.0 and sc.cruise.volume_db < -60.0 and sc.chase_1.playing, "3 stars: all three chase stems up, cruise music down")
 	A.wanted = 1; A.wanted_t = 0.0; A.cop_t = 0.0
 	for k in 44: A._police(0.5)
 	check.call(A.wanted == 0, "with nobody chasing, a star fades in 20 s")

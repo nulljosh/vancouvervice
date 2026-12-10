@@ -28,7 +28,9 @@ var inv := false            # invert look up/down
 var base_fov := 70.0
 var arm_len := ARM          # camera distance on foot (settings, mouse wheel)
 var look_t := 99.0          # seconds since the mouse last moved the camera
-var aiming := false         # right mouse: over the shoulder, tighter view, he faces where you look
+var aiming := false         # right mouse, Q, or any shot: over the shoulder, tighter view, he faces where you look
+var aim_lock := false       # Q toggles aiming (a Magic Mouse can't hold right and click left at once)
+var aim_t := 0.0            # a shot keeps the gun up this long
 var driving := false
 var aimer: SkeletonModifier3D  # arms up while shooting or aiming (aim.gd)
 var speed_kick := 0.0       # extra field of view at speed, set by the car
@@ -239,6 +241,7 @@ func _play(k: String, speed := 1.0) -> void:
 	anim.speed_scale = speed
 
 func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("aim_toggle") and not driving: aim_lock = not aim_lock
 	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		yaw -= e.relative.x * 0.004 * sens; pitch = clamp(pitch - e.relative.y * 0.003 * sens * (-1.0 if inv else 1.0), -1.1, 0.35)
 		look_t = 0.0
@@ -287,7 +290,10 @@ func _process(dt: float) -> void:
 	if stick.length() > 0.15:
 		yaw -= stick.x * 2.6 * sens * dt; pitch = clamp(pitch - stick.y * 1.8 * sens * dt * (-1.0 if inv else 1.0), -1.1, 0.35); look_t = 0.0
 	look_t += dt
-	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not driving and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	aim_t = maxf(0.0, aim_t - dt)
+	if Input.is_action_pressed("shoot") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: aim_t = 2.0  # shooting raises the gun on its own
+	if driving: aim_lock = false
+	aiming = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and not driving and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var back := PI if Input.is_action_pressed("look_back") else 0.0
 	var want_len := 1.9 if aiming else (6.6 + speed_kick * 0.14 if driving else arm_len)  # pulls back as the car speeds up
 	arm.spring_length = lerpf(arm.spring_length, want_len, minf(1.0, 8.0 * dt))

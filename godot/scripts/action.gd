@@ -222,12 +222,56 @@ func kill(p: Dictionary, from: Vector3) -> void:
 			var d: Vector3 = o.node.global_position - n.global_position; o.dir = Vector2(d.x, d.z).normalized(); o.speed = 4.5
 			if o.anim and o.anim.has_animation("Run_02"): o.anim.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; o.anim.play("Run_02")
 
-## Health: cruisers that ram you hurt; at zero you're WASHED OUT and wake up at VGH, $100 lighter, no stars.
+## Health: cruisers that ram you hurt; at zero you're CANUCKED and wake up at VGH, $100 lighter, no stars.
 const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -123.1233
 func hurt(n: float) -> void:
 	main.health = maxf(0.0, main.health - n)
-	if main.health > 0.0: return
-	_respawn(VGH, 100, "WASHED OUT", "Vancouver General patched you up. -$100")
+	if main.health > 0.0 or dying: return
+	_die()
+
+## Dying: he drops in slow motion, the city drains to grey, CANUCKED comes up, then you wake at VGH.
+## (Headless QA skips the wait; a recorded QA movie shows it.)
+var dying := false
+var death_fx: CanvasLayer
+const DEATH_SHADER := """
+shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_linear;
+uniform float amount = 0.0;
+void fragment() {
+	vec3 c = texture(screen, SCREEN_UV).rgb;
+	float g = dot(c, vec3(0.3, 0.59, 0.11));
+	vec3 grey = mix(vec3(g), vec3(g * 1.05, g * 0.9, g * 0.88), 0.6) * 0.85;
+	float v = smoothstep(0.95, 0.35, distance(SCREEN_UV, vec2(0.5)));
+	COLOR = vec4(mix(c, grey * mix(0.55, 1.0, v), amount), 1.0);
+}
+"""
+func _die() -> void:
+	if car: use()
+	var quick: bool = main.qa != "" and not "--write-movie" in OS.get_cmdline_args()
+	if death_fx == null:
+		death_fx = CanvasLayer.new(); death_fx.layer = 5; add_child(death_fx)
+		var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var sm := ShaderMaterial.new(); sm.shader = Shader.new(); sm.shader.code = DEATH_SHADER; r.material = sm; r.name = "Grey"; death_fx.add_child(r)
+		var l := Label.new(); l.text = "CANUCKED"; l.name = "Title"; l.set_anchors_preset(Control.PRESET_FULL_RECT); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		l.add_theme_font_override("font", main.ui.big.get_theme_font("font")); l.add_theme_font_size_override("font_size", 120)
+		l.add_theme_color_override("font_color", Color("#e8343a")); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.9)); l.add_theme_constant_override("outline_size", 22)
+		death_fx.add_child(l)
+	if quick: _respawn(VGH, 100, "CANUCKED", "Vancouver General patched you up. -$100"); return
+	dying = true
+	var h := hero(); main._freeze(true); h.anim.speed_scale = 1.0
+	for clip in ["Shot_and_Fall_Backward", "falling_down"]:
+		if h.anim.has_animation(clip): h.anim.get_animation(clip).loop_mode = Animation.LOOP_NONE; h.anim.play(clip, 0.15); break
+	var grey: ColorRect = death_fx.get_node("Grey"); var title: Label = death_fx.get_node("Title")
+	death_fx.visible = true; (grey.material as ShaderMaterial).set_shader_parameter("amount", 0.0); title.modulate.a = 0.0; title.scale = Vector2.ONE * 1.4
+	title.pivot_offset = get_viewport().get_visible_rect().size * 0.5
+	Engine.time_scale = 0.3
+	var tw := create_tween().set_ignore_time_scale(true).set_parallel(true)
+	tw.tween_property(grey.material, "shader_parameter/amount", 1.0, 1.2)
+	tw.tween_property(title, "modulate:a", 1.0, 0.35).set_delay(0.7); tw.tween_property(title, "scale", Vector2.ONE, 0.35).set_delay(0.7).set_trans(Tween.TRANS_BACK)
+	await get_tree().create_timer(3.6, true, false, true).timeout
+	Engine.time_scale = 1.0; death_fx.visible = false; dying = false
+	main._freeze(false)
+	_respawn(VGH, 100, "CANUCKED", "Vancouver General patched you up. -$100")
 
 ## BOOKED: at 2+ stars, on foot within 8 m of a stopped cruiser for 3 s. You walk out of VPD on Cambie, $200 lighter.
 const VPD := Vector2(269.0, 2013.0)    # 2120 Cambie St, 49.2652, -123.1150
@@ -458,7 +502,7 @@ func _police(dt: float) -> void:
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
 		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
 		if dist < 2.6 and c.v > 6.0 and (car != null or c.v > 12.0):  # rammed (on foot they brake for you, unless they're flying)
-			hurt(c.v * (0.4 if car else 1.2))  # in a car, the car takes most of it
+			if car == null: hurt(c.v * 1.2)  # in a car, the car takes it (the _crash below), not you
 			if car: _crash(n, n.global_position.lerp(tgt, 0.5) + Vector3(0, 0.75, 0), -d.normalized(), minf(c.v, 13.0))  # a PIT bump, not a write-off
 			c.v = 0.0
 		if car == null and wanted >= 2 and dist < 12.0 and c.v < 1.5: held = true
@@ -550,7 +594,7 @@ const MISSIONS := {
 		"hero": "Joshua", "title": "GENIUS BAR", "sub": "Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.",
 		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # Apple Store on Robson, FastFollow by the Steam Clock
 		"car": ["store", "clock"], "reward": 1200, "passed": "Approved overnight. First week of sales: half the rent.",
-		"fail": ["WASHED OUT", "BOOKED"],
+		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
 			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to FastFollow by the Steam Clock"},
@@ -568,7 +612,7 @@ const MISSIONS := {
 		"hero": "Brian", "title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
 		"places": {"garage": "home", "pawn": "down_street"},
 		"car": ["garage", "pawn"],   # a car waits at the garage, nose toward the pawn shop
-		"reward": 500, "passed": "Dad's hard drive is home", "fail": ["WASHED OUT", "BOOKED"],
+		"reward": 500, "passed": "Dad's hard drive is home", "fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
 			{"type": "drive_to", "at": "pawn", "r": 14.0, "text": "Drive to Granville Pawn (yellow marker)"},
@@ -584,7 +628,7 @@ const MISSIONS := {
 		"hero": "Ben", "title": "NO PAY, NO DOOR", "sub": "Dad: \"Harlan Vance's showhome door is off its track. Take the van. No discounts.\"",
 		"places": {"home": "home", "show": [-893, 400, "curb"], "remote": [-846, 378, "curb"]},  # Ben's in Yaletown, Vance's showhome at Davie and Burrard
 		"car": ["home", "show"], "body": "van", "reward": 350, "passed": "Dad: \"Net 90. He gets his remote back in 90 days.\"",
-		"fail": ["WASHED OUT", "BOOKED"],
+		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "this": true, "text": "Get in Dad's van (E)"},
 			{"type": "drive_to", "at": "show", "r": 16.0, "slow": 4.0, "time": 200.0, "text": "Get to Harlan's showhome before it opens"},

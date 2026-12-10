@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.12.0
+Music. An original score in the GTA spirit: a laid-back driving loop in cars, a darker loop on missions, and police-chase music that builds a layer at a time with each wanted star.
+Dying has a screen now: slow motion, the city drains to grey and CANUCKED comes up before you wake at VGH.
+Aim without the right mouse button: Q toggles aiming, and shooting raises the gun on its own (a Magic Mouse can't right- and left-click at once).
+The big map zooms with the scroll wheel, a trackpad pinch or two-finger scroll, or the + and - keys; arrow keys move it.
+
 ## 2.11.1
 The game opens in a big window (maximized) instead of a small 1280x720 one.
 

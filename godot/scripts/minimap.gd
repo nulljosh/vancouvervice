@@ -193,17 +193,37 @@ func show_full(on: bool) -> void:
 	full = on; pan = Vector2.ZERO; _layout(); queue_redraw()
 	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 
-func _gui_input(e: InputEvent) -> void:
-	if not full: return
+## Big-map input, taken in _input so HUD layers above the map can't swallow it. Zoom: mouse wheel, trackpad pinch or
+## two-finger scroll, + and - keys. Drag (or arrow keys) to move, click for a waypoint.
+func _input(e: InputEvent) -> void:
+	if not full or not visible: return
+	var used := true
 	if e is InputEventMouseButton:
-		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: zoom = clampf(zoom / 1.2, 250.0, 9000.0)
-		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: zoom = clampf(zoom * 1.2, 250.0, 9000.0)
+		var pos: Vector2 = e.position - global_position
+		if e.button_index == MOUSE_BUTTON_WHEEL_UP and e.pressed: zoom_by(1.0 / 1.2)
+		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN and e.pressed: zoom_by(1.2)
 		elif e.button_index == MOUSE_BUTTON_LEFT:
 			_drag = e.pressed
-			if e.pressed: _press = e.position
-			elif e.position.distance_to(_press) < 5.0: _set_waypoint(e.position)  # a click, not a drag
-	elif e is InputEventMouseMotion and _drag:
-		pan -= e.relative * zoom / size.x
+			if e.pressed: _press = pos
+			elif pos.distance_to(_press) < 5.0: _set_waypoint(pos)  # a click, not a drag
+		else: used = false
+	elif e is InputEventMagnifyGesture: zoom_by(1.0 / e.factor)
+	elif e is InputEventPanGesture: zoom_by(pow(1.04, e.delta.y))
+	elif e is InputEventMouseMotion and _drag: pan -= e.relative * zoom / size.x
+	elif e is InputEventKey and e.pressed:
+		match e.keycode:
+			KEY_EQUAL, KEY_PLUS, KEY_KP_ADD: zoom_by(1.0 / 1.3)
+			KEY_MINUS, KEY_KP_SUBTRACT: zoom_by(1.3)
+			KEY_UP: pan.y -= zoom * 0.1
+			KEY_DOWN: pan.y += zoom * 0.1
+			KEY_LEFT: pan.x -= zoom * 0.1
+			KEY_RIGHT: pan.x += zoom * 0.1
+			_: used = false
+	else: used = false
+	if used: get_viewport().set_input_as_handled(); queue_redraw()
+
+func zoom_by(f: float) -> void:
+	zoom = clampf(zoom * f, 250.0, 9000.0)
 
 func _process(dt: float) -> void:
 	visible = mat != null and main != null and main.player != null and (full or (main.state == "play" and main.settings.get("minimap", true)))
@@ -239,7 +259,7 @@ func _draw() -> void:
 		draw_rect(Rect2(0, 0, size.x, 96), Color(0.04, 0.045, 0.06, 0.85)); draw_rect(Rect2(0, size.y - 56, size.x, 56), Color(0.04, 0.045, 0.06, 0.85))
 		var f: Font = main.ui.display
 		draw_string(f, Vector2(40, 72), "VANCOUVER", HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color.WHITE)
-		draw_string(main.ui.body, Vector2(40, size.y - 30), "Click to set a waypoint   Wheel to zoom   Drag to move   M or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
+		draw_string(main.ui.body, Vector2(40, size.y - 30), "Click to set a waypoint   Scroll, pinch or +/- to zoom   Drag to move   M or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
 	else:
 		draw_arc(size * 0.5, size.x * 0.5 - 1.0, 0, TAU, 64, Color(0, 0, 0, 0.9), 3.0, true)
 	# GPS route in magenta, like the real thing; on the radar only the part inside the circle

@@ -18,6 +18,7 @@ var click: AudioStream
 var _stride := 0.0
 var _gull_in := 6.0
 var _scene := ""
+var score := {}  # original GTA-style score (tools/make_music.py): cruise, mission, chase_1..3 stems, all looping in sync
 
 func _ready() -> void:
 	for b in ["Music", "SFX"]:
@@ -27,6 +28,9 @@ func _ready() -> void:
 	var theme: AudioStreamOggVorbis = load(DIR + "title_theme.ogg"); theme.loop = true
 	var rain: AudioStreamOggVorbis = load(DIR + "city_rain.ogg"); rain.loop = true
 	music = _player(theme, "Music", -4.0); bed = _player(rain, "SFX", -80.0)
+	for k in ["cruise", "mission", "chase_1", "chase_2", "chase_3"]:
+		var st: AudioStreamOggVorbis = load(DIR + "music_%s.ogg" % k); st.loop = true
+		score[k] = _player(st, "Music", -80.0); score[k].play()  # the chase stems start together so they stay locked
 	ui_player = _player(null, "SFX", -6.0); ui_player.max_polyphony = 4
 	gull = AudioStreamPlayer3D.new(); gull.bus = "SFX"; gull.unit_size = 25.0; gull.volume_db = -9.0; add_child(gull)
 	for k in 4: steps.append(load(DIR + "step_%d.ogg" % k))
@@ -59,6 +63,26 @@ func _process(dt: float) -> void:
 			"city": _fade(music, -80.0, 1.5); _fade(bed, -6.0, 1.5)
 			"pause": _fade(music, -14.0, 0.6); _fade(bed, -20.0, 0.6)
 	if scene == "city": _city(dt)
+	_score(dt, scene)
+
+## Which cue plays: wanted stars bring in the chase stems one by one (1, 2, 3+ stars); otherwise a mission's tension
+## loop, or the cruise loop in a car. On foot with nothing going on, just the city. Pause ducks it, menus mute it.
+func _score(dt: float, scene: String) -> void:
+	var want := {"cruise": -80.0, "mission": -80.0, "chase_1": -80.0, "chase_2": -80.0, "chase_3": -80.0}
+	var a = main.action
+	if scene != "menu" and a != null:
+		var w: int = a.wanted
+		if w > 0:
+			want.chase_1 = -2.0
+			if w >= 2: want.chase_2 = -5.0
+			if w >= 3: want.chase_3 = -5.0
+		elif not a.mission.is_empty() and not a.mission.get("passed", false): want.mission = -9.0
+		elif a.car != null: want.cruise = -9.0
+		if scene == "pause":
+			for k in want: want[k] -= 12.0
+	for k in score:
+		var p: AudioStreamPlayer = score[k]
+		p.volume_db = move_toward(p.volume_db, want[k], dt * (40.0 if want[k] > p.volume_db else 18.0))
 
 func _city(dt: float) -> void:
 	var p: CharacterBody3D = main.player
