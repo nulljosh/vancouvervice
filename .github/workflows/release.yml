@@ -32,6 +32,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          make_latest: false
           files: |
             godot/export/VancouverVice-mac.zip
             godot/export/VancouverVice-windows.zip
@@ -45,7 +46,7 @@ jobs:
       - run: dotnet publish apps/windows/VancouverVice.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o out
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
-        with: { files: out/VancouverVice.exe }
+        with: { files: out/VancouverVice.exe, make_latest: false }
   linux:
     runs-on: ubuntu-22.04
     steps:
@@ -54,7 +55,7 @@ jobs:
       - run: apps/linux/build.sh
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
-        with: { files: apps/linux/vancouver-vice }
+        with: { files: apps/linux/vancouver-vice, make_latest: false }
   android:
     runs-on: ubuntu-latest
     env:
@@ -84,9 +85,19 @@ jobs:
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          make_latest: false
           files: |
             apps/android/app/build/outputs/apk/release/*.apk
             apps/android/app/build/outputs/bundle/release/*.aab
       - name: Remove release keystore
         if: always()
         run: rm -f apps/android/release.jks
+  # Only now does the release become Latest: the site's download buttons point at releases/latest, so marking it
+  # earlier (the first job to upload used to) left them 404 until the Godot builds landed.
+  publish:
+    needs: [godot, windows, linux, android]
+    if: always() && needs.godot.result == 'success' && startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh release edit "$GITHUB_REF_NAME" --latest --repo "$GITHUB_REPOSITORY"
+        env: { GH_TOKEN: "${{ github.token }}" }
