@@ -6,7 +6,9 @@ Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design
 ## Scripts (godot/scripts)
 - `main.gd`: root. Flow states (`boot`, `intro`, `title`, `play`, `pause`, `map`), sky, sun and fog, the `HEROES` table, input actions, saves and settings, the title fly-over camera, and the QA harness (`_qa`, `_demo`).
 - `city.gd`: turns an area's map (`data/<area>.json`) into ground, water, parks, lots, roads with sidewalks and paint, and chunked building meshes with collision. Answers `blocked(p)`, `street(p)`, `open_spot(p)`, `road_points_near(p, r)`.
-- `building.gdshader`: procedural facades (windows, shopfronts, cornices) from world position. No textures.
+- `building.gdshader`: procedural facades (windows, shopfronts, cornices) from world position. No textures. Reads the global `night` (project.godot `[shader_globals]`) to light windows after dark.
+- Day, night and weather live in `main.gd`: `clock` (24 real minutes a day), `DAY_KEYS` and `_daylight()` set sky, sun or moon, fog and ambient every 4 s; `rain` and `_weather()` grey it down and draw `rain.gdshader` streaks on two cylinders round the camera. Both ride along in saves and handoffs. QA keeps 1 pm and dry unless `--hour 21` or `--rain`.
+- Headless QA never compiles shaders. The Web build workflow compiles them under xvfb with GL and fails on `SHADER ERROR`, before anything deploys.
 - `props.gd`: MultiMesh trees and lamps, landmarks (Harbour Centre, Canada Place, BC Place, Science World), North Shore mountains, real shop signs from `pois`, clouds and gulls. `props.at(lat, lon)` converts to map metres.
 - `action.gd`: everything on the street. Pedestrians, parked cars, driving, pistol, wanted stars, VPD cruisers, and the missions: a `MISSIONS` data table and one step runner (`run_mission`, `_mission`, `_enter`). The `auto` dict fakes input for the demo.
 - `damage.gd`: car damage (per-car hp, mesh dents, smoke, fire, explosions, knocked cars sliding) and bullet impacts. `action.shot_ray()` finds what a round hits: ped, car or world (physics ray).

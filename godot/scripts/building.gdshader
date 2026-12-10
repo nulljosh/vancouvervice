@@ -1,6 +1,6 @@
 shader_type spatial;
-global uniform float night;  // main._daylight: 0 day .. 1 night
 render_mode cull_disabled;
+global uniform float night;  // main._daylight: 0 day .. 1 night
 // Facades from world position, no textures. UV carries (per-building seed, roof height).
 // Up close every window and shopfront shows a room traced behind the glass (interior mapping), with frames,
 // mullions and sills; some low-rises are brick. All of it fades to flat colour with distance.

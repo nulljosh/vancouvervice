@@ -711,7 +711,8 @@ func _drive(dt: float) -> void:
 	elif parked != null:
 		var pq := Vector2(parked.global_position.x, parked.global_position.z); var pf := Vector2(-sin(parked.rotation.y), -cos(parked.rotation.y))
 		var lat: float = (nxt - pq).dot(pf.orthogonal())
-		if absf(fwd.dot(pf)) > 0.85 and absf(lat) > D.half(parked).x + 0.2:  # side by side: a scrape along its flank, not a crash
+		if absf(fwd.dot(pf)) > 0.97 and absf(lat) > D.half(parked).x + 0.2:  # side by side: a scrape along its flank, not a crash
+			# (within 14 degrees: at 0.85, 32 degrees, a car parked at an angle let you drive straight through its nose)
 			car_v *= 0.92; nxt += pf.orthogonal() * signf(lat) * 0.3
 		elif sp > 3.0:
 			_crash(parked, bumper, dir3, sp); car_v *= 0.3

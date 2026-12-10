@@ -9,7 +9,7 @@ concurrency: { group: web-build, cancel-in-progress: true }
 jobs:
   export:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 28  # the GL shader check adds up to 6 min
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
@@ -29,6 +29,14 @@ jobs:
       - name: Headless QA (gates the deploy)
         working-directory: godot
         run: timeout 150 ../godot-bin --headless --path . -- --qa /tmp/qa | tee qa.log; grep -q "QA ALL PASS" qa.log
+      - name: Shaders compile in the browser's renderer (gates the deploy; headless QA never compiles a shader)
+        working-directory: godot
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
+          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" ../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution 640x360 --fixed-fps 30 --quit-after 300 -- --qa /tmp/sh --rain --hour 21 > sh.log 2>&1 || true
+          grep -iE "OpenGL API|shader error|compilation failed|error compiling|linking failed" sh.log | head -20 || true
+          grep -q "OpenGL API" sh.log || { echo "no GL context: the check did not run"; exit 1; }
+          ! grep -qiE "shader error|compilation failed|error compiling|linking failed" sh.log
       - uses: actions/upload-artifact@v4
         with: { name: web-build, path: godot/export/web/, retention-days: 7 }
   missions:

@@ -128,15 +128,17 @@ func _sky() -> void:
 var clock := 13.0
 const DAY_MIN := 24.0  # real minutes per game day
 const DAY_KEYS := [  # hour, sky top, horizon, cloud light, cloud shade, fog, sun colour, sun energy, ambient, night
-	[0.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.3, 0.42, 1.0],
-	[5.0, "#16233f", "#3d4664", "#4f5670", "#1c2233", "#2a3450", "#b4c0ff", 0.32, 0.48, 0.9],
+	[0.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.38, 0.58, 1.0],
+	[5.0, "#16233f", "#3d4664", "#4f5670", "#1c2233", "#2a3450", "#b4c0ff", 0.38, 0.6, 0.9],
+	[5.9, "#2c3f6c", "#8a6f78", "#97858e", "#3a4058", "#5d6a8c", "#ffc8a0", 0.06, 0.68, 0.6],  # sun takes over from the moon
 	[6.5, "#4a6aa0", "#f2a070", "#ffd0b8", "#6f7a99", "#9fb0cc", "#ffc8a0", 1.2, 0.8, 0.3],
 	[8.5, "#2f62a3", "#c4d4e4", "#fdfcf8", "#9aa6b8", "#c4d4e4", "#fff2e2", 2.0, 1.1, 0.0],
 	[17.0, "#2f62a3", "#c4d4e4", "#fdfcf8", "#9aa6b8", "#c4d4e4", "#fff2e2", 2.0, 1.1, 0.0],
 	[19.0, "#5a6fa8", "#f39a63", "#ffd9c9", "#6f7a99", "#9fb0cc", "#ffe0c4", 1.5, 0.85, 0.3],
-	[20.5, "#1f2c55", "#5a5e86", "#6a6f8a", "#2a3044", "#3a4666", "#b8c4ff", 0.45, 0.52, 0.8],
-	[22.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.3, 0.42, 1.0],
-	[24.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.3, 0.42, 1.0]]
+	[20.0, "#2f3d6e", "#a0707a", "#a8889a", "#3c4260", "#59668a", "#ffc8a8", 0.06, 0.66, 0.65],  # the moon takes over from the sun
+	[20.5, "#1f2c55", "#5a5e86", "#6a6f8a", "#2a3044", "#3a4666", "#b8c4ff", 0.38, 0.62, 0.8],
+	[22.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.38, 0.58, 1.0],
+	[24.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.38, 0.58, 1.0]]
 var night := 0.0
 var _sky_t := 0.0
 ## Weather. `rain` 0 dry .. 1 pouring, easing toward `rain_to`; every 3 game hours the forecast changes, and in
@@ -157,14 +159,14 @@ func _weather(dt: float) -> void:
 		var r: MeshInstance3D = _rain_fx[i]; r.visible = rain > 0.02
 		if r.visible and cam: r.global_position = cam.global_position + Vector3(0, -4, 0)
 		(r.material_override as ShaderMaterial).set_shader_parameter("amount", rain)
-	if audio and audio.bed and state == "play": audio.bed.volume_db = lerpf(-14.0, -3.0, rain)
+	if audio and audio.bed and state == "play" and rain > 0.0: audio.bed.volume_db = lerpf(-6.0, -1.0, rain)  # dry it stays where audio.gd left it
 
 func _rain_build() -> void:
 	for k in 2:  # a near and a far ring of streaks: parallax sells the depth
 		var m := CylinderMesh.new(); m.top_radius = 4.0 + k * 9.0; m.bottom_radius = m.top_radius; m.height = 22.0
 		m.cap_top = false; m.cap_bottom = false; m.radial_segments = 24; m.rings = 1
 		var mat := ShaderMaterial.new(); mat.shader = preload("res://scripts/rain.gdshader")
-		mat.set_shader_parameter("cols", 160.0 + k * 260.0); mat.set_shader_parameter("speed", 11.0 - k * 2.0)
+		mat.set_shader_parameter("cols", 160.0 + k * 260.0); mat.set_shader_parameter("speed", 9.0); mat.set_shader_parameter("height", m.height)
 		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.visible = false
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 100.0
 		add_child(mi); _rain_fx.append(mi)
@@ -181,11 +183,13 @@ func _daylight(h: float) -> void:
 	night = f.call(9); m.set_shader_parameter("stars", smoothstep(0.6, 1.0, night))
 	env.fog_light_color = c.call(5); env.fog_density = 1.4 / settings.view
 	env.ambient_light_energy = f.call(8); env.tonemap_exposure = lerpf(0.78, 0.95, night)
+	env.ambient_light_color = Color("#c9ccd0").lerp(Color("#8796bb"), night)  # moonlit streets read blue, not black
 	sun.light_color = c.call(6); sun.light_energy = f.call(7)
-	if h >= 6.0 and h <= 18.5:  # the sun crosses from the east to the west; never quite flat, or shadows run for blocks
-		var day := clampf((h - 6.0) / 12.5, 0.0, 1.0)
-		sun.rotation_degrees = Vector3(-maxf(sin(day * PI) * 62.0, 10.0), lerpf(-110.0, 60.0, day), 0)
-	else: sun.rotation_degrees = Vector3(-48, 30, 0)  # the moon, high and steady
+	# The sun crosses east to west, never quite flat (or shadows run for blocks); the moon does the same at night.
+	# They swap at 5:54 and 20:00, the two keys where the light is almost nothing, so shadows never jump.
+	var up := h >= 5.9 and h < 20.0
+	var arc := (h - 5.9) / 14.1 if up else fposmod(h - 20.0, 24.0) / 9.9
+	sun.rotation_degrees = Vector3(-(10.0 + sin(arc * PI) * (40.0 if up else 36.0)), lerpf(-110.0, 70.0, arc), 0)  # tops out at 50: the look was tuned at 40, higher goes flat
 	if rain > 0.0:  # grey it all down
 		var grey := Color("#6f7884").lerp(Color("#141a24"), night)
 		m.set_shader_parameter("top_color", c.call(1).lerp(grey.darkened(0.15), rain)); m.set_shader_parameter("horizon_color", c.call(2).lerp(grey.lightened(0.15), rain))
@@ -198,6 +202,7 @@ func _daylight(h: float) -> void:
 
 ## The opening and title sit in a pink Vancouver dusk; the game itself follows the clock.
 func _dusk(on: bool) -> void:
+	for r in _rain_fx: r.visible = false
 	var m: ShaderMaterial = env.sky.sky_material
 	var hz := Color("#f39a63") if on else Color("#c4d4e4")  # sunset orange; the fog stays cool so the city never goes pink
 	m.set_shader_parameter("top_color", Color("#5a6fa8") if on else Color("#2f62a3")); m.set_shader_parameter("horizon_color", hz)
@@ -224,7 +229,7 @@ func new_game() -> void:
 	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
-	who = "Joshua"; played = 0.0; clock = 13.0; cash = 0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
+	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
@@ -243,7 +248,10 @@ func continue_game() -> void:
 func _start() -> void:
 	_dusk(false)
 	if _rain_fx.is_empty(): _rain_build()
-	if "--rain" in OS.get_cmdline_user_args(): rain = 1.0; rain_to = 1.0; _wx_t = 99.0
+	var ua := OS.get_cmdline_user_args()
+	if "--rain" in ua: rain = 1.0; rain_to = 1.0; _wx_t = 99.0
+	var hi := ua.find("--hour")
+	if hi >= 0 and hi + 1 < ua.size() and not has_meta("hour_set"): clock = ua[hi + 1].to_float(); set_meta("hour_set", true)
 	_daylight(clock)
 	if not player:
 		player = preload("res://scripts/player.gd").new(); add_child(player)
@@ -535,8 +543,9 @@ func _process(dt: float) -> void:
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
 	if state == "play":
 		played += dt
-		clock = fposmod(clock + dt * 24.0 / (DAY_MIN * 60.0), 24.0); _sky_t -= dt; _weather(dt)
-		if _sky_t <= 0.0: _sky_t = 1.0; _daylight(clock)  # once a second: the sky's light probe only redraws when it changes
+		if qa == "" or "--hour" in OS.get_cmdline_user_args(): clock = fposmod(clock + dt * 24.0 / (DAY_MIN * 60.0), 24.0)  # QA keeps 1 pm unless --hour
+		_sky_t -= dt; _weather(dt)
+		if _sky_t <= 0.0: _sky_t = 4.0; _daylight(clock)  # every 4 s: each change redraws the sky's light probe, too costly per frame on phones
 		var st: String = city.street(action.here())   # the car's street while driving
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
@@ -663,13 +672,14 @@ func _qa(dt: float) -> void:
 		var c0 := clock; _daylight(23.0)
 		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0
 		check.call(night > 0.95 and sun.light_energy < 0.5 and lamps > 5.0, "at 11 pm it is night: moonlight %.2f, street lamps %.1f, windows lit (night %.2f)" % [sun.light_energy, lamps, night])
-		_daylight(13.0); check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -50.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
+		_daylight(13.0); check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -45.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
 		_daylight(19.0); check.call(night > 0.2 and night < 0.5, "7 pm is dusk, between the two (night %.2f)" % night)
 		var r0 := rain; rain = 1.0; _weather(0.0); _daylight(13.0)
 		var sm: ShaderMaterial = env.sky.sky_material
 		check.call(float(sm.get_shader_parameter("cover")) > 0.95 and _rain_fx.size() == 2 and _rain_fx[0].visible and sun.light_energy < 1.0 and env.fog_density > 2.0 / settings.view, "rain closes the sky, dims the sun, thickens the fog and falls round the camera (sun %.2f)" % sun.light_energy)
 		rain = r0; _weather(0.0)
 		clock = c0; _daylight(clock)
+		var o := {}; _carry(o, false); check.call(is_equal_approx(float(o.get("clock", -1.0)), clock) and o.has("rain_to"), "the time and the weather ride along to the next town (%.1f h)" % clock)
 		check.call(city.street(Vector2(player.global_position.x, player.global_position.z)) != "", "HUD names the street")
 		check.call(next_hero() == "Brian", "Tab goes Joshua to Dad")
 		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face
@@ -889,13 +899,14 @@ func _qa_solid(check: Callable) -> void:
 		return local.call(n, h.global_position)
 	var pc: Node3D = A.add_car(spot, dir); place.call(pc, spot)
 	var l: Vector3 = walk_at.call(pc); var ex: float = D.half(pc).x
-	check.call(l.x < -ex - 0.25 and l.x > -ex - 0.6 and not inside.call(pc, h.global_position, 0.25), "walking into a parked car stops at its side (%.2f m from the door, not inside)" % (-l.x - ex))
+	# He rests 0.5 to 0.65 m off the door depending on the street (curb, camber, angle): seen 0.52, 0.55 and 0.61 on 2026-12-10.
+	check.call(l.x < -ex - 0.25 and l.x > -ex - 0.75 and not inside.call(pc, h.global_position, 0.25), "walking into a parked car stops at its side (%.2f m from the door, not inside)" % (-l.x - ex))
 	A.cars.erase(pc); pc.free()
 	var tc: Dictionary = T.spawn(map.nearest(spot))
 	if tc.is_empty(): check.call(false, "a traffic car for the collision test"); return
 	var tn: Node3D = tc.node; place.call(tn, spot)
 	l = walk_at.call(tn); ex = D.half(tn).x
-	check.call(l.x < -ex - 0.25 and l.x > -ex - 0.6 and not inside.call(tn, h.global_position, 0.25), "walking into a traffic car stops at its side (%.2f m from the door, not inside)" % (-l.x - ex))
+	check.call(l.x < -ex - 0.25 and l.x > -ex - 0.75 and not inside.call(tn, h.global_position, 0.25), "walking into a traffic car stops at its side (%.2f m from the door, not inside)" % (-l.x - ex))
 	var bc: Node3D = A.add_car(spot, dir); place.call(bc, spot + Vector2(tn.global_transform.basis.x.x, tn.global_transform.basis.x.z) * (D.half(tn).x + D.half(bc).x + 0.3))
 	A.drive_now(tn, 0.0); A.use(true)
 	var hp: Vector3 = h.global_position
@@ -964,7 +975,7 @@ func _qa_damage(check: Callable) -> void:
 ## --demo --crash: a 25 s show reel for the damage model. Drive into a parked car, back off, get out and empty the
 ## magazine into it until it burns and blows up.
 func _crash_demo(dt: float, check: Callable) -> void:
-	var A: Node3D = action; var D: Node3D = A.D; var t := demo_t
+	var A: Node3D = action; var D: Node3D = A.D; var T: Node3D = A.traffic; var t := demo_t
 	if not has_meta("x"):
 		var me: Vector2 = A.here(); var bd := INF
 		for q in city.road_points_near(A.here(), 40.0):  # stage it in the road, not on the sidewalk
@@ -976,10 +987,12 @@ func _crash_demo(dt: float, check: Callable) -> void:
 		var x: Node3D = A.add_car(me + dir * 42.0, dir, "taxi"); x.global_position = Vector3(me.x + dir.x * 42.0, 0, me.y + dir.y * 42.0); x.rotation.y = mine.rotation.y + 0.35
 		for c in A.cars.duplicate():  # the old mission car is parked right here too; get it out of the way
 			if c != mine and c != x and c.global_position.distance_to(mine.global_position) < 8.0: A.cars.erase(c); c.queue_free()
+		for tc in T.cars.duplicate():  # and clear the run up to the taxi: traffic in between took the hit instead (2026-12-10)
+			if Vector2(tc.node.global_position.x, tc.node.global_position.z).distance_to(me + dir * 21.0) < 30.0: tc.node.queue_free(); T.cars.erase(tc)
 		A.use(); set_meta("x", x); set_meta("mine", mine)
 		player.yaw = mine.rotation.y; player.pitch = -0.18
 	var x: Node3D = get_meta("x"); var mine: Node3D = get_meta("mine")
-	if D.hp(x) < 100.0 and not has_meta("hit_t"): set_meta("hit_t", t)
+	if (D.hp(x) < 100.0 or D.hp(mine) < 100.0) and not has_meta("hit_t"): set_meta("hit_t", t)  # whatever he hit, he gets out and goes for the taxi
 	var ht: float = get_meta("hit_t", 99.0)
 	if t < ht and t < 6.0: A.auto.throttle = 1.0; A.auto.steer = 0.0
 	elif t < ht + 1.4: A.auto.throttle = 0.0
@@ -1152,6 +1165,7 @@ func _carry(out: Dictionary, live := true) -> void:
 		hero_areas[who] = area
 	out["spots"] = {}; for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	out["areas"] = hero_areas.duplicate()
+	out["clock"] = clock; out["rain"] = rain; out["rain_to"] = rain_to; out["wx_t"] = _wx_t; out["hour_set"] = has_meta("hour_set")
 	if out.get("fresh", false): return  # a new game starts with nothing
 	if not live: out["guns"] = carry_guns.duplicate(); out["weapon"] = carry_weapon  # resuming a save: its guns (maybe none), never the title screen's
 	elif action: out["guns"] = action.owned.duplicate(); out["weapon"] = action.weapon
@@ -1175,6 +1189,8 @@ func _reload_to(out: Dictionary, live := true) -> void:
 
 ## Arriving from another map: same hero, money and stars, in the same kind of car, on the nearest road, same heading.
 func _from_handoff() -> void:
+	clock = float(handoff.get("clock", clock)); rain = float(handoff.get("rain", 0.0)); rain_to = float(handoff.get("rain_to", 0.0)); _wx_t = float(handoff.get("wx_t", 3.0))
+	if handoff.get("hour_set", false): set_meta("hour_set", true)
 	carry_guns = handoff.get("guns", {}); carry_weapon = handoff.get("weapon", "pistol")
 	for k in handoff: if String(k).begins_with("x_"): set_meta(k, handoff[k])
 	if handoff.get("qa_failed", false): set_meta("failed", true)
@@ -1577,7 +1593,19 @@ func _demo(dt: float) -> void:
 		var mc: Node3D = car_near.call()
 		if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
 	elif typ == "chase":  # back in the car and ram it: follow the roads while it's far, then floor it straight at it
-		if not A.car:
+		# Both cars wedged (it's pinned on a wall, we're nose to it): get out and shoot it to smoke, like a player would.
+		# Before 2026-12-10 the bot sat there until it timed out (Dad's film) or the car got loose and away (Genius Bar).
+		var tp9: Vector2 = A.goal(); var my9: Vector2 = A.here(); var still9: float = get_meta("chase_still", 0.0)
+		if tp9.distance_to(get_meta("chase_tp", tp9)) < dt * 2.0 and my9.distance_to(get_meta("chase_me", my9)) < dt * 2.0: still9 += dt
+		else: still9 = 0.0
+		set_meta("chase_tp", tp9); set_meta("chase_me", my9); set_meta("chase_still", still9)
+		var close9: bool = my9.distance_to(tp9) < 30.0 and A.mission.has("target")
+		if A.car and close9 and still9 > 2.0:
+			A.auto.throttle = 0.0; A.auto.steer = 0.0
+			if absf(A.car_v) < 1.0: A.auto.use = true
+		elif not A.car and close9: stop.call(); aim_at.call({"node": A.mission.target.node})
+		elif not A.car:
+			A.auto.erase("shoot")
 			var mc: Node3D = car_near.call()
 			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
 		else:

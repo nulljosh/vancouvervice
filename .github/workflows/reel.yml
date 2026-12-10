@@ -22,8 +22,8 @@ jobs:
           - { name: 2-joshua-geniusbar, args: "--demo --as Joshua" }
           - { name: 3-dad-harddrive, args: "--demo --as Brian" }
           - { name: 4-ben-nopaynodoor, args: "--demo --as Ben" }
-          - { name: 5-crash-gunfire, args: "--demo --crash" }
-          - { name: 6-tab-towns, args: "--demo --as Joshua --cross" }
+          - { name: 5-crash-gunfire, args: "--demo --crash --hour 21 --rain" }  # night and rain
+          - { name: 6-tab-towns, args: "--demo --as Joshua --cross --hour 18.5" }  # sunset into dusk
           - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:
@@ -41,7 +41,7 @@ jobs:
           $G ${{ matrix.engine }} --path . --resolution 1280x720 --fixed-fps 30 --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
           cd ../out
           ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4 && rm -f ${{ matrix.name }}.avi
-          { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(PASS|FAIL)|QA ALL|QA FAILED|BENCH|SCRIPT ERROR|boot ' ${{ matrix.name }}.log | head -150; echo '```'; } >> $GITHUB_STEP_SUMMARY
-          grep -E '^FAIL|SCRIPT ERROR' ${{ matrix.name }}.log || true
+          { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(PASS|FAIL)|QA ALL|QA FAILED|BENCH|SCRIPT ERROR|SHADER ERROR|boot ' ${{ matrix.name }}.log | head -150; echo '```'; } >> $GITHUB_STEP_SUMMARY
+          grep -E '^FAIL|SCRIPT ERROR|SHADER ERROR' ${{ matrix.name }}.log || true
       - uses: actions/upload-artifact@v4
         with: { name: "${{ matrix.name }}", path: out/, retention-days: 14 }

@@ -1,18 +1,25 @@
 shader_type spatial;
-// Rain: streaks scrolling down a pair of open cylinders that follow the camera (main._weather). No particles,
+// Rain: streaks falling down a pair of open cylinders that follow the camera (main._weather). No particles,
 // one draw call each, same on phones and the web. `amount` 0 dry .. 1 a West Coast downpour.
+// Works in the mesh's own space (not UVs): angle round the ring picks a column, height in metres drives the fall.
 render_mode unshaded, cull_disabled, depth_draw_never, blend_mix, shadows_disabled;
 uniform float amount = 0.0;
-uniform float speed = 9.0;
-uniform float cols = 220.0;
+uniform float speed = 9.0;        // metres per second
+uniform float cols = 220.0;       // columns round the ring
+uniform float height = 22.0;      // the mesh's height, for the fade at its ends
+varying vec3 lp;
 float h(float x) { return fract(sin(x * 91.17) * 43758.5); }
+void vertex() { lp = VERTEX; }
 void fragment() {
-	float c = floor(UV.x * cols);
+	float a = atan(lp.x, lp.z) / 6.2831853 + 0.5;
+	float c = floor(a * cols);
 	float r = h(c);
-	float y = fract(UV.y * (3.0 + r * 2.0) + TIME * speed * (0.8 + r * 0.4) / 30.0 + r * 7.0);
-	float streak = smoothstep(0.0, 0.02, y) * (1.0 - smoothstep(0.02, 0.09, y));      // a short bright head, then nothing
-	float thin = 1.0 - smoothstep(0.08, 0.32, abs(fract(UV.x * cols) - 0.5));
-	float on = step(1.0 - amount * 0.85, h(c + 31.7));                                   // more columns rain as it gets heavier
+	float period = mix(4.0, 7.0, r);                                                 // metres between drops in a column
+	float y = fract((lp.y + TIME * speed * (0.85 + r * 0.3)) / period + r * 7.0);     // y grows upward, so + time falls
+	float streak = smoothstep(0.0, 0.015, y) * (1.0 - smoothstep(0.015, 0.16, y));    // bright head at the bottom, a tail above
+	float thin = 1.0 - smoothstep(0.08, 0.32, abs(fract(a * cols) - 0.5));
+	float on = step(1.0 - amount * 0.85, h(c + 31.7));                                 // more columns rain as it gets heavier
+	float ends = smoothstep(0.0, 0.15, lp.y / height + 0.5) * smoothstep(1.0, 0.85, lp.y / height + 0.5);
 	ALBEDO = vec3(0.78, 0.82, 0.88);
-	ALPHA = streak * thin * on * 0.45 * smoothstep(0.0, 0.15, UV.y) * smoothstep(1.0, 0.85, UV.y);
+	ALPHA = streak * thin * on * 0.45 * ends;
 }
