@@ -17,6 +17,7 @@ var yaw := 0.0
 var pitch := -0.2
 var cine_t := 0.0    # mission passed: the camera orbits for this long
 var shake := 0.0     # camera jolt from crashes, blasts and recoil; decays on its own
+var shake_scale := 1.0  # Settings > Game > Camera shake
 var cam_pivot: Node3D
 var arm: SpringArm3D
 var cam: Camera3D
@@ -32,6 +33,16 @@ var aiming := false         # right mouse, Q, or any shot: over the shoulder, ti
 var aim_lock := false       # Q toggles aiming (a Magic Mouse can't hold right and click left at once)
 var aim_t := 0.0            # a shot keeps the gun up this long
 var driving := false
+var fling_t := 0.0   # thrown (through a windshield, by a blast): no control until he lands and gets up
+
+## Throw him: he tumbles through the air on `v`, lands, lies a moment, gets up.
+## Ends a tumble at once (respawn, hero switch): upright, back on the ground, in control.
+func stop_fling() -> void:
+	fling_t = 0.0; floor_snap_length = 0.3
+	if model: model.rotation.x = 0.0
+
+func fling(v: Vector3) -> void:
+	velocity = v; fling_t = 2.2; floor_snap_length = 0.0
 var aimer: SkeletonModifier3D  # arms up while shooting or aiming (aim.gd)
 var speed_kick := 0.0       # extra field of view at speed, set by the car
 var turn := 0.0
@@ -125,6 +136,19 @@ func _gun() -> void:
 	var slide := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.035, 0.2, 0.05) * s; sm.material = mat; slide.mesh = sm; slide.position = Vector3(0, 0.16, 0.03) * s
 	var grip := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.032, 0.05, 0.11) * s; gm.material = mat; grip.mesh = gm; grip.position = Vector3(0, 0.09, -0.01) * s
 	at.add_child(slide); at.add_child(grip)
+	gun_slide = slide; gun_scale = s
+	var stock := MeshInstance3D.new(); var stm := BoxMesh.new(); stm.size = Vector3(0.04, 0.16, 0.06) * s; stm.material = mat; stock.mesh = stm; stock.position = Vector3(0, -0.04, 0.03) * s; stock.visible = false
+	at.add_child(stock); gun_stock = stock
+
+var gun_slide: MeshInstance3D
+var gun_stock: MeshInstance3D
+var gun_scale := 1.0
+## Long guns get a longer barrel and a stock behind the grip.
+func set_gun(length: float) -> void:
+	if gun_slide == null: return
+	(gun_slide.mesh as BoxMesh).size = Vector3(0.035 if length < 0.3 else 0.045, length, 0.05 if length < 0.3 else 0.06) * gun_scale
+	gun_slide.position = Vector3(0, 0.06 + length * 0.5, 0.03) * gun_scale
+	gun_stock.visible = length > 0.3
 
 ## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
 ## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
@@ -151,8 +175,9 @@ func _hat(col: Color) -> void:
 	var at := BoneAttachment3D.new(); at.bone_idx = head; skel.add_child(at); at.add_child(hat)
 	# head_end sits a little above the skull, so the rim goes 10 cm under it, on the hair; the brim starts at the forehead.
 	var back := PI if map.get("hat_back", false) else 0.0   # Ben wears it backwards: brim behind, strap over the forehead
-	var fit := 1.2   # Meshy hair is bulky: size the cap to the hair, not the skull
-	var want := Transform3D((Basis(Vector3.UP, back) * Basis(Vector3.RIGHT, -0.08)).scaled(Vector3.ONE * fit), Vector3(hb.origin.x, top - 0.088, lerpf(hb.origin.z, front.z, 0.5)))  # tipped back a touch
+	var fit: float = map.get("hat_fit", 1.2)   # Meshy hair is bulky: size the cap to the hair, not the skull (per hero)
+	var drop: float = map.get("hat_drop", 0.0)  # how much lower than the default this hero's cap sits, so it covers the crown
+	var want := Transform3D((Basis(Vector3.UP, back) * Basis(Vector3.RIGHT, -0.08)).scaled(Vector3.ONE * fit), Vector3(hb.origin.x, top - 0.088 - drop, lerpf(hb.origin.z, front.z, 0.5)))  # tipped back a touch
 	hat.transform = hb.affine_inverse() * want
 
 ## Dad's model shares Joshua's 24-bone rig, so he borrows Joshua's whole clip library (walk, run, jump, shoot).
@@ -249,11 +274,30 @@ func _unhandled_input(e: InputEvent) -> void:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: arm_len = clampf(arm_len - 0.4, 2.0, 8.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: arm_len = clampf(arm_len + 0.4, 2.0, 8.0)
 
+## Stamina: sprinting drains it in about nine seconds; it comes back slowly, faster standing still. Run it dry and you
+## can only walk until it's back to 30.
+var stamina := 100.0
+var winded := false
+func stamina_tick(dt: float, sprinting: bool, moving: bool) -> void:
+	if sprinting: stamina = maxf(0.0, stamina - 11.0 * dt)
+	else: stamina = minf(100.0, stamina + (6.0 if moving else 11.0) * dt)
+	if stamina <= 0.0: winded = true
+	elif winded and stamina >= 30.0: winded = false
+
 func _physics_process(dt: float) -> void:
+	if fling_t > 0.0:
+		fling_t -= dt
+		velocity.y -= GRAV * dt
+		if is_on_floor() and fling_t < 1.9: velocity.x *= 0.85; velocity.z *= 0.85  # skids to a stop on the road
+		move_and_slide()
+		if model: model.rotation.x = 0.0 if fling_t <= 0.0 else (-PI / 2.0 if is_on_floor() and fling_t < 1.9 else model.rotation.x - 9.0 * dt)
+		if fling_t <= 0.0: floor_snap_length = 0.3
+		return
 	var inp := Input.get_vector("left", "right", "forward", "back")
 	if qa_forward: inp = Vector2(0, -1)
 	var dir := Basis(Vector3.UP, yaw) * Vector3(inp.x, 0, inp.y)
-	var running := Input.is_action_pressed("run")
+	var running := Input.is_action_pressed("run") and not winded
+	stamina_tick(dt, running and inp.length() > 0.1, inp.length() > 0.1)
 	var speed := (RUN if running else WALK) * minf(1.0, inp.length())
 	var flat := Vector2(velocity.x, velocity.z).move_toward(Vector2(dir.x, dir.z).normalized() * speed, (ACCEL if is_on_floor() else AIR_ACCEL) * (RUN if running else WALK) * dt)
 	velocity.x = flat.x; velocity.z = flat.y
@@ -303,7 +347,7 @@ func _process(dt: float) -> void:
 	if cine_t > 0.0: cine_t -= dt; yaw += dt * 0.55; pitch = lerpf(pitch, -0.32, minf(1.0, 2.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
 	shake = move_toward(shake, 0.0, 1.6 * dt)
-	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.18; cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.18
+	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.18 * shake_scale; cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.18 * shake_scale
 	if model and not driving: model.visible = arm.get_hit_length() > 0.8  # a wall right behind you pulls the camera into your head: hide the body, don't show the inside of it
 	if aimer and is_instance_valid(aimer):
 		if aiming: aimer.aim_dir = -cam.global_transform.basis.z

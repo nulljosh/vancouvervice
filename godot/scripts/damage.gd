@@ -22,6 +22,9 @@ func _snd(name: String, unit: float, db: float) -> AudioStreamPlayer3D:
 	return p
 
 func hp(n: Node3D) -> float: return float(n.get_meta("hp", 100.0))
+## Engine health, apart from the body: hits on the front half hurt it most. Under 40 it loses power and sputters,
+## at 0 it stalls and won't drive at all, though the car hasn't caught fire yet.
+func engine(n: Node3D) -> float: return float(n.get_meta("engine", 100.0))
 func wrecked(n: Node3D) -> bool: return n != null and n.get_meta("wreck", false)
 
 ## Half extents of a car's box in its own frame: x across, y full height / 2, z along (forward is -z).
@@ -54,6 +57,8 @@ func hit(n: Node3D, at: Vector3, push: Vector3, dmg: float) -> void:
 	if n == null or not is_instance_valid(n) or wrecked(n) or dmg <= 0.0: return
 	if n == action.car: dmg *= own_scale
 	var left := maxf(0.0, hp(n) - dmg); n.set_meta("hp", left)
+	var front := (at - n.global_position).dot(-n.global_basis.z) > 0.4  # the engine is under the bonnet
+	n.set_meta("engine", maxf(0.0, engine(n) - dmg * (1.3 if front else 0.45)))
 	dent(n, at, push, clampf(dmg * 0.006, 0.02, 0.28))
 	_scuff(n, 1.0 - left / 100.0)
 	if left < 55.0 and not n.has_meta("smoke"): n.set_meta("smoke", _smoke(n, Color(0.35, 0.35, 0.36, 0.55), 1.6))

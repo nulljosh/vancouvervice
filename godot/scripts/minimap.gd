@@ -11,7 +11,7 @@ const PARK := Color("#3f6b45")
 const BLDG := Color("#454c55")
 const ROAD := Color("#c9ced4")
 const MAJOR := Color("#f2c94c")
-const RADAR := 220.0                   # px across
+const RADAR := 140.0                   # px across, at most
 
 const SHADER := """
 shader_type canvas_item;
@@ -188,7 +188,8 @@ func _layout() -> void:
 	if full:
 		position = Vector2.ZERO; size = s
 	else:
-		size = Vector2(RADAR, RADAR); position = Vector2(26, s.y - RADAR - 26)
+		var r := clampf(s.y * 0.13, 110.0, RADAR)  # about an eighth of the screen height, never more than RADAR
+		size = Vector2(r, r); position = Vector2(22, s.y - r - 34)  # health and stamina bars sit under it
 
 func show_full(on: bool) -> void:
 	full = on; pan = Vector2.ZERO; _layout(); queue_redraw()
@@ -258,10 +259,9 @@ func _draw() -> void:
 	if main == null or main.player == null or main.action == null: return
 	var A = main.action; var here: Vector2 = A.here()
 	if full:
-		draw_rect(Rect2(0, 0, size.x, 96), Color(0.04, 0.045, 0.06, 0.85)); draw_rect(Rect2(0, size.y - 56, size.x, 56), Color(0.04, 0.045, 0.06, 0.85))
+		draw_rect(Rect2(0, 0, size.x, 96), Color(0.04, 0.045, 0.06, 0.85))
 		var f: Font = main.ui.display
 		draw_string(f, Vector2(40, 72), "VANCOUVER", HORIZONTAL_ALIGNMENT_LEFT, -1, 54, Color.WHITE)
-		draw_string(main.ui.body, Vector2(40, size.y - 30), "Click to set a waypoint   Scroll, pinch or +/- to zoom   Drag to move   M or Esc to close", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(1, 1, 1, 0.8))
 	else:
 		draw_arc(size * 0.5, size.x * 0.5 - 1.0, 0, TAU, 64, Color(0, 0, 0, 0.9), 3.0, true)
 	# GPS route in magenta, like the real thing; on the radar only the part inside the circle
@@ -293,6 +293,45 @@ func _draw() -> void:
 	var tip := at + fwd * 11.0
 	draw_colored_polygon(PackedVector2Array([tip, at - fwd * 7.0 + side * 7.0, at - fwd * 3.0, at - fwd * 7.0 - side * 7.0]), Color.WHITE)
 	draw_polyline(PackedVector2Array([tip, at - fwd * 7.0 + side * 7.0, at - fwd * 3.0, at - fwd * 7.0 - side * 7.0, tip]), Color(0, 0, 0, 0.8), 1.5, true)
+	if full: _mission_card()
+
+## The big map's side card: the job you're on (title, what it's about, the step you're at, the pay and how far by
+## road to the marker), or the next job for this hero when you're between missions, and the key to the colours.
+func _mission_card() -> void:
+	var A = main.action; var ui = main.ui; var w := 360.0; var x := size.x - w - 32.0; var y := 112.0
+	var lines := []  # [text, size, colour, font]
+	var m: Dictionary = A.mission
+	if not m.is_empty():
+		var def: Dictionary = m.def; var steps: Array = def.get("steps", [])
+		lines.append([String(def.get("title", "JOB")), 30, Color("#ffd23f"), ui.display])
+		if def.get("sub", "") != "": lines.append([String(def.sub), 15, Color(1, 1, 1, 0.75), ui.body])
+		lines.append(["NOW  %d / %d" % [mini(int(m.step) + 1, steps.size()), steps.size()], 13, Color(1, 1, 1, 0.5), ui.body])
+		lines.append([A.objective(), 18, Color.WHITE, ui.body])
+		if route.size() > 1:
+			var road := 0.0
+			for i in route.size() - 1: road += route[i].distance_to(route[i + 1])
+			lines.append(["%s by road" % (("%.1f km" % (road / 1000.0)) if road >= 1000.0 else ("%d m" % int(road))), 15, Color("#ff4fd8"), ui.body])
+		if def.has("reward"): lines.append(["Pays %s" % ui.dollars(int(def.reward)), 15, Color("#5fd35a"), ui.body])
+	else:
+		var nxt: String = A.next_for(main.who)
+		lines.append(["NO JOB RIGHT NOW", 26, Color.WHITE, ui.display])
+		if nxt != "": lines.append(["Next: %s" % String(A.MISSIONS[nxt].get("title", nxt)), 16, Color("#ffd23f"), ui.body])
+		else: lines.append(["Free roam. Set a waypoint and drive.", 15, Color(1, 1, 1, 0.75), ui.body])
+	lines.append(["", 8, Color.WHITE, ui.body])
+	for k in [["#ffd23f", "Job marker"], ["#ff4fd8", "Your route"], ["#ff3b30", "Targets and cops"], ["#ffffff", "You"]]:
+		lines.append(["●  " + k[1], 14, Color(k[0]), ui.body])
+	var h := 24.0
+	for l in lines: h += _wrap_h(l[3], l[0], l[1], w - 36.0) + 6.0
+	draw_rect(Rect2(x, y, w, h), Color(0.04, 0.045, 0.06, 0.86)); draw_rect(Rect2(x, y, 4, h), Color("#ff3b30"))
+	var cy := y + 14.0
+	for l in lines:
+		var f: Font = l[3]; var fs: int = l[1]
+		draw_multiline_string(f, Vector2(x + 20.0, cy + f.get_ascent(fs)), l[0], HORIZONTAL_ALIGNMENT_LEFT, w - 36.0, fs, -1, l[2])
+		cy += _wrap_h(f, l[0], fs, w - 36.0) + 6.0
+
+func _wrap_h(f: Font, text: String, fs: int, width: float) -> float:
+	if text == "": return float(fs)
+	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y
 
 func _dot(p: Vector2, col: Color, r: float) -> void:
 	draw_circle(p, r + 1.5, Color(0, 0, 0, 0.85)); draw_circle(p, r, col)

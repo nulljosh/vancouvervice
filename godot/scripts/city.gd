@@ -6,11 +6,15 @@ extends Node3D
 
 const CHUNK := 250.0
 const GRID := 50.0
+const WET_GRID := 250.0   # water polygons can be whole bays: a coarse grid keeps the index small
 const ROAD_W := {"trunk": 16.0, "primary": 14.0, "secondary": 12.0, "tertiary": 10.0, "residential": 8.0, "unclassified": 8.0,
 	"living_street": 6.0, "service": 4.5, "pedestrian": 5.0, "footway": 1.8}
 const FOOT := ["footway", "pedestrian"]
+const HALLS := ["Waterfront Station"]   # buildings you can walk into: a shell with doorways and a furnished hall inside
+const FREEWAY := ["motorway", "motorway_link", "trunk_link"]
 const SIDEWALK := 2.4          # concrete each side of every drivable, non-service road
 ## Flat layers, bottom to top. Gaps are a few cm so far-away layers never z-fight.
+const Y_FIELD := 0.008
 const Y_WATER := 0.015
 const Y_PARK := 0.03
 const Y_LOT := 0.045
@@ -28,6 +32,8 @@ const TOWER := [Color("#4d7480"), Color("#5d7489"), Color("#3f5566"), Color("#6f
 var origin := Vector2.ZERO          # lat, lon of (0, 0)
 var _blocks := {}                   # Vector2i -> Array[PackedVector2Array]
 var _streets := {}                  # Vector2i -> Array[[Vector2, Vector2, String]]
+var _forest := {}                   # Vector2i (WET_GRID cell) -> forest polygons, for in_woods()
+var _wet := {}                      # Vector2i (GRID cell) -> water polygons touching it, for open_land()
 var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2]], drivable centrelines
 var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the kerb, every 16 m, clear of junctions: for trees and lamps
 var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spawns and parked cars
@@ -38,7 +44,7 @@ var stats := {}
 
 func clear() -> void:
 	for c in get_children(): c.queue_free()
-	_blocks.clear(); _streets.clear(); _road_pts.clear(); _open_grid.clear(); named.clear(); kerb_pts = PackedVector2Array(); _drive.clear(); stats.clear()
+	_blocks.clear(); _wet.clear(); _forest.clear(); _streets.clear(); _road_pts.clear(); _open_grid.clear(); named.clear(); kerb_pts = PackedVector2Array(); _drive.clear(); stats.clear()
 
 func build(d: Dictionary) -> void:
 	clear()
@@ -50,7 +56,13 @@ func build(d: Dictionary) -> void:
 	_flat_mat = StandardMaterial3D.new(); _flat_mat.vertex_color_use_as_albedo = true; _flat_mat.vertex_color_is_srgb = true
 	_flat_mat.roughness = 0.92; _flat_mat.metallic_specular = 0.2
 	_ground()
-	_flats(d.get("water", []), Color("#2d5a78"), Y_WATER)
+	_flats(d.get("fields", []), Color("#7d8d4c"), Y_FIELD)   # farms, meadows, golf courses: a lighter, yellower green
+	_flats(d.get("woods", []), Color("#3b5230"), Y_FIELD)    # forest floor, dark under the trees props.gd plants
+	_forest.clear()
+	for src in d.get("woods", []): _index(_poly(src), _forest)
+	_flats(d.get("water", []), Color("#2d5a78"), Y_WATER, _water_mat())
+	_wet.clear()
+	for src in d.get("water", []): _index(_poly(src), _wet)
 	_flats(d.get("parks", []), Color("#55804a"), Y_PARK)
 	_flats(d.get("lots", []), Color("#4b5056"), Y_LOT)
 	_roads(d.get("roads", []))
@@ -64,7 +76,7 @@ var span := 10000.0  # furthest road from the origin, in metres: the ground plan
 
 func _ground() -> void:
 	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(1, 1) * maxf(20000.0, span * 2.0 + 4000.0)  # covers the whole map, corridor included
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#5c6166"); mat.roughness = 1.0; mat.metallic_specular = 0.1; p.material = mat
+	var mat := ShaderMaterial.new(); mat.shader = load("res://scripts/ground.gdshader"); p.material = mat  # grass, not grey: fields, lawns and verges
 	m.mesh = p; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	var body := StaticBody3D.new(); var s := CollisionShape3D.new(); s.shape = WorldBoundaryShape3D.new(); body.add_child(s); add_child(body)
 
@@ -86,7 +98,10 @@ func _tris(poly: PackedVector2Array) -> Array:
 	if hull.size() > 1: hull.remove_at(hull.size() - 1)
 	return [hull, Geometry2D.triangulate_polygon(hull)]
 
-func _flats(polys: Array, col: Color, y: float) -> void:
+func _water_mat() -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/water.gdshader"); return m
+
+func _flats(polys: Array, col: Color, y: float, mat: Material = null) -> void:
 	var chunks := {}
 	for src in polys:
 		var poly := _poly(src)
@@ -99,14 +114,14 @@ func _flats(polys: Array, col: Color, y: float) -> void:
 		for i in range(0, idx.size(), 3):
 			_tri(v, Vector3(pp[idx[i]].x, y, pp[idx[i]].y), Vector3(pp[idx[i + 1]].x, y, pp[idx[i + 1]].y), Vector3(pp[idx[i + 2]].x, y, pp[idx[i + 2]].y), Vector3.UP)
 		chunks[k] = v
-	for k in chunks: _flat_mesh(chunks[k], col)
+	for k in chunks: _flat_mesh(chunks[k], col, mat)
 
-func _flat_mesh(v: PackedVector3Array, col: Color) -> void:
+func _flat_mesh(v: PackedVector3Array, col: Color, mat: Material = null) -> void:
 	if v.is_empty(): return
 	var n := PackedVector3Array(); n.resize(v.size()); n.fill(Vector3.UP)
 	var c := PackedColorArray(); c.resize(v.size()); c.fill(col)
 	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_NORMAL] = n; arr[Mesh.ARRAY_COLOR] = c
-	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, _flat_mat)
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, mat if mat else _flat_mat)
 	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
 
 ## Big flat layers (roads, sidewalks, paint) are split into chunks so the camera culls what it can't see.
@@ -120,6 +135,7 @@ func _chunked(v: PackedVector3Array, col: Color) -> void:
 
 func _roads(roads: Array) -> void:
 	var asphalt := PackedVector3Array(); var walk := PackedVector3Array(); var yellow := PackedVector3Array(); var white := PackedVector3Array()
+	var deck := PackedVector3Array()  # bridges: a concrete fascia under the edge and a parapet on each side
 	# Junctions: nodes that two or more drivable roads share. Paint stops short of them.
 	var hits := {}
 	for r in roads:
@@ -142,8 +158,10 @@ func _roads(roads: Array) -> void:
 		if pts.size() < 2: continue
 		var name: String = r.get("n", "")
 		var hw := w * 0.5
-		var sw := hw + (SIDEWALK if not foot and kind != "service" else 0.0)
+		var fwy := kind in FREEWAY
+		var sw := hw + (SIDEWALK if not foot and kind != "service" and not fwy else 0.0)  # freeways have shoulders and barriers, not sidewalks
 		var dist := 0.0  # distance along the road, so dashes keep their rhythm across short segments
+		var bridge: bool = int(r.get("layer", 0)) > 0 and not foot
 		for i in pts.size() - 1:
 			var a := pts[i]; var b := pts[i + 1]
 			var len := a.distance_to(b)
@@ -173,7 +191,24 @@ func _roads(roads: Array) -> void:
 				for c in _cells(a, b):
 					if not _drive.has(c): _drive[c] = []
 					_drive[c].append([a, b])
-				if w >= 10.0: _paint(yellow, white, a, b, dir, nrm, len, dist, w, junc)
+				var ow := int(r.get("ow", 0)) == 1
+				if ow and int(r.get("lanes", 1)) >= 2: _paint_oneway(yellow, white, a, dir, nrm, len, dist, w, int(r.lanes), junc)
+				elif w >= 10.0: _paint(yellow, white, a, b, dir, nrm, len, dist, w, junc)
+				if fwy and not bridge and kind == "motorway":  # jersey barriers both sides, broken where ramps meet
+					for s2: float in [1.0, -1.0]: _barrier(deck, a, b, dir, nrm * s2, hw + 0.9, len, junc)
+				if bridge:
+					var e := sw + 0.25
+					for s: float in [1.0, -1.0]:
+						_wall(deck, a + nrm * e * s, b + nrm * e * s, -1.6, Y_ROAD + 1.0)       # fascia and parapet, outer face
+						_wall(deck, a + nrm * (e - 0.35) * s, b + nrm * (e - 0.35) * s, Y_ROAD, Y_ROAD + 1.0)  # parapet, inner face
+						_quad(deck, a + nrm * e * s, b + nrm * e * s, b + nrm * (e - 0.35) * s, a + nrm * (e - 0.35) * s, Y_ROAD + 1.0)  # its top
+					if int(dist / 45.0) != int((dist + len) / 45.0):  # a pier every 45 m
+						var pc := a + dir * (45.0 * ceilf(dist / 45.0) - dist)
+						for s: float in [1.0, -1.0]:
+							var q := pc + nrm * (hw * 0.6) * s
+							for k in 4:
+								var o := Vector2(1.2, 1.2).rotated(k * PI / 2.0); var o2 := Vector2(1.2, 1.2).rotated((k + 1) * PI / 2.0)
+								_wall(deck, q + o, q + o2, -8.0, -1.6)
 			dist += len
 			if name != "" and not foot:
 				var seg := [a, b, name]
@@ -185,7 +220,113 @@ func _roads(roads: Array) -> void:
 	_chunked(asphalt, Color("#363a3e"))
 	_chunked(yellow, Color("#d9b23c"))
 	_chunked(white, Color("#e4e6e8"))
+	if not deck.is_empty(): _chunked(deck, Color("#9a9c9a"))
 	stats.road_tris = (walk.size() + asphalt.size() + yellow.size() + white.size()) / 3
+
+## A walk-in landmark: the footprint becomes a shell with two doorways on its street side (the edge facing the most
+## south, toward Cordova for Waterfront Station), a marble floor, a coffered ceiling with a skylight, columns in rows,
+## benches, and the signs. Walls collide and block cars; the doorways don't. One mesh, one collision body.
+func _hall(poly: PackedVector2Array, h: float, title: String) -> void:
+	var n := poly.size(); var c := Vector2.ZERO
+	for p in poly: c += p
+	c /= n
+	var area := 0.0
+	for i in n: area += poly[i].cross(poly[(i + 1) % n])
+	var door_i := 0; var best := -INF
+	for i in n:  # the street side: a long edge whose outside faces south (+z)
+		var a := poly[i]; var b := poly[(i + 1) % n]; var out := (b - a).orthogonal().normalized() * (1.0 if area > 0.0 else -1.0)
+		if (a + b) * 0.5 + out - c == Vector2.ZERO: continue
+		if ((a + b) * 0.5 - c).dot(out) < 0.0: out = -out
+		var score := out.y * a.distance_to(b)
+		if score > best: best = score; door_i = i
+	var shell := PackedVector3Array(); var coll := PackedVector3Array()
+	var DOOR_W := 4.5; var DOOR_H := 5.0; var CEIL := minf(h - 2.0, 12.0)
+	for i in n:
+		var a := poly[i]; var b := poly[(i + 1) % n]; var len := a.distance_to(b)
+		var gaps := []
+		if i == door_i and len > 16.0: gaps = [len / 3.0, len * 2.0 / 3.0]
+		var t := 0.0; var dir := (b - a) / maxf(len, 0.01)
+		for g in gaps + [len + DOOR_W]:
+			var g0: float = minf(g - DOOR_W * 0.5, len)
+			if g0 > t: _hall_wall(shell, coll, a + dir * t, a + dir * g0, 0.0, h)
+			if g < len:
+				_hall_wall(shell, coll, a + dir * g0, a + dir * (g + DOOR_W * 0.5), DOOR_H, h)  # lintel over the doorway
+				t = g + DOOR_W * 0.5
+	var t2 := _tris(poly); var pp: PackedVector2Array = t2[0]; var idx: PackedInt32Array = t2[1]
+	var floor := PackedVector3Array(); var ceil := PackedVector3Array(); var roof := PackedVector3Array()
+	for i in range(0, idx.size(), 3):
+		var A := pp[idx[i]]; var B := pp[idx[i + 1]]; var C := pp[idx[i + 2]]
+		_tri(floor, Vector3(A.x, Y_ROAD + 0.02, A.y), Vector3(B.x, Y_ROAD + 0.02, B.y), Vector3(C.x, Y_ROAD + 0.02, C.y), Vector3.UP)
+		_tri(ceil, Vector3(A.x, CEIL, A.y), Vector3(B.x, CEIL, B.y), Vector3(C.x, CEIL, C.y), Vector3.DOWN)
+		_tri(roof, Vector3(A.x, h, A.y), Vector3(B.x, h, B.y), Vector3(C.x, h, C.y), Vector3.UP)
+		for v in [Vector3(A.x, h, A.y), Vector3(B.x, h, B.y), Vector3(C.x, h, C.y)]: coll.append(v)
+	_hall_mesh(shell, Color("#c8b9a0"), 0.85)      # sandstone
+	_hall_mesh(floor, Color("#d9d4cb"), 0.35)      # polished marble
+	_hall_mesh(ceil, Color("#f1ede4"), 0.9)
+	_hall_mesh(roof, Color("#59606a"), 0.95)
+	# columns in rows down the hall, benches between them, a skylight strip and two warm lights
+	var lo := poly[0]; var hi := poly[0]
+	for p in poly: lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.y)); hi = Vector2(maxf(hi.x, p.x), maxf(hi.y, p.y))
+	var col_mesh := CylinderMesh.new(); col_mesh.top_radius = 0.5; col_mesh.bottom_radius = 0.6; col_mesh.height = CEIL; col_mesh.radial_segments = 12
+	col_mesh.material = _hall_mat(Color("#f3efe6"), 0.6)
+	var bench := BoxMesh.new(); bench.size = Vector3(3.2, 0.45, 0.6); bench.material = _hall_mat(Color("#5a3b26"), 0.7)
+	var x := lo.x + 9.0
+	while x < hi.x - 6.0:
+		var z := lo.y + 9.0
+		while z < hi.y - 6.0:
+			var q := Vector2(x, z)
+			if Geometry2D.is_point_in_polygon(q, poly) and _edge_dist(q, poly) > 5.0:
+				var pm := MeshInstance3D.new(); pm.mesh = col_mesh; pm.position = Vector3(x, CEIL * 0.5, z); add_child(pm)
+				var cs := StaticBody3D.new(); var sh := CollisionShape3D.new(); var cy := CylinderShape3D.new(); cy.radius = 0.6; cy.height = CEIL
+				sh.shape = cy; cs.add_child(sh); cs.position = pm.position; add_child(cs)
+				var bq := q + Vector2(6.0, 0.0)
+				if Geometry2D.is_point_in_polygon(bq, poly) and _edge_dist(bq, poly) > 4.0:
+					var bm := MeshInstance3D.new(); bm.mesh = bench; bm.position = Vector3(bq.x, 0.3, bq.y); add_child(bm)
+			z += 14.0
+		x += 12.0
+	var sky := MeshInstance3D.new(); var sp := PlaneMesh.new(); sp.size = Vector2((hi.x - lo.x) * 0.5, 6.0); sp.flip_faces = true
+	var sm := StandardMaterial3D.new(); sm.albedo_color = Color("#dfeeff"); sm.emission_enabled = true; sm.emission = Color("#dfeeff"); sm.emission_energy_multiplier = 1.6; sp.material = sm
+	sky.mesh = sp; sky.position = Vector3(c.x, CEIL - 0.02, c.y); add_child(sky)
+	for k in [-1.0, 1.0]:
+		var l := OmniLight3D.new(); l.light_color = Color("#ffe2b8"); l.light_energy = 2.2; l.omni_range = maxf(hi.x - lo.x, hi.y - lo.y) * 0.6
+		l.position = Vector3(c.x + k * (hi.x - lo.x) * 0.22, CEIL - 1.5, c.y); add_child(l)
+	var body := StaticBody3D.new(); var cshape := CollisionShape3D.new(); var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true; shape.set_faces(coll); cshape.shape = shape; body.add_child(cshape); add_child(body)
+	# signs: the name over the doors outside, the lines inside
+	var da := poly[door_i]; var db := poly[(door_i + 1) % n]; var dm := (da + db) * 0.5; var dout := (db - da).orthogonal().normalized()
+	if (dm - c).dot(dout) < 0.0: dout = -dout
+	var font: Font = load("res://assets/Anton.woff2")
+	for sgn in [[title.to_upper(), dm + dout * 0.3, DOOR_H + 2.2, 120, atan2(dout.x, dout.y)], ["SKYTRAIN  ·  SEABUS  ·  WEST COAST EXPRESS", dm - dout * 0.4, DOOR_H + 1.0, 64, atan2(-dout.x, -dout.y)]]:
+		var lb := Label3D.new(); lb.font = font; lb.text = sgn[0]; lb.font_size = sgn[3]; lb.pixel_size = 0.01; lb.modulate = Color("#1d2833") if sgn[3] == 120 else Color("#f6f2e8")
+		lb.outline_size = 0 if sgn[3] == 120 else 10; lb.position = Vector3(sgn[1].x, sgn[2], sgn[1].y); lb.rotation.y = sgn[4]; lb.double_sided = false; add_child(lb)
+	stats.halls = stats.get("halls", 0) + 1
+
+## One solid stretch of a hall's wall from y0 to y1: both faces drawn, collision, and a thin block so cars stop at it.
+func _hall_wall(out: PackedVector3Array, coll: PackedVector3Array, a: Vector2, b: Vector2, y0: float, y1: float) -> void:
+	if a.distance_to(b) < 0.05: return
+	var m := out.size(); _wall(out, a, b, y0, y1)
+	for j in range(m, out.size()): coll.append(out[j])
+	if y0 < 2.0:  # walls down to the ground stop cars and walkers too
+		var nrm := (b - a).normalized().orthogonal() * 0.3
+		var thin := PackedVector2Array([a + nrm, b + nrm, b - nrm, a - nrm])
+		for g in _cells(a, b):
+			if not _blocks.has(g): _blocks[g] = []
+			_blocks[g].append(thin)
+
+func _hall_mat(col: Color, rough: float) -> StandardMaterial3D:
+	var m := StandardMaterial3D.new(); m.albedo_color = col; m.roughness = rough; m.cull_mode = BaseMaterial3D.CULL_DISABLED; return m
+
+func _hall_mesh(v: PackedVector3Array, col: Color, rough: float) -> void:
+	if v.is_empty(): return
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for p in v: st.add_vertex(p)
+	st.generate_normals(); st.set_material(_hall_mat(col, rough))
+	var mi := MeshInstance3D.new(); mi.mesh = st.commit(); add_child(mi)
+
+func _edge_dist(q: Vector2, poly: PackedVector2Array) -> float:
+	var d := INF
+	for i in poly.size(): d = minf(d, q.distance_to(Geometry2D.get_closest_point_to_segment(q, poly[i], poly[(i + 1) % poly.size()])))
+	return d
 
 func _fan(out: PackedVector3Array, c: Vector2, n0: Vector2, n1: Vector2, r: float, y: float) -> void:
 	for s: float in [1.0, -1.0]:
@@ -224,6 +365,49 @@ func _paint(yellow: PackedVector3Array, white: PackedVector3Array, a: Vector2, b
 	if run_c >= 0.0: _centre(yellow, a, dir, nrm, run_c, len, dbl)
 	if run_e >= 0.0: _edges(white, a, dir, nrm, run_e, len, w)
 
+## A one-way carriageway (each side of a freeway is its own OSM way): dashed white lane lines, 3 m on and 9 m
+## off like BC highways, a solid yellow line on the median side and a solid white one on the shoulder side.
+func _paint_oneway(yellow: PackedVector3Array, white: PackedVector3Array, a: Vector2, dir: Vector2, nrm: Vector2, len: float, dist: float, w: float, lanes: int, junc: Dictionary) -> void:
+	var near := _junc_gaps(a, dir, nrm, len, w * 0.5 + 4.0, junc)
+	var lane_w := (w - 1.6) / lanes; var edge := w * 0.5 - 0.5
+	var t := 0.0
+	while t < len:
+		var t1 := minf(t + 1.5, len); var mid := (t + t1) * 0.5; var free := true
+		for iv in near:
+			if mid > iv.x and mid < iv.y: free = false; break
+		if free:
+			_line(yellow, a, dir, nrm, t, t1, edge, 0.07)     # median side (left of travel)
+			_line(white, a, dir, nrm, t, t1, -edge, 0.07)     # shoulder side
+			if fmod(dist + t, 12.0) < 3.0:
+				for i in range(1, lanes): _line(white, a, dir, nrm, t, t1, edge - 0.8 - lane_w * i, 0.06)
+		t = t1
+
+## Stretches of a road near junctions (t along a->b), where paint and barriers stop.
+func _junc_gaps(a: Vector2, dir: Vector2, nrm: Vector2, len: float, clear_r: float, junc: Dictionary) -> Array:
+	var near := []; var b := a + dir * len
+	var lo := Vector2(minf(a.x, b.x), minf(a.y, b.y)) - Vector2.ONE * clear_r; var hi := Vector2(maxf(a.x, b.x), maxf(a.y, b.y)) + Vector2.ONE * clear_r
+	for gx in range(floori(lo.x / 25.0), floori(hi.x / 25.0) + 1):
+		for gz in range(floori(lo.y / 25.0), floori(hi.y / 25.0) + 1):
+			for j in junc.get(Vector2i(gx, gz), []):
+				var t: float = (j - a).dot(dir); var d: float = absf((j - a).dot(nrm))
+				if d < clear_r:
+					var half := sqrt(clear_r * clear_r - d * d); near.append(Vector2(t - half, t + half))
+	return near
+
+## A concrete jersey barrier, 0.85 m tall, `off` metres to one side (side carries the sign), gapped at junctions.
+func _barrier(out: PackedVector3Array, a: Vector2, b: Vector2, dir: Vector2, side: Vector2, off: float, len: float, junc: Dictionary) -> void:
+	var gaps := _junc_gaps(a, dir, side, len, off + 12.0, junc)
+	var t := 0.0
+	while t < len:
+		var t1 := minf(t + 4.0, len); var mid := (t + t1) * 0.5; var free := true
+		for iv in gaps:
+			if mid > iv.x and mid < iv.y: free = false; break
+		if free:
+			var p0 := a + dir * t + side * off; var p1 := a + dir * t1 + side * off; var q0 := p0 + side * 0.4; var q1 := p1 + side * 0.4
+			_wall(out, p0, p1, 0.0, 0.85); _wall(out, q0, q1, 0.0, 0.85)
+			_quad(out, p0, p1, q1, q0, 0.85)
+		t = t1
+
 func _line(out: PackedVector3Array, a: Vector2, dir: Vector2, nrm: Vector2, t0: float, t1: float, off: float, hw: float) -> void:
 	var p0 := a + dir * t0 + nrm * off; var p1 := a + dir * t1 + nrm * off
 	_quad(out, p0 + nrm * hw, p1 + nrm * hw, p1 - nrm * hw, p0 - nrm * hw, Y_PAINT)
@@ -246,6 +430,12 @@ func _cells(a: Vector2, b: Vector2) -> Array:
 func _quad(v: PackedVector3Array, a: Vector2, b: Vector2, c: Vector2, d: Vector2, y: float) -> void:
 	var A := Vector3(a.x, y, a.y); var B := Vector3(b.x, y, b.y); var C := Vector3(c.x, y, c.y); var D := Vector3(d.x, y, d.y)
 	_tri(v, A, B, C, Vector3.UP); _tri(v, A, C, D, Vector3.UP)
+
+## A vertical face along a-b from y0 up to y1 (both windings, so it reads from either side).
+func _wall(v: PackedVector3Array, a: Vector2, b: Vector2, y0: float, y1: float) -> void:
+	var A := Vector3(a.x, y0, a.y); var B := Vector3(b.x, y0, b.y); var C := Vector3(b.x, y1, b.y); var D := Vector3(a.x, y1, a.y)
+	v.append(A); v.append(B); v.append(C); v.append(A); v.append(C); v.append(D)
+	v.append(A); v.append(C); v.append(B); v.append(A); v.append(D); v.append(C)
 
 ## Godot treats clockwise triangles as front faces, so wind each one to face its normal.
 func _tri(v: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, n: Vector3) -> void:
@@ -276,6 +466,7 @@ func _buildings(list: Array) -> void:
 		var h: float = max(float(b.get("h", 9.0)), 3.0)
 		var seed := rng.randf()
 		var pick := rng.randi()
+		if String(b.get("n", "")) in HALLS: _hall(poly, h, String(b.n)); continue  # walk-in landmarks get a hollow hall instead of a block
 		var area := 0.0
 		for i in poly.size(): area += poly[i].cross(poly[(i + 1) % poly.size()])
 		if absf(area) < 4.0: stats.tiny = stats.get("tiny", 0) + 1; continue
@@ -321,6 +512,7 @@ func _buildings(list: Array) -> void:
 		for i in range(0, idx.size(), 3):
 			_tri(verts, Vector3(pp[idx[i]].x, h, pp[idx[i]].y), Vector3(pp[idx[i + 1]].x, h, pp[idx[i + 1]].y), Vector3(pp[idx[i + 2]].x, h, pp[idx[i + 2]].y), Vector3.UP)
 		for j in verts.size() - m2: norms.append(Vector3.UP); edges.append(Vector2(-1.0, 0.0))
+		for j in range(m2, verts.size()): coll.append(verts[j])  # roofs collide too: the camera arm can't drop through one into the rooms
 		for j in verts.size() - n0: cols.append(col); uvs.append(Vector2(seed, h))
 		var r := 0.0
 		for p in poly: r = max(r, p.distance_to(cx))
@@ -340,6 +532,40 @@ func _buildings(list: Array) -> void:
 func set_view(d: float) -> void:
 	for c in get_children():
 		if c is MeshInstance3D and c.visibility_range_end > 0.0: c.visibility_range_end = d
+
+## File a polygon under every cell its bounding box touches.
+func _index(poly: PackedVector2Array, grid: Dictionary, cell := WET_GRID) -> void:
+	if poly.size() < 3: return
+	var lo := poly[0]; var hi := poly[0]
+	for q in poly: lo = Vector2(minf(lo.x, q.x), minf(lo.y, q.y)); hi = Vector2(maxf(hi.x, q.x), maxf(hi.y, q.y))
+	for gx in range(floori(lo.x / cell), floori(hi.x / cell) + 1):
+		for gz in range(floori(lo.y / cell), floori(hi.y / cell) + 1):
+			var g := Vector2i(gx, gz)
+			if not grid.has(g): grid[g] = []
+			grid[g].append(poly)
+
+func in_woods(p: Vector2) -> bool:
+	for poly in _forest.get(_key(p.x, p.y, WET_GRID), []):
+		if Geometry2D.is_point_in_polygon(p, poly): return true
+	return false
+
+func wet(p: Vector2) -> bool:
+	for poly in _wet.get(_key(p.x, p.y, WET_GRID), []):
+		if Geometry2D.is_point_in_polygon(p, poly): return true
+	return false
+
+## Metres to the nearest drivable centreline, up to `cap` (checks the 3x3 cells around p).
+func road_dist(p: Vector2, cap := 50.0) -> float:
+	var c := _key(p.x, p.y, GRID); var bd := cap
+	for ox in [-1, 0, 1]:
+		for oz in [-1, 0, 1]:
+			for s in _drive.get(c + Vector2i(ox, oz), []):
+				bd = minf(bd, p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])))
+	return bd
+
+## Somewhere a tree could grow: not in a building, not in water, clear of the road and its sidewalk.
+func open_land(p: Vector2, clear := 9.0) -> bool:
+	return not blocked(p) and not wet(p) and road_dist(p, clear + 1.0) > clear
 
 func blocked(p: Vector2) -> bool:
 	for poly in _blocks.get(_key(p.x, p.y, GRID), []):

@@ -23,7 +23,19 @@ Five story missions, then endless side jobs. Your dad Brian wants his hard drive
 ## Play
 Free for Mac, Windows, Linux and Android from [releases](https://github.com/nulljosh/vancouvervice/releases/latest).
 
-W A S D to move, Shift to run, Space to jump. Mouse to look, click to shoot, F to punch. E to jack a car, R for the radio, T to fast travel, Tab to switch characters, Esc for the menu. On Android: stick on the left, drag to look, buttons on the right.
+W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to aim, click to shoot. E to jack a car, comma and period for the radio, M for the map, Tab to switch characters, Esc for the menu. Every key is listed in Settings > Controls. On phones: stick on the left, drag to look, buttons on the right.
+
+## Timeline
+| Version | What it added |
+|---|---|
+| 2.12 | Original score that builds with the stars, a death screen, the zoomable map |
+| 2.13 | The whole Lower Mainland: 20 towns joined by Highway 1 |
+| 2.14 | Each hero stays in their own town; the camera flies between them |
+| 2.15 | Six guns on the street, food that heals, stamina, Settings tabs |
+| 2.16 | Car radio, engine and body damage, windshield ejection, save slots, tutorial, grass, forests and freeways, Blaine to Whistler |
+| 3.0 next | A living city: more people, day and night, rain, traffic lights, walk-in landmarks |
+
+The full plan to 10.0 is in the [roadmap](roadmap.md); every release is in the [changelog](CHANGELOG.md).
 
 ## Build
 The native game runs on Godot: `Godot --path godot`, or `sh tools/godot_app.sh` for the app. Benchmarks and the Unreal plan are in [How it works](docs/ARCHITECTURE.md).

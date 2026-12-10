@@ -78,6 +78,7 @@ func build(city: Node) -> void:
 		elif h % 5 < 4: cells[k].trees.append(p)
 	var trunk := _trunk()
 	var crown := _canopy()
+	land = city; _wtrunk = trunk; _wcrown = crown; _conifer = _fir(); _wnoise.seed = 7; _wnoise.frequency = 0.08
 	var pole := CylinderMesh.new(); pole.top_radius = 0.06; pole.bottom_radius = 0.09; pole.height = 6.0; pole.radial_segments = 6; pole.rings = 1
 	pole.material = _mat(Color("#2b2e33"))
 	var head := BoxMesh.new(); head.size = Vector3(0.9, 0.12, 0.3)
@@ -173,9 +174,38 @@ func _landmarks() -> void:
 		var a := i * TAU / 18.0; var post := CylinderMesh.new(); post.top_radius = 0.8; post.bottom_radius = 1.4; post.height = 78.0
 		_solid(post, Color("#f4f6f8"), bc + Vector3(cos(a) * 118.0, 39, sin(a) * 118.0))
 	# Science World: the geodesic sphere at the end of False Creek.
+	# The real one is a 47 m geodesic ball of small triangular panels sitting on its 9 m base, so it rests there, not floats.
 	var sw := at(49.2734, -123.1038)
-	var ball := SphereMesh.new(); ball.radius = 24.0; ball.height = 48.0; ball.radial_segments = 12; ball.rings = 6
-	var bm := _solid(ball, Color("#c9d2da"), sw + Vector3(0, 38, 0)); (bm.mesh.material as StandardMaterial3D).metallic = 0.7; (bm.mesh.material as StandardMaterial3D).roughness = 0.25
+	var ball := MeshInstance3D.new(); ball.mesh = _geodesic(23.5, 3); ball.position = sw + Vector3(0, 9.0 + 21.0, 0); add_child(ball)
+	var sb := StaticBody3D.new(); var ss := CollisionShape3D.new(); var sph := SphereShape3D.new(); sph.radius = 23.5; ss.shape = sph; sb.add_child(ss); sb.position = ball.position; add_child(sb)
+	var ring := CylinderMesh.new(); ring.top_radius = 16.0; ring.bottom_radius = 18.0; ring.height = 3.0; _solid(ring, Color("#6f7a84"), sw + Vector3(0, 10.0, 0))  # the collar it sits in
+
+## A geodesic sphere: an icosahedron split `sub` times, every triangle flat-shaded with its own normal and a
+## slightly different tint, so it glints panel by panel like Science World's steel skin.
+func _geodesic(r: float, sub: int) -> ArrayMesh:
+	var t := (1.0 + sqrt(5.0)) / 2.0
+	var v := [Vector3(-1, t, 0), Vector3(1, t, 0), Vector3(-1, -t, 0), Vector3(1, -t, 0), Vector3(0, -1, t), Vector3(0, 1, t), Vector3(0, -1, -t), Vector3(0, 1, -t),
+		Vector3(t, 0, -1), Vector3(t, 0, 1), Vector3(-t, 0, -1), Vector3(-t, 0, 1)]
+	var f := [[0, 11, 5], [0, 5, 1], [0, 1, 7], [0, 7, 10], [0, 10, 11], [1, 5, 9], [5, 11, 4], [11, 10, 2], [10, 7, 6], [7, 1, 8],
+		[3, 9, 4], [3, 4, 2], [3, 2, 6], [3, 6, 8], [3, 8, 9], [4, 9, 5], [2, 4, 11], [6, 2, 10], [8, 6, 7], [9, 8, 1]]
+	var tris := []
+	for tri in f: tris.append([v[tri[0]].normalized(), v[tri[1]].normalized(), v[tri[2]].normalized()])
+	for k in sub:
+		var nxt := []
+		for tr in tris:
+			var a: Vector3 = tr[0]; var b: Vector3 = tr[1]; var c: Vector3 = tr[2]
+			var ab := (a + b).normalized(); var bc := (b + c).normalized(); var ca := (c + a).normalized()
+			nxt += [[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]
+		tris = nxt
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var i := 0
+	for tr in tris:
+		var n: Vector3 = ((tr[1] - tr[0]).cross(tr[2] - tr[0])).normalized()
+		if n.dot(tr[0]) < 0.0: n = -n; tr = [tr[0], tr[2], tr[1]]
+		var shade := 0.86 + 0.14 * float(hash(i) % 7) / 6.0; i += 1
+		for p in [tr[0], tr[2], tr[1]]: st.set_color(Color(shade, shade, shade * 1.02)); st.set_normal(n); st.add_vertex(p * r)
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.albedo_color = Color("#d4dbe2"); m.metallic = 0.85; m.roughness = 0.28
+	st.set_material(m); return st.commit()
 
 ## The North Shore mountains: a ridge of dark blue peaks with snow caps, always to the north.
 func _mountains() -> void:
@@ -192,10 +222,86 @@ func _mountains() -> void:
 			var ci := MeshInstance3D.new(); ci.mesh = c; ci.position = mi.position + Vector3(0, h * 0.385, 0); ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; far.add_child(ci)
 
 ## Shop signs: the real names of the businesses around you, shown for the nearest ones only.
+## Woods: trees on open land (fields, verges, yards, parks), streamed in WOOD-metre cells around the camera so the
+## whole corridor can be wooded without building all of it. A slow noise sets the density: forest, copse or open
+## field. Mostly conifers (this is BC), some broadleaf. Each cell is three MultiMeshes.
+const WOOD := 250.0
+const WOOD_SEE := 950.0
+var land: Node                 # the city, for open_land()
+var woods := {}                # Vector2i -> Node3D (or null: nothing grows there)
+var wood_t := 0.0
+var _conifer: ArrayMesh
+var _wtrunk: ArrayMesh
+var _wcrown: ArrayMesh
+var _wnoise := FastNoiseLite.new()
+
+func _woods(c: Vector2) -> void:
+	var k0 := Vector2i(floori(c.x / WOOD), floori(c.y / WOOD)); var r := ceili(WOOD_SEE / WOOD)
+	var want := []
+	for gx in range(k0.x - r, k0.x + r + 1):
+		for gz in range(k0.y - r, k0.y + r + 1):
+			var d := Vector2((gx + 0.5) * WOOD, (gz + 0.5) * WOOD).distance_to(c)
+			if d < WOOD_SEE: want.append([d, Vector2i(gx, gz)])
+	want.sort_custom(func(x, y): return x[0] < y[0])
+	var keep := {}
+	for w in want: keep[w[1]] = true
+	for k in woods.keys():
+		if not keep.has(k):
+			if woods[k] != null: woods[k].queue_free()
+			woods.erase(k)
+	var built := 0
+	for w in want:
+		if woods.has(w[1]): continue
+		woods[w[1]] = _wood_cell(w[1]); built += 1
+		if built >= 2: break  # a couple of cells a tick: no hitch while driving
+
+func _wood_cell(k: Vector2i) -> Node3D:
+	var d := clampf(_wnoise.get_noise_2d(k.x * 3.1, k.y * 3.1) * 0.5 + 0.5, 0.0, 1.0)
+	var n := 3 + int(40.0 * smoothstep(0.45, 0.8, d))   # outside mapped forest: open field, a few trees, or a copse
+	var firs := []; var broad := []
+	for i in 90:   # mapped forest (OSM wood) takes every candidate; elsewhere the first n
+		var h := absi(hash(Vector3i(k.x, k.y, i)))
+		var p := Vector2((k.x + (h % 1000) / 1000.0) * WOOD, (k.y + ((h / 1000) % 1000) / 1000.0) * WOOD)
+		if i >= n and not land.in_woods(p): continue
+		if not land.open_land(p): continue
+		if h % 10 < 7: firs.append(p)
+		else: broad.append(p)
+	if firs.is_empty() and broad.is_empty(): return null
+	var root := Node3D.new(); root.position = Vector3((k.x + 0.5) * WOOD, 0, (k.y + 0.5) * WOOD); add_child(root)
+	_wood_mm(root, _conifer, firs, 0.0, true)
+	_wood_mm(root, _wtrunk, broad, 1.3, false); _wood_mm(root, _wcrown, broad, 3.2, true)
+	return root
+
+func _wood_mm(root: Node3D, mesh: Mesh, pts: Array, y: float, tint: bool) -> void:
+	if pts.is_empty(): return
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = tint; mm.mesh = mesh; mm.instance_count = pts.size()
+	for i in pts.size():
+		var p: Vector2 = pts[i]; var h := absi(hash(Vector2i(roundi(p.x * 3.0), roundi(p.y * 3.0))))
+		var s := 0.75 + (h % 100) / 110.0
+		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3.ONE * s), Vector3(p.x, y * s, p.y) - root.position))
+		if tint: mm.set_instance_color(i, Color(0.2 + (h % 7) / 40.0, (h % 13) / 12.0, 0.0) if mesh == _wcrown else Color.from_hsv(0.29 + (h % 9) / 200.0, 0.55, 0.32 + (h % 11) / 60.0))
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = WOOD_SEE; root.add_child(mi)
+
+## A Douglas fir: three stacked cones on a short trunk, about 13 m tall at scale 1. Colour comes per tree.
+func _fir() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var tiers := [[2.6, 5.5, 2.0], [2.0, 4.6, 5.0], [1.3, 4.0, 8.2]]   # radius, height, base y
+	for t in tiers:
+		var cm := CylinderMesh.new(); cm.top_radius = 0.0; cm.bottom_radius = t[0]; cm.height = t[1]; cm.radial_segments = 8; cm.rings = 1
+		var a := cm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
+		for i in idx: st.set_color(Color.WHITE); st.set_normal(nn[i]); st.add_vertex(v[i] + Vector3(0, t[2] + t[1] * 0.5, 0))
+	var tr := CylinderMesh.new(); tr.top_radius = 0.18; tr.bottom_radius = 0.3; tr.height = 2.4; tr.radial_segments = 6; tr.rings = 1
+	var a2 := tr.get_mesh_arrays(); var v2: PackedVector3Array = a2[Mesh.ARRAY_VERTEX]; var n2: PackedVector3Array = a2[Mesh.ARRAY_NORMAL]; var i2: PackedInt32Array = a2[Mesh.ARRAY_INDEX]
+	for i in i2: st.set_color(Color(0.55, 0.42, 0.33) * 1.6); st.set_normal(n2[i]); st.add_vertex(v2[i] + Vector3(0, 1.2, 0))
+	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95; m.metallic_specular = 0.15; _near_fade(m)
+	st.set_material(m); return st.commit()
+
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
 	if cam == null: return
 	if far: far.position = Vector3(cam.global_position.x, 0, cam.global_position.z)
+	wood_t -= dt
+	if land and wood_t <= 0.0: wood_t = 0.25; _woods(Vector2(cam.global_position.x, cam.global_position.z))
 	_fly(dt, cam.global_position)
 	sign_t -= dt
 	if sign_t > 0.0 or pois.is_empty(): return

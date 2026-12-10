@@ -2,8 +2,8 @@
 
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 (Mac, Windows, Linux); the browser game and the Unreal build for strong Macs are side tracks (see `UNREAL.md`).
 
-## Where we are (2.15.0, 2026-12-09)
-Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint (with stamina), shoot six kinds of gun found on the street, eat to heal, steal and drive cars that dent, burn and blow up. Traffic on the road graph, parked cars, pedestrians that bump and panic. Wanted stars, cruisers that scale with stars, roadblocks, cops that shoot. Three story missions on one step runner. An original score that builds with the stars. The whole Lower Mainland: 20 towns joined by a half-scale Highway 1 map, each town loading as you drive in.
+## Where we are (2.16.0, 2026-12-09)
+Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score.
 
 Honest grade: GTA 3 B, Vice City C+, GTA 4 C-, GTA V D, GTA VI F.
 
@@ -23,8 +23,9 @@ One theme per major version. A major ships when a player would notice the leap i
 
 ## Next, in order (the loop takes the top item)
 From the two gap reports of 2026-12-09 (`docs/research-gameplay.md`, `docs/research-visuals.md`), merged with what was already queued.
-1. Autopilot while driving (a hotkey): follow the waypoint, else the mission goal, else cruise.
-2. Three save slots and a short first-run tutorial (save v2: version field, atomic write, guns, health, time of day).
+1. Autopilot benchmark at A+ over a full Vancouver to Brookswood run, then a player autopilot hotkey with a speed setting.
+2. Enterable landmarks: Waterfront Station hall, then a walkable Science World (see `docs/research-aaa.md`, item 12).
+2b. From the AAA research: land-use ground mask, light poles and sign gantries on freeways, raised overpasses, building heights from Overture or LiDAR, engine audio layers and zone ambience, a North Shore elevation mesh.
 3. Witnesses and police sight cones: stars land only when someone calls it in or a cop sees it; cones on the radar. 3.0 starts here.
 4. Traffic lights that cars obey, and traffic that panics at gunfire.
 5. Walker states and scenario spots (sit, phone, smoke, wait at the bus stop), plus 8 or more walker models (Quaternius CC0, Rocketbox MIT).
@@ -41,12 +42,11 @@ Proposed order of majors from the research: 3.0 a city that notices, 4.0 money, 
 - Joshua's Genius Bar demo bot sometimes circles in the chase until it reaches 4 stars and gets booked (the mission itself is fine by hand). Fix the bot's chase steering.
 - Joshua's Genius Bar chase is flaky in the scripted demo (the target sometimes gets away).
 - One police QA check is flaky on random spawn spots (about 1 in 4 runs).
-- The scripted driver rear-ends traffic and sometimes wedges on corners (it unsticks itself).
+- The scripted driver still snaps back onto the road a few times per 10 km (down from hundreds of crashes per run before 2.16).
 - Arriving on the Highway 1 map can snap you a few hundred metres to the nearest big road.
 
 ## Still open from earlier lists
 - A one-word name, then rename everywhere.
-- Menu design, a tutorial and onboarding.
 - Parody brand names on towers and shops before selling (`money.md`).
 - Signing for Windows, Mac notarisation and Android so the apps install without warnings (`apps/README.md`).
 - Victoria: the Tsawwassen ferry, Alexandre's missions, the Legislature.

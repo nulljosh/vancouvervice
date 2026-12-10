@@ -2,6 +2,20 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.16.0
+A car radio: twelve original stations, from RAIN FM to Gastown Jazz to North Shore Rock. Comma and period change station in a car, and the radio takes over from the driving music. Pick a station or turn it off in Settings > Sound.
+Cars wear out: the engine and the body each take damage. A beat-up engine coughs and loses its top speed; a dead one leaves you on foot.
+Hard crashes throw you through the windshield (seatbelts are the law in BC), and anyone you hit hard goes flying.
+Three save slots, Save and Load in the pause menu, and a five-tab Settings screen with a Saves tab. A first-run tutorial walks you through moving, shooting, cars, the map and staying alive.
+The street HUD is just the radar, health, stars and the objective. Money, your name and the street show on the map, and the controls live in Settings > Controls.
+The land between towns is grass, fields and forest now, mostly fir like the real thing, instead of grey concrete. Freeways have lane lines, a yellow median line and concrete barriers, and no sidewalks.
+Bridges have decks, parapets and piers. Water has swells, sky reflections and a sun glint.
+New towns on the map data: Blaine across the Peace Arch border, Horseshoe Bay, Squamish and Whistler up the Sea-to-Sky.
+Sharper on big screens: Auto render scale targets about 1440 lines with full FSR sharpening, an exact 2x on a 5K iMac.
+The autopilot that drives the QA tours brakes for corners, the car ahead, cars crossing, walkers and walls, and keeps score.
+Fixed: you could stand inside a car or step out through its side; the camera could drop through a roof and flicker inside a building; a damaged engine never lost power; loading a save in another town lost its guns; the tutorial card followed you into a loaded game.
+Builds: Mac (zip and DMG), Windows, Linux, Linux ARM64 for Joshua Tree, and the web.
+
 ## 2.15.0
 Guns of every kind: pistol, SMG, shotgun, rifle, sniper and a launcher that blows up cars. They lie on sidewalks all over the map, blue rings you walk or drive over. 1 to 6 pick a gun, X cycles, and each keeps its own rounds.
 Food heals: hot dogs, poutine, sushi, Nanaimo bars and salmon burgers on green rings, +40 health when you're hurt. Eat one and it comes back a minute and a half later.

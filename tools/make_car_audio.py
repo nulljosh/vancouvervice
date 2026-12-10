@@ -127,7 +127,42 @@ def tink():
     write_ogg("tink.ogg", out)
 
 
+def squeal():
+    """Tyres at the limit: a 2 s loop of a wavering tone around 1 kHz riding on scrubbed noise. Played louder and
+    higher the harder the car corners or brakes."""
+    rnd = random.Random(21); n = SR * 2
+    noise = highpass(lowpass([rnd.uniform(-1, 1) for _ in range(n)], 3200), 500)
+    x = []; ph = 0.0
+    for i in range(n):
+        t = i / SR
+        f = 980 + 60 * math.sin(2 * math.pi * 3.0 * t) + 25 * math.sin(2 * math.pi * 7.5 * t)  # 3 and 7.5 Hz wobble: whole cycles in 2 s
+        ph += 2 * math.pi * f / SR
+        tone = math.sin(ph) + 0.35 * math.sin(2 * ph) + 0.15 * math.sin(3 * ph)
+        x.append(tone * 0.5 + noise[i] * 0.6)
+    fade = int(SR * 0.02)  # tiny crossfade at the seam
+    for i in range(fade): x[i] = x[i] * (i / fade) + x[n - fade + i] * (1 - i / fade)
+    write_ogg("squeal.ogg", x[:n - fade])
+
+
+def wind():
+    """Air rushing past a moving car: low rumbling noise with slow gusts, a seamless 4 s loop."""
+    rnd = random.Random(33); n = SR * 4
+    raw = [rnd.uniform(-1, 1) for _ in range(n)]
+    low = lowpass(lowpass(raw, 420), 700); hiss = highpass(lowpass(raw, 2600), 900)
+    x = []
+    for i in range(n):
+        t = i / SR
+        g = 0.7 + 0.3 * math.sin(2 * math.pi * 0.5 * t) * math.sin(2 * math.pi * 0.25 * t + 1.0)  # gusts: whole cycles in 4 s
+        x.append((low[i] * 1.0 + hiss[i] * 0.25) * g)
+    fade = int(SR * 0.05)
+    for i in range(fade): x[i] = x[i] * (i / fade) + x[n - fade + i] * (1 - i / fade)
+    write_ogg("wind.ogg", x[:n - fade])
+
+
 if __name__ == "__main__":
+    squeal(); wind()
+    import sys
+    if "--only-new" in sys.argv: raise SystemExit(print("squeal, wind written"))
     engine(); siren(); crash(); boom(); tink()
     for k in range(2): write_ogg("gull_%d.ogg" % k, gull(11 + k * 5))
     print("engine, siren, crash, boom, tink, gull_0, gull_1 written")

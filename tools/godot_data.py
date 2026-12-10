@@ -14,14 +14,18 @@ NAMES = {"downtown": "Downtown Vancouver", "corridor": "Highway 1", "brookswood"
          "whiterock": "White Rock", "metrotown": "Metrotown", "newwest": "New Westminster", "steveston": "Steveston",
          "lonsdale": "Lonsdale", "ambleside": "Ambleside", "portmoody": "Port Moody", "ladner": "Ladner",
          "mapleridge": "Maple Ridge", "abbotsford": "Abbotsford", "mission": "Mission", "chilliwack": "Chilliwack",
-         "harrison": "Harrison Hot Springs"}
+         "harrison": "Harrison Hot Springs",
+         "blaine": "Blaine, Washington", "horseshoebay": "Horseshoe Bay", "squamish": "Squamish", "whistler": "Whistler"}
 AREAS = list(NAMES)  # every town you can drive to (Kitsilano is already inside downtown's map; Victoria is over the water)
 
 os.makedirs(DST, exist_ok=True)
 index = {}
 for a in AREAS:
     d = json.load(open(os.path.join(SRC, a + ".json")))
-    pts = [p for r in d.get("roads", []) for p in r["p"]]
+    # the town's edge is where its buildings end, not where its roads do: Overpass returns whole ways, so road ends poke
+    # a kilometre past the box and the corridor would hand you into an empty field (the corridor keeps its road extent)
+    bpts = [p for b in d.get("buildings", []) for p in b["p"]]
+    pts = bpts if a != "corridor" and len(bpts) > 200 else [p for r in d.get("roads", []) for p in r["p"]]
     xs = [p[0] for p in pts]; zs = [p[1] for p in pts]
     index[a] = {"origin": d.get("origin", [49.2833, -123.1187]), "scale": d.get("scale", 1.0),
                 "bounds": [min(xs), min(zs), max(xs), max(zs)], "name": NAMES[a]}

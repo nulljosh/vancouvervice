@@ -83,8 +83,11 @@ var body: SystemFont
 var hud: Label
 var cross: Label
 var money: Label
+var ammo: Label  # gun and rounds, small, under the money
 var hp_bg: ColorRect
 var hp: ColorRect
+var st_bg: ColorRect
+var st: ColorRect  # stamina, under health
 var toast: Label
 var stars: Label
 var goal: Label
@@ -107,31 +110,47 @@ func _ready() -> void:
 	_tip = randi() % TIPS.size()
 	hud = _label("", 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT); hud.position = Vector2(24, 18)
 	hud.add_theme_constant_override("outline_size", 6); hud.add_theme_color_override("font_outline_color", Color(0, 0, 0, .8)); hud.visible = false; add_child(hud)
-	hud.add_theme_font_override("font", display); hud.add_theme_font_size_override("font_size", 26)
-	stars = _label("", 40, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_RIGHT, display); stars.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); stars.offset_left = -420; stars.offset_right = -24; stars.offset_top = 12
-	money = _label("", 34, Color("#8fe38a"), HORIZONTAL_ALIGNMENT_RIGHT, display); money.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); money.offset_left = -420; money.offset_right = -24; money.offset_top = 64
+	hud.add_theme_font_size_override("font_size", 15); hud.modulate.a = 0.9
+	stars = _label("", 26, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_RIGHT, display); stars.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); stars.offset_left = -420; stars.offset_right = -24; stars.offset_top = 12
+	money = _label("", 22, Color("#8fe38a"), HORIZONTAL_ALIGNMENT_RIGHT, display); money.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); money.offset_left = -420; money.offset_right = -24; money.offset_top = 46
+	ammo = _label("", 14, PAPER, HORIZONTAL_ALIGNMENT_RIGHT); ammo.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT); ammo.offset_left = -420; ammo.offset_right = -24; ammo.offset_top = 76
+	fps = _label("", 16, PAPER, HORIZONTAL_ALIGNMENT_LEFT); fps.position = Vector2(12, 8); fps.visible = false; add_child(fps)
 	hp_bg = ColorRect.new(); hp_bg.color = Color(0, 0, 0, 0.6); hp_bg.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
-	hp_bg.offset_left = 26; hp_bg.offset_right = 246; hp_bg.offset_top = -20; hp_bg.offset_bottom = -12; hp_bg.visible = false; add_child(hp_bg)
+	hp_bg.offset_left = 22; hp_bg.offset_right = 242; hp_bg.offset_top = -27; hp_bg.offset_bottom = -19; hp_bg.visible = false; add_child(hp_bg)
 	hp = ColorRect.new(); hp.color = Color("#5fd35a"); hp.position = Vector2(1, 1); hp.size = Vector2(218, 6); hp_bg.add_child(hp)
-	goal = _label("", 26, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
-	big = _label("", 76, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_CENTER, display); big.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); big.offset_top = 150
-	keys = _label("", 14, Color(1, 1, 1, .7)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
-	for l in [stars, goal, big, keys, money]:
-		l.add_theme_constant_override("outline_size", 8); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, .85)); l.visible = false; add_child(l)
-	cross = _label("+", 30, Color(1, 1, 1, 0.9)); cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER); cross.add_theme_constant_override("outline_size", 6)
+	st_bg = ColorRect.new(); st_bg.color = Color(0, 0, 0, 0.6); st_bg.position = Vector2(0, 10); st_bg.size = Vector2(220, 5); hp_bg.add_child(st_bg)
+	st = ColorRect.new(); st.color = Color("#f2c94c"); st.position = Vector2(1, 1); st.size = Vector2(218, 3); st_bg.add_child(st)
+	goal = _label("", 21, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
+	big = _label("", 58, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_CENTER, display); big.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); big.offset_top = 150
+	keys = _label("", 13, Color(1, 1, 1, .6)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
+	for l in [stars, goal, big, keys, money, ammo]:
+		l.add_theme_constant_override("outline_size", 6); l.add_theme_color_override("font_outline_color", Color(0, 0, 0, .85)); l.visible = false; add_child(l)
+	cross = _label("+", 24, Color(1, 1, 1, 0.9)); cross.set_anchors_and_offsets_preset(Control.PRESET_CENTER); cross.add_theme_constant_override("outline_size", 6)
 	cross.add_theme_color_override("font_outline_color", Color(0, 0, 0, .8)); cross.visible = false; add_child(cross)
-	toast = _label("", 18, PAPER); toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.modulate.a = 0; add_child(toast)
+	toast = _label("", 16, PAPER); toast.set_anchors_preset(Control.PRESET_CENTER_BOTTOM); toast.position.y -= 90; toast.modulate.a = 0; add_child(toast)
 	get_viewport().size_changed.connect(func(): if mode == "title": title(_title_text))
 
 ## In-game HUD: wanted stars top right, the objective along the bottom, mission banners across the middle.
+var fps: Label      # Settings > Graphics > Show FPS
+var hud_on := true  # Settings > Game > HUD
 func street_hud(wanted: int, objective: String, banner: String, hint: String) -> void:
-	var on := hud.visible
-	for l in [stars, goal, big, keys, money, hp_bg]: l.visible = on
+	var on := hud.visible and hud_on
+	hud.modulate.a = 0.0  # the hero and street name are for the map only (main.open_map shows them)
+	for l in [stars, goal, big, keys, ammo, hp_bg]: l.visible = on
+	money.visible = false
 	stars.text = "★".repeat(wanted) if wanted > 0 else ""
 	goal.text = objective; keys.text = hint
 	var parts := banner.split("\n")
 	big.text = parts[0] if banner != "" else ""
 	if parts.size() > 1 and banner != "": goal.text = parts[1]
+
+## Stamina bar on foot: yellow, orange when winded.
+func set_stamina(f: float, winded: bool) -> void:
+	st.size.x = 218.0 * clampf(f, 0.0, 1.0); st.color = Color("#ff8a3b") if winded else Color("#f2c94c")
+
+## In a car the second bar is the car: its length is the engine, its colour the body (blue fine, orange beat up, red about to go).
+func set_car(body: float, eng: float) -> void:
+	st.size.x = 218.0 * clampf(eng, 0.0, 1.0); st.color = Color("#5ab4ff") if body > 0.55 else (Color("#ff8a3b") if body > 0.25 else Color("#ff3b30"))
 
 ## Health bar under the radar: green, red when low.
 func set_health(f: float) -> void:
@@ -402,6 +421,9 @@ func title(continue_text: String) -> void:
 		b.add_child(_button("Continue", main.continue_game, L))
 		var c := _label(continue_text, 13, FOG, L); c.add_theme_constant_override("margin_left", 14); b.add_child(c)
 	b.add_child(_button("New game", main.new_game, L))
+	var any := false
+	for i in main.SLOTS: any = any or not main.slot_info(i).is_empty()
+	if any: b.add_child(_button("Load game", func(): settings(title.bind(continue_text), "SAVES"), L))
 	b.add_child(_button("Settings", func(): settings(title.bind(continue_text)), L))
 	b.add_child(_button("Quit", main.quit_game, L))
 	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0
@@ -426,17 +448,49 @@ func pause() -> void:
 	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 6); card.add_child(b)
 	b.add_child(_button("Resume", main.resume))
 	b.add_child(_button("Map", main.open_map))
-	b.add_child(_button("Save game", func(): main.save_game(); say("Saved")))
+	b.add_child(_button("Save game", func(): main.save_game(); say("Saved to slot %d" % (main.slot() + 1))))
+	b.add_child(_button("Load game", func(): settings(pause, "SAVES")))
 	b.add_child(_button("Settings", func(): settings(pause)))
 	b.add_child(_button("Quit to title", main.to_title))
 	_focus_first(b)
 
-func settings(back: Callable) -> void:
+func settings(back: Callable, first := "GRAPHICS") -> void:
 	var was := mode; mode = "settings_" + was; var v := _screen(0.6 if was == "pause" else 0.7)
 	v.add_child(_big("SETTINGS", 72, INK))
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
-	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 16); card.add_child(g)
+	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 18); card.add_child(box)
+	var tabs := HBoxContainer.new(); tabs.alignment = BoxContainer.ALIGNMENT_CENTER; tabs.add_theme_constant_override("separation", 10); box.add_child(tabs)
+	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 14); box.add_child(g)
+	settings_grid = g
+	for t in SETTINGS_TABS:
+		var b := _button(t, func(): settings_tab(t)); b.custom_minimum_size = Vector2(150, 40); tabs.add_child(b)
+	settings_tab(first)
+	var bc := CenterContainer.new(); var back_b := _button("Back", back); bc.add_child(back_b); v.add_child(bc); back_b.grab_focus.call_deferred()
+	set_meta("back", back)
+
+const SETTINGS_TABS := ["GRAPHICS", "CONTROLS", "SOUND", "GAME", "SAVES"]
+var settings_grid: GridContainer
+var tut_card: PanelContainer
+func was_playing() -> bool:
+	return mode == "settings_pause"
+
+## The tutorial card, top left under the street name. Empty `step` hides it.
+func tutorial(step: Array, i: int, n: int) -> void:
+	if tut_card: tut_card.queue_free(); tut_card = null
+	if step.is_empty(): return
+	tut_card = PanelContainer.new(); tut_card.position = Vector2(22, 50)
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.05, 0.06, 0.08, 0.82); sb.set_corner_radius_all(8); sb.set_content_margin_all(14); sb.border_color = Color("#e8323c"); sb.border_width_left = 4
+	tut_card.add_theme_stylebox_override("panel", sb)
+	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); tut_card.add_child(v)
+	v.add_child(_label("%s   %d / %d" % [step[0], i + 1, n], 14, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_LEFT))
+	var t := _label(step[1], 16, PAPER, HORIZONTAL_ALIGNMENT_LEFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(330, 0); v.add_child(t)
+	add_child(tut_card); move_child(tut_card, 0)  # under any menu screen
+var settings_on := ""
+## One page of settings: sliders, switches and pick-one lists, each writing straight to main.set_setting.
+func settings_tab(tab: String) -> void:
+	var g := settings_grid; settings_on = tab
+	for c in g.get_children(): g.remove_child(c); c.queue_free()
 	var S: Dictionary = main.settings
 	var slider := func(label: String, key: String, lo: float, hi: float, step: float):
 		g.add_child(_label(label, 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
@@ -445,19 +499,65 @@ func settings(back: Callable) -> void:
 	var toggle := func(label: String, key: String):
 		g.add_child(_label(label, 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
 		var c := CheckButton.new(); c.button_pressed = S[key]; c.toggled.connect(func(x): main.set_setting(key, x)); g.add_child(c)
-	slider.call("Mouse speed", "sens", 0.3, 3.0, 0.1)
-	toggle.call("Invert look", "inv")
-	slider.call("Field of view", "fov", 55.0, 100.0, 1.0)
-	slider.call("Camera distance", "cam", 2.0, 8.0, 0.1)
-	toggle.call("Minimap", "minimap")
-	slider.call("View distance", "view", 600.0, 3000.0, 100.0)
-	toggle.call("Shadows", "shadows")
-	slider.call("Master volume", "master", 0.0, 1.0, 0.05)
-	slider.call("Music", "music", 0.0, 1.0, 0.05)
-	slider.call("Sound effects", "sfx", 0.0, 1.0, 0.05)
-	toggle.call("Full screen", "fullscreen")
-	var bc := CenterContainer.new(); var back_b := _button("Back", back); bc.add_child(back_b); v.add_child(bc); back_b.grab_focus.call_deferred()
-	set_meta("back", back)
+	var pick := func(label: String, key: String, items: Array, values: Array, refresh := false):
+		g.add_child(_label(label, 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
+		var o := OptionButton.new(); o.custom_minimum_size = Vector2(200, 32)
+		for it in items: o.add_item(it)
+		var at := -1  # settings.json brings numbers back as floats, and Array.find is type-strict
+		for vi in values.size():
+			if typeof(values[vi]) == typeof(S[key]) and values[vi] == S[key] or (typeof(values[vi]) in [TYPE_INT, TYPE_FLOAT] and typeof(S[key]) in [TYPE_INT, TYPE_FLOAT] and is_equal_approx(float(values[vi]), float(S[key]))): at = vi; break
+		o.select(maxi(at, 0))
+		o.item_selected.connect(func(i): main.set_setting(key, values[i]); if refresh: settings_tab.call_deferred(tab))
+		g.add_child(o)
+	match tab:
+		"GRAPHICS":
+			pick.call("Quality", "quality", ["Low", "Medium", "High"], [0, 1, 2], true)
+			pick.call("Render scale", "scale", ["Auto", "50%", "67%", "75%", "100%"], [0.0, 0.5, 0.67, 0.75, 1.0])
+			pick.call("Anti-aliasing", "aa", ["Off", "FXAA", "MSAA 2x", "MSAA 4x"], [0, 1, 2, 3])
+			slider.call("View distance", "view", 600.0, 3000.0, 100.0)
+			toggle.call("Shadows", "shadows")
+			pick.call("Frame rate cap", "fps", ["Off", "30", "60", "120"], [0, 30, 60, 120])
+			toggle.call("VSync", "vsync")
+			toggle.call("Full screen", "fullscreen")
+			slider.call("Field of view", "fov", 55.0, 100.0, 1.0)
+			toggle.call("Show FPS", "showfps")
+		"CONTROLS":
+			slider.call("Mouse speed", "sens", 0.3, 3.0, 0.1)
+			toggle.call("Invert look", "inv")
+			slider.call("Camera distance", "cam", 2.0, 8.0, 0.1)
+			toggle.call("Aim assist", "assist")
+			for row in [["Move", "W A S D"], ["Sprint", "Shift"], ["Aim", "Q or right-click"], ["Shoot", "Click or F"], ["Guns", "1 to 6, X"], ["Car", "E"], ["Radio", ", and ."], ["Switch hero", "Tab"], ["Look back", "C"], ["Pause", "Esc"], ["Map", "M"], ["Map: move", "Drag or arrows"], ["Map: zoom", "Scroll, pinch, + and -"], ["Map: waypoint", "Click"]]:
+				g.add_child(_label(row[0], 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT)); g.add_child(_label(row[1], 18, Color("#9aa3ad"), HORIZONTAL_ALIGNMENT_LEFT))
+		"SOUND":
+			slider.call("Master volume", "master", 0.0, 1.0, 0.05)
+			slider.call("Music", "music", 0.0, 1.0, 0.05)
+			slider.call("Sound effects", "sfx", 0.0, 1.0, 0.05)
+			slider.call("Engine", "engine", 0.0, 1.0, 0.05)
+			toggle.call("Mute in background", "mute_bg")
+			var names := ["Off"]; var ids := [-1]
+			for i in main.audio.RADIO.size(): names.append(main.audio.RADIO[i][0]); ids.append(i)
+			pick.call("Radio station", "radio", names, ids)
+		"GAME":
+			toggle.call("HUD", "hud")
+			toggle.call("Minimap", "minimap")
+			slider.call("Camera shake", "shake", 0.0, 1.5, 0.1)
+			g.add_child(_label("Tutorial", 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
+			var tb := _button("Show it again", func(): main.set_setting("tutorial_done", false); say("The tutorial runs on your next new game")); tb.custom_minimum_size = Vector2(200, 36); g.add_child(tb)
+		"NEW GAME":
+			g.add_child(_label("All three slots are used. Pick one to replace.", 18, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_LEFT)); g.add_child(Control.new()); g.add_child(Control.new()); g.add_child(Control.new())
+			for i in main.SLOTS:
+				g.add_child(_label("Slot %d" % (i + 1), 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
+				g.add_child(_label(main.slot_text(i), 16, Color("#9aa3ad"), HORIZONTAL_ALIGNMENT_LEFT))
+				var nb := _button("Start here", func(): main.new_in(i)); nb.custom_minimum_size = Vector2(130, 36); g.add_child(nb); g.add_child(Control.new())
+		"SAVES":
+			var playing: bool = main.player != null and was_playing()
+			var cur: int = main.slot()
+			for i in main.SLOTS:
+				g.add_child(_label("Slot %d%s" % [i + 1, "  ·  current" if i == cur and playing else ""], 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
+				var info: Dictionary = main.slot_info(i)
+				g.add_child(_label(main.slot_text(i), 16, Color("#9aa3ad"), HORIZONTAL_ALIGNMENT_LEFT))
+				var sv := _button("Save", func(): main.save_to(i); settings_tab.call_deferred("SAVES")); sv.custom_minimum_size = Vector2(110, 36); sv.disabled = not playing; g.add_child(sv)
+				var ld := _button("Load", func(): main.load_from(i)); ld.custom_minimum_size = Vector2(110, 36); ld.disabled = info.is_empty(); g.add_child(ld)
 
 func _unhandled_input(e: InputEvent) -> void:
 	var key: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed)

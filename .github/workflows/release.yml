@@ -19,13 +19,16 @@ jobs:
       - name: Export
         working-directory: godot
         run: |
-          mkdir -p export/windows export/linux && python3 ../tools/godot_data.py
+          mkdir -p export/windows export/linux export/linux-arm64 export/web && python3 ../tools/godot_data.py
           ../godot-bin --headless --import . || true
           ../godot-bin --headless --export-release "macOS" export/VancouverVice-mac.zip
           ../godot-bin --headless --export-release "Windows" export/windows/VancouverVice.exe
           ../godot-bin --headless --export-release "Linux" export/linux/VancouverVice.x86_64
+          ../godot-bin --headless --export-release "Linux ARM64" export/linux-arm64/VancouverVice.arm64
+          ../godot-bin --headless --export-release "Web" export/web/index.html
           cd export && (cd windows && zip -q ../VancouverVice-windows.zip *) && (cd linux && chmod +x *.x86_64 && zip -q ../VancouverVice-linux.zip *)
-          ls -la
+          (cd linux-arm64 && chmod +x *.arm64 && zip -q ../VancouverVice-linux-arm64.zip *) && (cd web && zip -q ../VancouverVice-web.zip *)
+          ls -la . web
       - name: Headless QA
         working-directory: godot
         run: timeout 120 ../godot-bin --headless --path . -- --qa /tmp/qa | tee qa.log; grep -q "QA ALL PASS" qa.log
@@ -37,6 +40,23 @@ jobs:
             godot/export/VancouverVice-mac.zip
             godot/export/VancouverVice-windows.zip
             godot/export/VancouverVice-linux.zip
+            godot/export/VancouverVice-linux-arm64.zip
+            godot/export/VancouverVice-web.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: mac-zip, path: godot/export/VancouverVice-mac.zip }
+  # The Mac app as a disk image: drag Vancouver Vice to Applications.
+  dmg:
+    needs: godot
+    runs-on: macos-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: mac-zip }
+      - run: |
+          mkdir dmg && ditto -x -k VancouverVice-mac.zip dmg && ln -s /Applications dmg/Applications
+          hdiutil create -volname "Vancouver Vice" -srcfolder dmg -ov -format UDZO VancouverVice.dmg
+      - uses: softprops/action-gh-release@v2
+        if: startsWith(github.ref, 'refs/tags/')
+        with: { files: VancouverVice.dmg, make_latest: false }
   windows:
     runs-on: windows-latest
     steps:

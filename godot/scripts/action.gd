@@ -29,6 +29,9 @@ var cool := 0.0
 var spawn_t := 0.0
 var shot_snd: AudioStreamPlayer3D
 var engine: AudioStreamPlayer3D
+var squeal_snd: AudioStreamPlayer
+var wind_snd: AudioStreamPlayer
+const GEARS := [7.0, 13.0, 19.0, 25.0, 40.0]   # top of each gear in m/s: the engine climbs through a gear, drops at the shift
 var flash: OmniLight3D
 var mission := {}             # def, step, at (named places), markers, thieves, car, prop, left, held, fails, passed
 var banner := ""
@@ -38,11 +41,25 @@ var _lib: AnimationLibrary
 var traffic: Node3D            # traffic.gd: moving cars on the street graph
 var auto := {}                # demo inputs: move (Vector2), throttle, steer, shoot (bool), aim (Vector3)
 var D: Node3D                 # damage.gd: dents, fire, explosions, bullet impacts
-const MAG := 12
+const MAG := 12  # the pistol's; every gun has its own in WEAPONS
+## Guns: the pistol you start with, the rest from pickups around the map (loot.gd). 1 to 6 pick one, X cycles.
+const WEAPONS := {
+	"pistol": {"name": "Pistol", "mag": 12, "cool": 0.28, "pellets": 1, "spread": 0.0, "range": 120.0, "kick": 0.012, "reload": 1.3, "len": 0.2},
+	"smg": {"name": "SMG", "mag": 30, "cool": 0.085, "pellets": 1, "spread": 0.03, "range": 90.0, "kick": 0.006, "reload": 1.6, "len": 0.34},
+	"shotgun": {"name": "Shotgun", "mag": 6, "cool": 0.85, "pellets": 8, "spread": 0.075, "range": 35.0, "kick": 0.045, "reload": 2.2, "len": 0.62},
+	"rifle": {"name": "Rifle", "mag": 30, "cool": 0.12, "pellets": 1, "spread": 0.01, "range": 200.0, "kick": 0.01, "reload": 2.0, "len": 0.7},
+	"sniper": {"name": "Sniper", "mag": 5, "cool": 1.2, "pellets": 1, "spread": 0.0, "range": 400.0, "kick": 0.06, "reload": 2.6, "len": 0.95},
+	"launcher": {"name": "Launcher", "mag": 1, "cool": 1.0, "pellets": 1, "spread": 0.0, "range": 220.0, "kick": 0.07, "reload": 2.8, "len": 0.85, "boom": true},
+}
+const ORDER := ["pistol", "smg", "shotgun", "rifle", "sniper", "launcher"]
+var weapon := "pistol"
+var assist := true  # Settings > Controls > Aim assist
+var owned := {"pistol": MAG}  # gun -> rounds left in its mag
 var ammo := MAG
 var reload_t := 0.0
 var enemy_snd: AudioStreamPlayer3D
 var door_snd: AudioStreamPlayer3D
+var pick_snd: AudioStreamPlayer3D
 var cop_t := 0.0              # cooldown before another cruiser joins (after one loses you or burns)
 var block_t := 0.0            # cooldown between roadblocks
 var blocks: Array = []        # roadblock cruisers: {node, red, blue, red_m, blue_m, t}
@@ -54,10 +71,14 @@ func _ready() -> void:
 	shot_snd = AudioStreamPlayer3D.new(); shot_snd.stream = load("res://assets/audio/gunshot.ogg"); shot_snd.bus = "SFX"; shot_snd.unit_size = 12.0; shot_snd.max_polyphony = 4; add_child(shot_snd)
 	var e: AudioStreamOggVorbis = load("res://assets/audio/engine.ogg"); e.loop = true
 	engine = AudioStreamPlayer3D.new(); engine.stream = e; engine.bus = "SFX"; engine.unit_size = 10.0; engine.volume_db = -8.0; add_child(engine)
+	for k in ["squeal", "wind"]:  # in-car layers under the engine: tyres at the limit, air at speed (tools/make_car_audio.py)
+		var ls: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % k); ls.loop = true
+		var pl := AudioStreamPlayer.new(); pl.stream = ls; pl.bus = "SFX"; pl.volume_db = -80.0; add_child(pl); set(k + "_snd", pl)
 	flash = OmniLight3D.new(); flash.light_color = Color("#ffd27a"); flash.omni_range = 6.0; flash.light_energy = 0.0; add_child(flash)
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(self)
 	D = preload("res://scripts/damage.gd").new(); D.action = self; add_child(D)
 	door_snd = AudioStreamPlayer3D.new(); door_snd.stream = load("res://assets/audio/crash.ogg"); door_snd.bus = "SFX"; door_snd.volume_db = -15.0; door_snd.pitch_scale = 0.55; door_snd.unit_size = 4.0; add_child(door_snd)  # a door thunk: the crunch, short and high
+	pick_snd = AudioStreamPlayer3D.new(); pick_snd.stream = load("res://assets/audio/ui_click.ogg"); pick_snd.bus = "SFX"; pick_snd.volume_db = -2.0; pick_snd.pitch_scale = 0.8; add_child(pick_snd)
 	enemy_snd = AudioStreamPlayer3D.new(); enemy_snd.stream = load("res://assets/audio/gunshot.ogg"); enemy_snd.bus = "SFX"; enemy_snd.unit_size = 14.0; enemy_snd.volume_db = -3.0; enemy_snd.pitch_scale = 0.85; enemy_snd.max_polyphony = 4; add_child(enemy_snd)
 	for a in [["shoot", KEY_F], ["use", KEY_E], ["reload", KEY_R]]:
 		if not InputMap.has_action(a[0]):
@@ -65,13 +86,13 @@ func _ready() -> void:
 	var mb := InputEventMouseButton.new(); mb.button_index = MOUSE_BUTTON_LEFT; InputMap.action_add_event("shoot", mb)
 
 func reset() -> void:
-	end_mission(); traffic.clear(); D.clear(); ammo = MAG; reload_t = 0.0
+	end_mission(); traffic.clear(); D.clear(); weapon = "pistol"; owned = {"pistol": MAG}; ammo = MAG; reload_t = 0.0
 	for p in peds: p.node.queue_free()
 	for c in cars: c.queue_free()
 	for c in cops: c.node.queue_free()
 	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
 	peds.clear(); cars.clear(); car = null; car_v = 0.0; wanted = 0; kills = 0; mission = {}; banner = ""
-	engine.stop()
+	_car_audio_off()
 
 func hero() -> CharacterBody3D: return main.player
 func here() -> Vector2: return Vector2(hero().global_position.x, hero().global_position.z)
@@ -229,10 +250,11 @@ func _bump(p: Dictionary, n: Node3D) -> void:
 		n.rotation.y = atan2(-sep.x, -sep.z)  # turn round to see who did that
 		if hv > 4.5: create_tween().tween_property(n, "rotation:x", -0.25, 0.12); get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(n) and not p.dead: n.rotation.x = 0.0)
 
-func kill(p: Dictionary, from: Vector3) -> void:
+func kill(p: Dictionary, from: Vector3, fling := Vector3.ZERO) -> void:
 	if p.dead: return
 	p.dead = true; p.t = 0.0; kills += 1; main.mark("kill_" + p.role if p.role != "" else "kill")
 	var n: Node3D = p.node
+	if fling.length() > 4.0: _fly(n, fling)
 	var ap: AnimationPlayer = p.anim
 	var away := (n.global_position - from); away.y = 0
 	if away.length() > 0.01: n.rotation.y = atan2(-away.x, -away.z)  # face the shooter, fall back
@@ -247,6 +269,36 @@ func kill(p: Dictionary, from: Vector3) -> void:
 		if not o.dead and o.role == "" and o.node.global_position.distance_to(n.global_position) < 25.0:
 			var d: Vector3 = o.node.global_position - n.global_position; o.dir = Vector2(d.x, d.z).normalized(); o.speed = 4.5
 			if o.anim and o.anim.has_animation("Run_02"): o.anim.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; o.anim.play("Run_02")
+
+## A body thrown by a car or a blast: a ballistic arc with a tumble, stopped short of walls, then it lands flat.
+func _fly(n: Node3D, v: Vector3) -> void:
+	var g := 18.0; var t_up := maxf(0.25, v.y / g); var T := 2.0 * t_up
+	var start := n.global_position; var flat := Vector2(v.x, v.z)
+	var reach := flat.length() * T; var dir := flat.normalized()
+	var s := 1.0
+	while s * reach > 1.0 and city.blocked(Vector2(start.x, start.z) + dir * s * reach): s -= 0.15  # don't sail into a building
+	s = maxf(s, 0.0)
+	var spin := randf_range(-1.0, 1.0)
+	var arc := func(t: float):
+		if not is_instance_valid(n): return
+		n.global_position = start + Vector3(v.x * t * s, maxf(0.0, v.y * t - 0.5 * g * t * t), v.z * t * s)
+		n.rotation.x = -t / T * PI * 1.5; n.rotation.z = spin * t * 4.0
+	var tw := create_tween(); tw.tween_method(arc, 0.0, T, T)
+	tw.tween_callback(func(): if is_instance_valid(n): n.rotation.x = -PI / 2.0; n.rotation.z = 0.0)
+
+## Through the windshield: a hard head-on hit (about 85 km/h or more) throws the hero out over the bonnet.
+## Scripted demo driving never does (it would derail the run); damage to your own car must be on.
+func _eject(sp: float, at: Vector3) -> bool:
+	if auto.has("throttle") or D.own_scale <= 0.0 or car == null: return false
+	var fwd := Vector3(-sin(car_h), 0.0, -cos(car_h)) * signf(car_v if car_v != 0.0 else 1.0)
+	var h := hero(); var c := car
+	use(true); h.global_position = c.global_position + Vector3(0, 1.3, 0) + fwd * 1.6
+	h.fling(fwd * sp * 0.55 + Vector3(0, 5.5, 0))
+	D.burst(at + Vector3(0, 1.0, 0), Color(0.82, 0.9, 1.0), 40, 7.0, 1.2, 0.06)
+	h.shake = 1.0; hurt(20.0 + (sp - 24.0) * 2.0)
+	_say("THROUGH THE WINDSHIELD", "Seatbelts are the law in BC.")
+	main.mark("eject")
+	return true
 
 ## Health: cruisers that ram you hurt; at zero you're CANUCKED and wake up at VGH, $100 lighter, no stars.
 const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -123.1233
@@ -312,7 +364,7 @@ func booked() -> void:
 func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	if car: use()
 	var h := hero(); var spot: Vector2 = city.open_spot(where)
-	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO
+	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO; h.stop_fling()
 	main.health = 100.0; main.cash = maxi(0, main.cash - fee); wanted = 0
 	for c in cops: c.node.queue_free()
 	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
@@ -327,25 +379,40 @@ func crime(stars: int) -> void:
 func shoot() -> void:
 	if cool > 0.0 or reload_t > 0.0: return
 	if ammo <= 0: reload(); return
-	cool = 0.28; ammo -= 1
+	var W: Dictionary = WEAPONS[weapon]
+	cool = W.cool; ammo -= 1; owned[weapon] = ammo
 	var h := hero()
 	var from: Vector3 = h.cam.global_position
 	var fwd: Vector3 = -h.cam.global_transform.basis.z
 	if auto.has("aim"): fwd = (auto.aim - from).normalized()
+	elif assist and car == null:  # aim assist: a round that would just miss someone close to the crosshair finds them
+		var best := 0.07; var snap := fwd
+		for p in peds:
+			if p.dead: continue
+			var to: Vector3 = p.node.global_position + Vector3(0, 1.2, 0) - from
+			if to.length() > 45.0: continue
+			var a := fwd.angle_to(to)  # always against the crosshair, never a previous snap
+			if a < best and shot_ray(from, to.normalized(), to.length()).get("kind", "") != "world": best = a; snap = to.normalized()
+		fwd = snap
 	if car == null:
 		h.model.rotation.y = atan2(fwd.x, fwd.z) + h.turn  # face where you shoot
 		h.shoot_t = 0.6
 		if h.aimer: h.aimer.aim_dir = fwd
 	var muzzle := h.global_position + Vector3(0, 1.35, 0) + Vector3(fwd.x, 0, fwd.z).normalized() * 0.6
-	var r := shot_ray(from, fwd, 120.0)
 	flash.global_position = muzzle; flash.light_energy = 6.0
 	create_tween().tween_property(flash, "light_energy", 0.0, 0.08)
-	_tracer(muzzle, r.at)
-	shot_snd.global_position = muzzle; shot_snd.pitch_scale = randf_range(0.92, 1.08); shot_snd.play()
-	h.pitch = clampf(h.pitch + 0.012, -1.3, 0.9); h.yaw += randf_range(-0.005, 0.005); h.shake = maxf(h.shake, 0.08)  # kick
-	if r.kind == "ped": D.impact(r.at, -fwd, "ped"); kill(r.ped, h.global_position)
-	elif r.kind != "none": D.impact(r.at, r.normal, r.kind, r.get("car"))
-	if r.kind != "ped" and wanted == 0: crime(1)  # gunfire downtown gets you noticed
+	var any_ped := false
+	for k in int(W.pellets):  # a shotgun throws a cone of pellets; the rest one round
+		var d := fwd
+		if W.spread > 0.0: d = (fwd + Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * W.spread).normalized()
+		var r := shot_ray(from, d, W.range)
+		_tracer(muzzle, r.at)
+		if W.get("boom", false): _blast(r.at); continue
+		if r.kind == "ped": any_ped = true; D.impact(r.at, -d, "ped"); kill(r.ped, h.global_position)
+		elif r.kind != "none": D.impact(r.at, r.normal, r.kind, r.get("car"))
+	shot_snd.global_position = muzzle; shot_snd.pitch_scale = randf_range(0.92, 1.08) * (0.7 if W.pellets > 1 or W.get("boom", false) else (1.15 if weapon == "smg" else 1.0)); shot_snd.play()
+	h.pitch = clampf(h.pitch + W.kick, -1.3, 0.9); h.yaw += randf_range(-0.005, 0.005) * (1.0 + W.kick * 40.0); h.shake = maxf(h.shake, 0.08 + W.kick * 2.0)  # kick
+	if not any_ped and wanted == 0: crime(1)  # gunfire downtown gets you noticed
 	if ammo == 0: reload()
 
 ## Where a round from `from` along `dir` stops: the nearest of a pedestrian, a car (traffic, parked, cruiser) and the
@@ -388,8 +455,43 @@ func fire_at_hero(from: Vector3, acc: float, dmg: float) -> bool:
 	return true
 
 func reload() -> void:
-	if reload_t > 0.0 or ammo == MAG: return
-	reload_t = 1.3
+	if reload_t > 0.0 or ammo == mag(): return
+	reload_t = WEAPONS[weapon].reload
+
+func mag() -> int: return int(WEAPONS[weapon].mag)
+
+## Pick a gun you own: the hand mesh changes, and the round count is that gun's.
+func pick_weapon(w: String) -> void:
+	if not owned.has(w) or w == weapon: return
+	owned[weapon] = ammo; weapon = w; ammo = int(owned[w]); reload_t = 0.0; cool = 0.2
+	if hero(): hero().set_gun(WEAPONS[w].len)
+	if ammo <= 0: reload()
+
+func next_weapon(step := 1) -> void:
+	var have: Array = ORDER.filter(func(x): return owned.has(x))
+	pick_weapon(have[(have.find(weapon) + step + have.size()) % have.size()])
+
+## A pickup: the gun goes in your bag with a full mag (one you have already gets a fresh mag). It never swaps what's
+## in your hand mid-fight; 1 to 6 or X when you want it.
+func give_weapon(w: String) -> void:
+	owned[w] = int(WEAPONS[w].mag)
+	if w == weapon: ammo = owned[w]; reload_t = 0.0
+
+## A launcher round: everything within a few metres goes up.
+func _blast(at: Vector3) -> void:
+	D.burst(at, Color(1.0, 0.6, 0.15), 40, 9.0, 0.7, 0.9, 2.0); D.burst(at, Color(0.12, 0.12, 0.12, 0.8), 14, 6.0, 1.6, 0.25)
+	D.boom_snd.global_position = at; D.boom_snd.play(); D._shake(at, 1.0)
+	for p in peds:
+		if not p.dead and p.node.global_position.distance_to(at) < 6.0:
+			var away: Vector3 = p.node.global_position - at; away.y = 0.0
+			kill(p, at, away.normalized() * 9.0 + Vector3(0, 8.0, 0))
+	var near: Array = []
+	near.append_array(cars); for x in cops: near.append(x.node)
+	for x in traffic.cars: near.append(x.node)
+	for c in near:
+		if is_instance_valid(c) and c != car and c.global_position.distance_to(at) < 6.5: D.explode(c)
+	if hero().global_position.distance_to(at) < 5.0: hurt(35.0)
+	crime(2)
 
 func _tracer(a: Vector3, b: Vector3) -> void:
 	var m := MeshInstance3D.new(); var bx := BoxMesh.new(); var len := a.distance_to(b)
@@ -406,8 +508,8 @@ func use(quick := false) -> void:
 		var side := Vector3(cos(car_h), 0, -sin(car_h)) * 2.4
 		var out := car.global_position + side
 		if city.blocked(Vector2(out.x, out.z)): out = car.global_position - side
-		var seat: Vector3 = car.global_position + (side / 2.4) * 0.6
-		car = null; car_v = 0.0; engine.stop()
+		var seat: Vector3 = car.global_position + (side / 2.4) * (D.half(car).x + 0.4)  # the open door, just clear of the body: never inside the car
+		car = null; car_v = 0.0; _car_audio_off()
 		h.driving = false; h.speed_kick = 0.0
 		if not quick and (main.qa == "" or Engine.get_write_movie_path() != ""):  # getting out: the door goes, he steps out of the seat and clear of the car
 			entering = true; _door(seat)
@@ -477,6 +579,11 @@ func _drive(dt: float) -> void:
 	if auto.has("throttle"): thr = auto.throttle
 	if auto.has("steer"): st = auto.steer
 	var top := 26.0 if Input.is_action_pressed("run") else 19.0
+	var eng: float = D.engine(car)
+	if eng <= 0.0:
+		thr = 0.0
+		if Engine.get_physics_frames() % 240 == 0: _say("ENGINE DEAD", "Find another car.")
+	elif eng < 40.0: top *= 0.45 + 0.55 * eng / 40.0; thr *= 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.006))  # it coughs
 	car_v = move_toward(car_v, thr * top if thr != 0.0 else 0.0, (11.0 if thr != 0.0 else 6.0) * dt)
 	car_h += st * clampf(car_v / 6.0, -1.0, 1.0) * 1.9 * dt
 	var fwd := Vector2(-sin(car_h), -cos(car_h))
@@ -494,6 +601,7 @@ func _drive(dt: float) -> void:
 		elif sp > 5.0:  # a real crash: both crumple, it gets knocked out of its lane and the driver bails
 			_crash(tc.node, bumper, dir3, sp); var n: Node3D = traffic.take(tc); cars.append(n); D.shove(n, fwd * car_v * 0.6)
 			car_v *= 0.3
+			if sp > 24.0 and _eject(sp, bumper): return
 		else: car_v = -car_v * 0.3; nxt = cur
 	elif parked != null:
 		var pq := Vector2(parked.global_position.x, parked.global_position.z); var pf := Vector2(-sin(parked.rotation.y), -cos(parked.rotation.y))
@@ -502,22 +610,56 @@ func _drive(dt: float) -> void:
 			car_v *= 0.92; nxt += pf.orthogonal() * signf(lat) * 0.3
 		elif sp > 3.0:
 			_crash(parked, bumper, dir3, sp); car_v *= 0.3
+			if sp > 24.0 and _eject(sp, bumper): return
 			if not cops.any(func(k): return k.node == parked): D.shove(parked, fwd * car_v * 2.0)
 		else: car_v = -car_v * 0.3; nxt = cur
 	elif city.blocked(nxt + fwd * signf(car_v) * 2.3):  # bumper hits a wall: bounce, and crumple if you were moving
 		if sp > 5.0: D.hit(car, bumper, -dir3, maxf(2.0, (sp - 8.0) * 1.2)); D.crunch(bumper, sp)
+		if sp > 24.0 and _eject(sp, bumper): return
 		car_v = -car_v * 0.25; nxt = cur
 		if absf(car_v) > 2.0: crime(0)
 	car.global_position = Vector3(nxt.x, 0.0, nxt.y); car.rotation.y = car_h
 	for p in peds:  # run them over
-		if not p.dead and absf(car_v) > 4.0 and p.node.global_position.distance_to(car.global_position) < 2.2: kill(p, car.global_position)
+		if not p.dead and absf(car_v) > 4.0 and p.node.global_position.distance_to(car.global_position) < 2.2:
+			var cf := Vector3(-sin(car_h), 0.0, -cos(car_h)) * signf(car_v)
+			kill(p, car.global_position, cf * absf(car_v) * 0.75 + Vector3(0, absf(car_v) * 0.35, 0) if absf(car_v) > 9.0 else Vector3.ZERO)
 	h.global_position = car.global_position + Vector3(0, 0.2, 0)
 	h.speed_kick = minf(absf(car_v) * 0.45, 14.0)
 	if h.look_t > 1.5 and h.cine_t <= 0.0 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car, leans into turns and drops lower with speed
 		var fast := clampf(absf(car_v) / 26.0, 0.0, 1.0)
 		h.yaw = lerp_angle(h.yaw, car_h + st * 0.2 * clampf(car_v / 12.0, -1.0, 1.0), minf(1.0, (2.0 + fast * 1.5) * dt)); h.pitch = lerpf(h.pitch, -0.22 + fast * 0.08, minf(1.0, 1.5 * dt))
-	engine.global_position = car.global_position; engine.pitch_scale = 0.75 + absf(car_v) / 40.0  # a rumble that climbs, not a wail
+	engine.global_position = car.global_position
+	_car_audio(dt, thr, st)
 	if car and D.wrecked(car): use()  # it blew up under you
+
+## Engine, tyres and wind for the car you drive. The engine runs through five gears (pitch climbs, then drops at each
+## shift) and pulls harder on the throttle; the tyres squeal when you corner hard or stand on the brakes at speed;
+## the wind comes up past about 30 km/h.
+func _car_audio(dt: float, thr: float, st: float) -> void:
+	var spd := absf(car_v); var lo := 0.0; var hi: float = GEARS[0]
+	for g in GEARS:
+		hi = g
+		if spd < g: break
+		lo = g
+	var rpm := clampf((spd - lo) / maxf(1.0, hi - lo), 0.0, 1.0) if spd >= 0.5 else 0.0
+	var want := 0.72 + rpm * 0.5 + (0.06 if absf(thr) > 0.1 else -0.04)
+	engine.pitch_scale = lerpf(engine.pitch_scale, want, minf(1.0, 9.0 * dt))
+	engine.volume_db = lerpf(engine.volume_db, -10.0 + 5.0 * absf(thr), minf(1.0, 6.0 * dt))
+	var braking := thr != 0.0 and signf(thr) != signf(car_v) and spd > 9.0
+	var slip := clampf(absf(st) * (spd - 11.0) / 12.0, 0.0, 1.0) + (0.6 if braking else 0.0)
+	_layer(squeal_snd, clampf(slip, 0.0, 1.0) * 0.55, 0.9 + slip * 0.15, dt)
+	_layer(wind_snd, clampf((spd - 8.0) / 22.0, 0.0, 1.0) * 0.45, 0.8 + spd / 60.0, dt)
+
+func _layer(p: AudioStreamPlayer, vol: float, pitch: float, dt: float) -> void:
+	if vol > 0.01 and not p.playing: p.play()
+	var now := db_to_linear(p.volume_db); now = move_toward(now, vol, 3.0 * dt)
+	p.volume_db = linear_to_db(maxf(now, 0.0001)); p.pitch_scale = pitch
+	if now <= 0.0011 and p.playing: p.stop()
+
+func _car_audio_off() -> void:
+	engine.stop()
+	for p in [squeal_snd, wind_snd]:
+		if p: p.stop(); p.volume_db = -80.0
 
 ## Both cars take the hit, the harder the faster: dents where they touched, sparks, glass, a crunch.
 func _crash(other: Node3D, at: Vector3, dir3: Vector3, sp: float) -> void:
@@ -729,6 +871,8 @@ func next_for(hero_name: String) -> String:
 
 ## Called as a hero takes over: drop the other hero's unfinished mission, start this one's next.
 func hero_changed(hero_name: String) -> void:
+	var h := hero()
+	if h and h.has_method("set_gun"): h.set_gun(float(WEAPONS[weapon].len))  # wear() rebuilt a pistol; show the gun in hand
 	if main.area != "downtown": return  # the story is downtown for now
 	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not mission.get("passed", false): end_mission()
 	if mission.is_empty() or mission.get("passed", false):
@@ -944,17 +1088,40 @@ func _physics_process(dt: float) -> void:
 	cool -= dt; banner_t -= dt
 	_populate(dt); _walk(dt); traffic.tick(dt)
 	if car: _drive(dt)
+	else: _keep_out_of_cars()
 	D.tick(dt)
 	if reload_t > 0.0:
 		reload_t -= dt
-		if reload_t <= 0.0: ammo = MAG
+		if reload_t <= 0.0: ammo = mag(); owned[weapon] = ammo
 	if Input.is_action_just_pressed("reload"): reload()
 	if Input.is_action_pressed("shoot") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or auto.get("shoot", false): shoot()
 	if auto.get("use", false): auto.erase("use"); use()
 	_police(dt)
 	_mission(dt)
 
+## Cars have no physics bodies (they're driven by hand), so the hero on foot is pushed out of their boxes here: out
+## through the nearest side, the way a capsule slides off a real car. Covers parked, traffic, police and mission cars.
+func _keep_out_of_cars() -> void:
+	var h := hero(); var p := h.global_position; const R := 0.38
+	var near: Array = cars.duplicate() + traffic.cars.map(func(c): return c.node) + cops.map(func(k): return k.node)
+	var mc = mission.get("car")
+	if mc != null and is_instance_valid(mc) and not near.has(mc): near.append(mc)
+	for n in near:
+		if not is_instance_valid(n) or (n as Node3D).global_position.distance_to(p) > 6.0: continue
+		var e: Vector3 = D.half(n); var local: Vector3 = (n as Node3D).global_transform.affine_inverse() * p
+		if local.y > e.y * 2.0 + 0.3: continue  # standing on the roof
+		var dx := e.x + R - absf(local.x); var dz := e.z + R - absf(local.z)
+		if dx <= 0.0 or dz <= 0.0: continue
+		if dx < dz: local.x = signf(local.x) * (e.x + R)
+		else: local.z = signf(local.z) * (e.z + R)
+		var out: Vector3 = (n as Node3D).global_transform * local
+		h.global_position = Vector3(out.x, p.y, out.z); p = h.global_position
+		var vel: Vector3 = h.velocity; var push: Vector3 = (n as Node3D).global_transform.basis * (Vector3(signf(local.x), 0, 0) if dx < dz else Vector3(0, 0, signf(local.z)))
+		if vel.dot(push) < 0.0: h.velocity = vel - push * vel.dot(push)  # no walking on into it
+
 func _unhandled_input(e: InputEvent) -> void:
 	if main.state != "play": return
 	if e.is_action_pressed("use"): use()
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode >= KEY_1 and e.physical_keycode <= KEY_6: pick_weapon(ORDER[e.physical_keycode - KEY_1])
+	elif e is InputEventKey and e.pressed and not e.echo and e.physical_keycode == KEY_X: next_weapon()
 	elif e.is_action_pressed("shoot") and e is InputEventKey: shoot()

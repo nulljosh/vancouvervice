@@ -30,6 +30,10 @@ AREAS = {
     "abbotsford": ((49.0500, -122.3040), (49.0420, -122.3180, 49.0580, -122.2900)),  # Essendene Avenue, historic downtown Abbotsford
     "mission": ((49.1330, -122.3090), (49.1250, -122.3230, 49.1410, -122.2950)),  # First Avenue, Mission on the Fraser
     "chilliwack": ((49.1580, -121.9510), (49.1500, -121.9650, 49.1660, -121.9370)),  # Wellington Avenue, downtown Chilliwack
+    "blaine": ((48.9990, -122.7520), (48.9890, -122.7680, 49.0040, -122.7360)),  # Peace Arch and the border crossing, down into Blaine, Washington
+    "horseshoebay": ((49.3755, -123.2730), (49.3675, -123.2870, 49.3835, -123.2590)),  # the ferry terminal and the village, West Vancouver
+    "squamish": ((49.7016, -123.1558), (49.6936, -123.1698, 49.7096, -123.1418)),  # Cleveland Avenue, downtown Squamish, under the Chief
+    "whistler": ((50.1163, -122.9574), (50.1083, -122.9714, 50.1243, -122.9434)),  # Whistler Village
 }
 
 
@@ -126,9 +130,12 @@ def main():
     def xz(p): return [round((p["lon"] - lon0) * kx, 1), round(-(p["lat"] - lat0) * 110540, 1)]
     query = f"""[out:json][timeout:360];
 (way["building"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
- way["highway"~"^(motorway|trunk|primary|secondary|tertiary|residential|unclassified|living_street|service|pedestrian|footway)$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
+ way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|residential|unclassified|living_street|service|pedestrian|footway)$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
  way["amenity"="parking"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
  way["leisure"~"^(park|garden|pitch)$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
+ way["landuse"~"^(forest|farmland|meadow|grass|orchard|vineyard|cemetery|recreation_ground|village_green)$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
+ way["natural"~"^(wood|scrub|wetland|grassland|heath)$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
+ way["leisure"~"^(golf_course|nature_reserve)$"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
  way["natural"="coastline"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
  way["natural"="water"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
  relation["natural"="water"]({bbox[0]},{bbox[1]},{bbox[2]},{bbox[3]});
@@ -152,7 +159,7 @@ out geom;"""
             if endpoint == MIRRORS[-1]:
                 raise
 
-    out = {"origin": [lat0, lon0], "buildings": [], "roads": [], "parks": [], "water": [], "pois": [], "rail": [], "stations": [], "lots": []}
+    out = {"origin": [lat0, lon0], "buildings": [], "roads": [], "parks": [], "water": [], "pois": [], "rail": [], "stations": [], "lots": [], "woods": [], "fields": []}
     northwest = xz({"lat": bbox[2], "lon": bbox[1]})
     southeast = xz({"lat": bbox[0], "lon": bbox[3]})
     coasts = []
@@ -182,7 +189,24 @@ out geom;"""
         elif t.get("amenity") == "parking":
             if len(pts) >= 4 and pts[0] == pts[-1]: out["lots"].append(pts[:-1])
         elif "highway" in t:
-            out["roads"].append({"p": pts, "w": WIDTH.get(t["highway"], 6), "n": t.get("name", ""), "k": t["highway"]})
+            k = t["highway"]; base = k.replace("_link", "")
+            try: lanes = int(t.get("lanes", "").split(";")[0])
+            except ValueError: lanes = 0
+            ow = t.get("oneway") in ("yes", "1", "true") or k in ("motorway", "motorway_link")
+            try: layer = int(t.get("layer", "0").split(";")[0])
+            except ValueError: layer = 0
+            if t.get("bridge") not in (None, "no"): layer = max(layer, 1)
+            w = round(lanes * 3.6 + (3 if base == "motorway" else 1), 1) if lanes and base in ("motorway", "trunk", "primary", "secondary", "tertiary") else WIDTH.get(base, 6) * (0.6 if k.endswith("_link") else 1)
+            r = {"p": pts, "w": w, "n": t.get("name") or t.get("ref", ""), "k": k}
+            if lanes: r["lanes"] = lanes
+            if ow: r["ow"] = 1
+            if layer > 0: r["layer"] = layer
+            if t.get("ref"): r["ref"] = t["ref"]
+            out["roads"].append(r)
+        elif (t.get("landuse") in ("forest",) or t.get("natural") in ("wood", "scrub", "wetland", "heath") or t.get("leisure") == "nature_reserve") and len(pts) >= 4 and pts[0] == pts[-1]:
+            out["woods"].append(pts[:-1])
+        elif (t.get("landuse") or t.get("natural") == "grassland" or t.get("leisure") == "golf_course") and len(pts) >= 4 and pts[0] == pts[-1]:
+            out["fields"].append(pts[:-1])
         elif t.get("leisure") or t.get("natural") == "water":
             if len(pts) >= 4 and pts[0] == pts[-1]:
                 out["water" if t.get("natural") == "water" else "parks"].append(pts[:-1])
