@@ -27,7 +27,7 @@ jobs:
         working-directory: godot/export/ios
         run: |
           xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO -quiet
           ls build/Build/Products/Debug-iphonesimulator/VancouverVice.app
       - uses: actions/upload-artifact@v4
         with: { name: VancouverVice-ios-simulator, path: godot/export/ios/build/Build/Products/Debug-iphonesimulator/VancouverVice.app }
