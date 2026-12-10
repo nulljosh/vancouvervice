@@ -1,0 +1,33 @@
+name: iOS
+# Proves the iPhone/iPad build links with a current Xcode (Dad's iMac is stuck on Xcode 15, too old for Godot 4.7's iOS libs).
+on:
+  workflow_dispatch:
+  push:
+    paths: ['godot/**', '.github/workflows/ios.yml']
+jobs:
+  simulator:
+    runs-on: macos-15
+    env: { GV: "4.7.2" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$GV-stable
+          curl -sSLO $B/Godot_v$GV-stable_macos.universal.zip && unzip -q Godot_v$GV-stable_macos.universal.zip
+          curl -sSLO $B/Godot_v$GV-stable_export_templates.tpz && unzip -q Godot_v$GV-stable_export_templates.tpz
+          T="$HOME/Library/Application Support/Godot/export_templates/$GV.stable"; mkdir -p "$(dirname "$T")" && mv templates "$T"
+      - name: Export Xcode project
+        working-directory: godot
+        run: |
+          python3 ../tools/godot_data.py && mkdir -p export/ios
+          G=../Godot.app/Contents/MacOS/Godot
+          $G --headless --import . || true
+          $G --headless --export-debug "iOS" export/ios/VancouverVice.xcodeproj
+      - name: Build for the simulator
+        working-directory: godot/export/ios
+        run: |
+          xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
+          ls build/Build/Products/Debug-iphonesimulator/VancouverVice.app
+      - uses: actions/upload-artifact@v4
+        with: { name: VancouverVice-ios-simulator, path: godot/export/ios/build/Build/Products/Debug-iphonesimulator/VancouverVice.app }
