@@ -1356,6 +1356,10 @@ func _demo(dt: float) -> void:
 		Input.action_press("forward"); Input.action_press("run")
 		return Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length()
 	var stop := func(): Input.action_release("forward"); Input.action_release("run")
+	var in_reach := func() -> bool:  # any car E would take (a player just jacks the one in front, even if the bot was heading elsewhere)
+		if A.step().get("this", false): return false
+		for c in A.cars: if is_instance_valid(c) and not A.D.wrecked(c) and c.global_position.distance_to(player.global_position) < 4.0: return true
+		return A.traffic.nearest(player.global_position, 4.0) != null
 	A.auto.erase("shoot")
 	if has_meta("moves"):  # the little things, on camera: get in a car, drive a bit, get out, shoulder a walker, switch hero
 		var step: int = get_meta("moves"); var fw := Vector2(-sin(player.yaw), -cos(player.yaw))
@@ -1440,15 +1444,15 @@ func _demo(dt: float) -> void:
 		if A.car and st.get("this", false) and A.car != m.get("car") and absf(A.car_v) < 1.0: A.auto.use = true  # wrong car: get out
 		elif not A.car:
 			var mc: Node3D = car_near.call()
-			if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
+			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
 	elif typ == "drive_to" and A.car: follow.call(A.goal())
 	elif typ == "drive_to":  # on foot (thrown out, or back from the hospital): get the nearest car
 		var mc: Node3D = car_near.call()
-		if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
+		if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
 	elif typ == "chase":  # back in the car and ram it: follow the roads while it's far, then floor it straight at it
 		if not A.car:
 			var mc: Node3D = car_near.call()
-			if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
+			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
 		else:
 			var tp: Vector2 = A.goal(); var me3: Vector3 = A.car.global_position
 			var fw := Vector2(-sin(A.car_h), -cos(A.car_h)); var rel: Vector2 = tp - Vector2(me3.x, me3.z)
@@ -1464,7 +1468,7 @@ func _demo(dt: float) -> void:
 		if A.car and absf(A.car_v) < 1.0: A.auto.use = true
 		elif not A.car:
 			var p = nearest.call("thief")
-			if p != null and p.node.global_position.distance_to(player.global_position) > 9.0: run_to.call(p.node.global_position)  # close in past the parked cars
+			if p != null and p.node.global_position.distance_to(player.global_position) > 4.0: run_to.call(p.node.global_position)  # point blank: parked cars stop rounds, so close in past them
 			elif p != null: stop.call(); aim_at.call(p)
 	elif typ == "hold": stop.call(); A.auto.throttle = 0.0; A.auto.steer = 0.0
 	elif typ == "pickup":
