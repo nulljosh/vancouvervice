@@ -28,7 +28,7 @@ void vertex() {
 void fragment() {
 	float dist = length(VERTEX);
 	float dith = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
-	if (dist < 3.0 && dith > smoothstep(1.2, 3.0, dist)) discard;
+	if (dist < 5.5 && dith > smoothstep(2.0, 5.5, dist)) discard;  // the car camera passes through crowns: fade them early
 	float n = noise(lp * 3.3) * 0.62 + noise(lp * 8.1) * 0.38;
 	float facing = abs(dot(NORMAL, VIEW));
 	if (n > 0.36 + facing * 0.95) discard;                     // leafy silhouette

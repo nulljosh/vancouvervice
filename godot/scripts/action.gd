@@ -12,8 +12,8 @@ const CAR_TURN := -PI / 2     # the sedan's nose points down -X
 # More traffic bodies made for the game (Higgsfield image, Meshy mesh): [path, length in metres, turn that
 # points the nose down -Z]. car_body() measures each once and fits it to the street: wheels on y = 0, centred.
 const BODIES := {"taxi": ["res://assets/cars/taxi.glb", 4.6, -PI / 2], "van": ["res://assets/cars/van.glb", 5.6, -PI / 2]}
-const MAX_PEDS := 22
-const MAX_CARS := 6
+const MAX_PEDS := 32
+const MAX_CARS := 14
 
 var main: Node
 var city: Node
@@ -41,6 +41,13 @@ var D: Node3D                 # damage.gd: dents, fire, explosions, bullet impac
 const MAG := 12
 var ammo := MAG
 var reload_t := 0.0
+var enemy_snd: AudioStreamPlayer3D
+var cop_t := 0.0              # cooldown before another cruiser joins (after one loses you or burns)
+var block_t := 0.0            # cooldown between roadblocks
+var blocks: Array = []        # roadblock cruisers: {node, red, blue, red_m, blue_m, t}
+var shots_at_hero := 0
+var searching := false        # stars are counting down: no cruiser close
+var heat := 0                 # bodies since the stars last cleared
 
 func _ready() -> void:
 	shot_snd = AudioStreamPlayer3D.new(); shot_snd.stream = load("res://assets/audio/gunshot.ogg"); shot_snd.bus = "SFX"; shot_snd.unit_size = 12.0; shot_snd.max_polyphony = 4; add_child(shot_snd)
@@ -49,6 +56,7 @@ func _ready() -> void:
 	flash = OmniLight3D.new(); flash.light_color = Color("#ffd27a"); flash.omni_range = 6.0; flash.light_energy = 0.0; add_child(flash)
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(self)
 	D = preload("res://scripts/damage.gd").new(); D.action = self; add_child(D)
+	enemy_snd = AudioStreamPlayer3D.new(); enemy_snd.stream = load("res://assets/audio/gunshot.ogg"); enemy_snd.bus = "SFX"; enemy_snd.unit_size = 14.0; enemy_snd.volume_db = -3.0; enemy_snd.pitch_scale = 0.85; enemy_snd.max_polyphony = 4; add_child(enemy_snd)
 	for a in [["shoot", KEY_F], ["use", KEY_E], ["reload", KEY_R]]:
 		if not InputMap.has_action(a[0]):
 			InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
@@ -59,7 +67,7 @@ func reset() -> void:
 	for p in peds: p.node.queue_free()
 	for c in cars: c.queue_free()
 	for c in cops: c.node.queue_free()
-	cops.clear()
+	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
 	peds.clear(); cars.clear(); car = null; car_v = 0.0; wanted = 0; kills = 0; mission = {}; banner = ""
 	engine.stop()
 
@@ -93,10 +101,30 @@ func _populate(dt: float) -> void:
 		if q.distance_to(me) < 8.0: continue
 		var ok := true
 		for c in cars: if Vector2(c.global_position.x, c.global_position.z).distance_to(q) < 12.0: ok = false
-		if ok: add_car(q, street_dir(q))
+		if ok:
+			var roll := randf(); var kind := "taxi" if roll < 0.1 else ("van" if roll < 0.24 else "sedan")
+			var pc := add_car(q, street_dir(q), kind)
+			if kind == "sedan": paint(pc, Color(traffic.PAINT[randi() % traffic.PAINT.size()]))
+
+func paint(n: Node3D, col: Color) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var bm = mi.mesh.surface_get_material(i)
+			if bm is StandardMaterial3D: bm = bm.duplicate(); bm.albedo_color = col; mi.set_surface_override_material(i, bm)
+
+## Every pedestrian model shares one texture: shift the shirt to a random colour so the street isn't all one outfit.
+const PED_SHADER := preload("res://scripts/ped.gdshader")
+func _dress(n: Node3D, hue: float, grey_top: bool) -> void:
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		for i in mi.mesh.get_surface_count():
+			var bm = mi.mesh.surface_get_material(i)
+			if bm is BaseMaterial3D and bm.albedo_texture:
+				var sm := ShaderMaterial.new(); sm.shader = PED_SHADER; sm.set_shader_parameter("tex", bm.albedo_texture); sm.set_shader_parameter("hue", hue); sm.set_shader_parameter("grey_top", grey_top)
+				sm.set_shader_parameter("dark", randf() < 0.3); mi.set_surface_override_material(i, sm)
 
 func add_ped(at: Vector2, role := "") -> Dictionary:
-	var n: Node3D = (load(PEDS[randi() % PEDS.size()]) as PackedScene).instantiate(); add_child(n)
+	var pick := randi() % PEDS.size()
+	var n: Node3D = (load(PEDS[pick]) as PackedScene).instantiate(); add_child(n)
 	n.global_position = Vector3(at.x, 0.0, at.y); n.scale = Vector3.ONE * randf_range(0.92, 1.06)
 	var d := street_dir(at) * (1.0 if randf() < 0.5 else -1.0)
 	var ap: AnimationPlayer = null
@@ -109,10 +137,7 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 		if ap.has_animation_library(""): ap.remove_animation_library("")
 		ap.add_animation_library("", _lib)
 		if ap.has_animation("Casual_Walk"): ap.get_animation("Casual_Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Casual_Walk"); ap.seek(randf() * 1.0, true)
-	for mi in n.find_children("*", "MeshInstance3D", true, false):  # same metallic-export fix the heroes get
-		for i in mi.get_surface_override_material_count():
-			var m = mi.mesh.surface_get_material(i)
-			if m is StandardMaterial3D: m = m.duplicate(); m.metallic = 0.0; m.roughness = 0.85; mi.set_surface_override_material(i, m)
+	_dress(n, randf(), PEDS[pick].ends_with("ped_m.glb"))  # (the shader also drops the metallic the export leaves on)
 	var p := {"node": n, "anim": ap, "dir": d, "speed": 1.2 + randf() * 0.4, "dead": false, "t": 0.0, "role": role}
 	if role == "thief":
 		var tag := MeshInstance3D.new(); var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.18; cone.height = 0.35
@@ -162,6 +187,16 @@ func _walk(dt: float) -> void:
 			p.t += dt
 			if p.t > 10.0: n.visible = false
 			continue
+		if p.role == "thief":  # mission targets fight back once you're close
+			var d: Vector3 = hero().global_position - n.global_position; d.y = 0.0
+			if d.length() < 30.0:
+				n.rotation.y = atan2(d.x, d.z); p.speed = 0.0
+				p["gun_t"] = float(p.get("gun_t", randf_range(0.8, 1.8))) - dt
+				if p.gun_t <= 0.0:
+					p.gun_t = randf_range(1.1, 1.9)
+					if p.anim and p.anim.has_animation("Walk_Forward_While_Shooting_inplace") and p.anim.current_animation != "Walk_Forward_While_Shooting_inplace": p.anim.play("Walk_Forward_While_Shooting_inplace")
+					fire_at_hero(n.global_position + Vector3(0, 1.35, 0) + d.normalized() * 0.5, 0.3, 6.0)
+			continue
 		if p.speed <= 0.0: continue
 		var cur := Vector2(n.global_position.x, n.global_position.z)
 		var nxt: Vector2 = cur + p.dir * p.speed * dt
@@ -178,7 +213,10 @@ func kill(p: Dictionary, from: Vector3) -> void:
 	if ap and ap.has_animation("Shot_and_Fall_Backward"): ap.get_animation("Shot_and_Fall_Backward").loop_mode = Animation.LOOP_NONE; ap.play("Shot_and_Fall_Backward")
 	elif ap and ap.has_animation("falling_down"): ap.get_animation("falling_down").loop_mode = Animation.LOOP_NONE; ap.play("falling_down")
 	else: create_tween().tween_property(n, "rotation:x", -PI / 2, 0.4)
-	crime(1)
+	if p.role != "thief":  # armed mission targets shooting at you don't count: VPD calls it self-defence
+		heat += 1  # bodies add up: 1 star, 2 at 3 down, 3 at 6, 4 at 10, 5 at 15
+		var lvl := 1 if heat < 3 else (2 if heat < 6 else (3 if heat < 10 else (4 if heat < 15 else 5)))
+		crime(maxi(0, lvl - wanted)); wanted_t = 0.0
 	for o in peds:  # everyone nearby panics and runs
 		if not o.dead and o.role == "" and o.node.global_position.distance_to(n.global_position) < 25.0:
 			var d: Vector3 = o.node.global_position - n.global_position; o.dir = Vector2(d.x, d.z).normalized(); o.speed = 4.5
@@ -203,7 +241,7 @@ func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO
 	main.health = 100.0; main.cash = maxi(0, main.cash - fee); wanted = 0
 	for c in cops: c.node.queue_free()
-	cops.clear()
+	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
 	_say(title, sub)
 	if not step().is_empty() and title in mission.def.get("fail", []): _fail(title)
 
@@ -258,6 +296,23 @@ func shot_ray(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 		if t > 0.3 and t < best: best = t; out = {"kind": "car", "at": from + dir * t, "normal": -dir, "car": n}
 	return out
 
+## Someone shoots at the hero from `from` (a cop leaning out, a thief): a tracer and a bang, and a hit some of the time.
+## A wall in the way means no shot. In a car, the car soaks most of it.
+func fire_at_hero(from: Vector3, acc: float, dmg: float) -> bool:
+	var to := hero().global_position + Vector3(0, 1.1, 0)
+	if car: to = car.global_position + Vector3(0, 0.9, 0)
+	var q := PhysicsRayQueryParameters3D.create(from, to); q.exclude = [hero().get_rid()]
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): return false
+	var hit := randf() < acc
+	var end := to if hit else to + Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 1.2), randf_range(-1.6, 1.6))
+	_tracer(from, end); enemy_snd.global_position = from; enemy_snd.play(); shots_at_hero += 1
+	if hit:
+		var d := (end - from).normalized()
+		if car: D.hit(car, end, d, dmg * 0.5); D.impact(end, -d, "car", null); hurt(dmg * 0.3)
+		else: hurt(dmg); D.impact(end, -d, "ped")
+		hero().shake = maxf(hero().shake, 0.3)
+	return true
+
 func reload() -> void:
 	if reload_t > 0.0 or ammo == MAG: return
 	reload_t = 1.3
@@ -296,7 +351,7 @@ func use() -> void:
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	h.driving = true
 	engine.play()
-	crime(1)  # it's not your car
+	if wanted == 0 and car != mission.get("car"): crime(1)  # it's not your car (a star at most: jacking doesn't stack)
 
 func _drive(dt: float) -> void:
 	var h := hero()
@@ -314,15 +369,25 @@ func _drive(dt: float) -> void:
 	var parked = _parked_hit(cur, nxt + fwd * signf(car_v) * 0.4)
 	if traffic.hits(cur, nxt + fwd * signf(car_v) * 0.4, car_h):  # rear-ended or T-boned a car in traffic
 		var tc: Dictionary = traffic.last
-		if sp > 5.0:  # a real crash: both crumple, it gets knocked out of its lane and the driver bails
+		if tc.get("flee", false):  # the car you're chasing: it crumples and slows, but keeps running until it's smoking
+			if sp > 4.0 and get_meta("ram_t", 0.0) < Time.get_ticks_msec() / 1000.0:
+				_crash(tc.node, bumper, dir3, sp); D.hit(tc.node, bumper, dir3, 12.0); set_meta("ram_t", Time.get_ticks_msec() / 1000.0 + 0.6)
+			car_v *= 0.6
+		elif sp > 5.0:  # a real crash: both crumple, it gets knocked out of its lane and the driver bails
 			_crash(tc.node, bumper, dir3, sp); var n: Node3D = traffic.take(tc); cars.append(n); D.shove(n, fwd * car_v * 0.6)
 			car_v *= 0.3
 		else: car_v = -car_v * 0.3; nxt = cur
 	elif parked != null:
-		if sp > 3.0: _crash(parked, bumper, dir3, sp); D.shove(parked, fwd * car_v * 0.6); car_v *= 0.3
+		var pq := Vector2(parked.global_position.x, parked.global_position.z); var pf := Vector2(-sin(parked.rotation.y), -cos(parked.rotation.y))
+		var lat: float = (nxt - pq).dot(pf.orthogonal())
+		if absf(fwd.dot(pf)) > 0.85 and absf(lat) > D.half(parked).x + 0.2:  # side by side: a scrape along its flank, not a crash
+			car_v *= 0.92; nxt += pf.orthogonal() * signf(lat) * 0.3
+		elif sp > 3.0:
+			_crash(parked, bumper, dir3, sp); car_v *= 0.3
+			if not cops.any(func(k): return k.node == parked): D.shove(parked, fwd * car_v * 2.0)
 		else: car_v = -car_v * 0.3; nxt = cur
 	elif city.blocked(nxt + fwd * signf(car_v) * 2.3):  # bumper hits a wall: bounce, and crumple if you were moving
-		if sp > 5.0: D.hit(car, bumper, -dir3, (sp - 5.0) * 2.0); D.crunch(bumper, sp)
+		if sp > 5.0: D.hit(car, bumper, -dir3, maxf(2.0, (sp - 8.0) * 1.2)); D.crunch(bumper, sp)
 		car_v = -car_v * 0.25; nxt = cur
 		if absf(car_v) > 2.0: crime(0)
 	car.global_position = Vector3(nxt.x, 0.0, nxt.y); car.rotation.y = car_h
@@ -330,20 +395,21 @@ func _drive(dt: float) -> void:
 		if not p.dead and absf(car_v) > 4.0 and p.node.global_position.distance_to(car.global_position) < 2.2: kill(p, car.global_position)
 	h.global_position = car.global_position + Vector3(0, 0.2, 0)
 	h.speed_kick = minf(absf(car_v) * 0.45, 14.0)
-	if h.look_t > 1.5 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car unless you're looking around
-		h.yaw = lerp_angle(h.yaw, car_h, minf(1.0, 2.5 * dt)); h.pitch = lerpf(h.pitch, -0.22, minf(1.0, 1.5 * dt))
+	if h.look_t > 1.5 and h.cine_t <= 0.0 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car, leans into turns and drops lower with speed
+		var fast := clampf(absf(car_v) / 26.0, 0.0, 1.0)
+		h.yaw = lerp_angle(h.yaw, car_h + st * 0.2 * clampf(car_v / 12.0, -1.0, 1.0), minf(1.0, (2.0 + fast * 1.5) * dt)); h.pitch = lerpf(h.pitch, -0.22 + fast * 0.08, minf(1.0, 1.5 * dt))
 	engine.global_position = car.global_position; engine.pitch_scale = 0.75 + absf(car_v) / 40.0  # a rumble that climbs, not a wail
 	if car and D.wrecked(car): use()  # it blew up under you
 
 ## Both cars take the hit, the harder the faster: dents where they touched, sparks, glass, a crunch.
 func _crash(other: Node3D, at: Vector3, dir3: Vector3, sp: float) -> void:
-	var dmg := maxf(4.0, (sp - 6.0) * 2.2)   # 19 m/s: about 29; a few hard ones to set it smoking, more to burn
+	var dmg := maxf(3.0, (sp - 8.0) * 1.7)   # 20 m/s: about 20; three hard ones set it smoking, five burn it
 	D.hit(car, at, -dir3, dmg * 0.8); D.hit(other, at, dir3, dmg); D.crunch(at, sp)
 	if sp > 8.0: crime(0)
 
 ## A parked or knocked car (not yours) your bumper is moving into, or null. Backing out of an overlap is always allowed.
 func _parked_hit(from: Vector2, p: Vector2):
-	for c in cars:
+	for c in cars + cops.map(func(k): return k.node):
 		if c == car or not is_instance_valid(c): continue
 		var q := Vector2(c.global_position.x, c.global_position.z); var rel := p - q
 		if rel.length() > 6.0 or rel.length() >= (from - q).length(): continue
@@ -360,39 +426,43 @@ func blown(n: Node3D, at: Vector3) -> void:
 		if not p.dead and p.node.global_position.distance_to(at) < 5.0: kill(p, at)
 	for c in cops.duplicate():
 		if c.node == n:  # its siren and lights die with it; the wreck stays
-			cops.erase(c); cars.append(n)
+			cops.erase(c); cars.append(n); cop_t = 6.0
 			for a in n.find_children("*", "AudioStreamPlayer3D", true, false): (a as AudioStreamPlayer3D).stop()
 			c.red.light_energy = 0.0; c.blue.light_energy = 0.0
 	for tc in traffic.cars.duplicate():
 		if tc.node == n: traffic.cars.erase(tc); cars.append(n)
 	for o in cars.duplicate() + traffic.cars.map(func(tc): return tc.node):
 		if o != n and is_instance_valid(o) and o.global_position.distance_to(n.global_position) < 6.0: D.hit(o, at, (o.global_position - at).normalized(), 30.0)
-	if hero().global_position.distance_to(at) < 80.0: crime(1)
 
 # --- police --------------------------------------------------------------------------------
 
 ## Two stars and up, VPD cruisers come for you: lights, siren, and they stay on your bumper until the stars fade.
 func _police(dt: float) -> void:
-	var want := 0 if wanted < 2 else (1 if wanted < 4 else 2)
+	var want := 0 if wanted < 2 else mini(wanted, 4)   # 2 stars: 2 cruisers, up to 4 at 4 and 5
 	while cops.size() > want:
 		var c: Dictionary = cops.pop_back(); c.node.queue_free()
-	if cops.size() < want:
-		var spots: Array = city.road_points_near(here(), 110.0); spots.shuffle()
+	cop_t -= dt
+	if cops.size() < want and cop_t <= 0.0:
+		var spots: Array = city.road_points_near(here(), 130.0); spots.shuffle()
 		for q in spots:
-			if q.distance_to(here()) > 60.0: cops.append(_cruiser(q)); break
+			if q.distance_to(here()) > 70.0: cops.append(_cruiser(q)); cop_t = 2.0; break
 	var tgt := hero().global_position
-	var held := false
-	for c in cops:
-		var n: Node3D = c.node; c.t += dt
+	var held := false; var near := false
+	for c in cops.duplicate():
+		var n: Node3D = c.node; c.t += dt; c.gun_t = float(c.get("gun_t", 2.0)) - dt
+		var dd := tgt - n.global_position; dd.y = 0.0
+		if dd.length() > 170.0: cops.erase(c); n.queue_free(); cop_t = 8.0; continue  # it lost you
+		if dd.length() < 55.0: near = true
+		if wanted >= 3 and dd.length() < 28.0 and c.gun_t <= 0.0: c.gun_t = randf_range(1.4, 2.2); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
 		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
 		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
-		if dist < 2.6 and c.v > 6.0:  # rammed
-			hurt(c.v * 1.5)
-			if car: _crash(n, n.global_position.lerp(tgt, 0.5) + Vector3(0, 0.75, 0), -d.normalized(), c.v)
+		if dist < 2.6 and c.v > 6.0 and (car != null or c.v > 12.0):  # rammed (on foot they brake for you, unless they're flying)
+			hurt(c.v * (0.4 if car else 1.2))  # in a car, the car takes most of it
+			if car: _crash(n, n.global_position.lerp(tgt, 0.5) + Vector3(0, 0.75, 0), -d.normalized(), minf(c.v, 13.0))  # a PIT bump, not a write-off
 			c.v = 0.0
-		if car == null and wanted >= 2 and dist < 8.0 and c.v < 1.5: held = true
-		var top := 0.0 if dist < 7.0 else minf(27.0, dist * 0.8)
+		if car == null and wanted >= 2 and dist < 12.0 and c.v < 1.5: held = true
+		var top := 0.0 if dist < (7.0 if car else 11.0) else minf(27.0, (dist - (0.0 if car else 6.0)) * 0.8)
 		if absf(off) > 0.9: top = minf(top, 7.0)
 		c.v = move_toward(c.v, top, 12.0 * dt)
 		var fwd := Vector2(-sin(c.h), -cos(c.h)); var cur := Vector2(n.global_position.x, n.global_position.z); var nxt: Vector2 = cur + fwd * c.v * dt
@@ -400,10 +470,42 @@ func _police(dt: float) -> void:
 			c.v = 2.0; c.h += signf(off if off != 0.0 else 1.0) * 2.5 * dt; nxt = cur
 		n.global_position = Vector3(nxt.x, 0, nxt.y); n.rotation.y = c.h
 		var on := fmod(c.t, 0.5) < 0.25
-		c.red.light_energy = 5.0 if on else 0.0; c.blue.light_energy = 0.0 if on else 5.0
+		c.red.light_energy = 2.5 if on else 0.0; c.blue.light_energy = 0.0 if on else 2.5
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
 	book_t = book_t + dt if held else 0.0
 	if book_t >= 3.0: booked()
+	# stars only fade while no cruiser is close: get away and they count down, 20 s a star
+	searching = wanted > 0 and not near
+	if wanted > 0:
+		wanted_t = wanted_t + dt if searching else 0.0
+		if wanted_t > 20.0: wanted -= 1; wanted_t = 0.0
+	if wanted == 0: heat = 0
+	_roadblocks(dt)
+
+## At 4 stars and up, two cruisers park nose to nose across the road about 110 m ahead of you, lights going.
+func _roadblocks(dt: float) -> void:
+	for b in blocks.duplicate():
+		if not is_instance_valid(b.node): blocks.erase(b); continue
+		var on := fmod(b.t + Time.get_ticks_msec() / 1000.0, 0.5) < 0.25
+		b.red.light_energy = 2.5 if on else 0.0; b.blue.light_energy = 0.0 if on else 2.5
+		if wanted < 4 and not D.wrecked(b.node) and b.node.global_position.distance_to(hero().global_position) > 50.0:
+			cars.erase(b.node); b.node.queue_free(); blocks.erase(b)
+	block_t -= dt
+	if wanted < 4 or car == null or block_t > 0.0 or blocks.size() >= 4: return
+	var fwd := Vector2(-sin(car_h), -cos(car_h)); var best := Vector2.INF
+	for far in [110.0, 90.0, 130.0, 75.0]:
+		var ahead: Vector2 = here() + fwd * far; var bd := 40.0
+		for q in city.road_points_near(ahead, 40.0):
+			if q.distance_to(ahead) < bd and (q - here()).dot(fwd) > 50.0: bd = q.distance_to(ahead); best = q
+		if best != Vector2.INF: break
+	if best == Vector2.INF: return
+	block_t = 30.0
+	var across: Vector2 = street_dir(best).orthogonal()
+	for sgn in [-1.0, 1.0]:
+		var at: Vector2 = best + across * 2.6 * sgn
+		var b := _cruiser(at); b.node.rotation.y = atan2(-across.x, -across.y) + (0.0 if sgn > 0 else PI)
+		for a in b.node.find_children("*", "AudioStreamPlayer3D", true, false): (a as AudioStreamPlayer3D).stop()  # parked: lights, no siren
+		cars.append(b.node); blocks.append(b)
 
 func _cruiser(q: Vector2) -> Dictionary:
 	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y)
@@ -412,13 +514,13 @@ func _cruiser(q: Vector2) -> Dictionary:
 		for i in mi.mesh.get_surface_count():
 			var bm = mi.mesh.surface_get_material(i)
 			if bm is StandardMaterial3D: bm = bm.duplicate(); bm.albedo_color = Color("#30343a"); mi.set_surface_override_material(i, bm)
-	var out := {"node": n, "v": 0.0, "h": 0.0, "t": randf()}
+	var out := {"node": n, "v": 0.0, "h": 0.0, "t": randf(), "gun_t": 2.0}
 	for k in 2:
 		var col := Color("#ff2a2a") if k == 0 else Color("#2a6bff")
 		var bar := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.5, 0.16, 0.3)
 		var bm2 := StandardMaterial3D.new(); bm2.albedo_color = col; bm2.emission_enabled = true; bm2.emission = col; bx.material = bm2; bar.mesh = bx
 		bar.position = Vector3(-0.28 if k == 0 else 0.28, 1.55, 0.1); n.add_child(bar)
-		var l := OmniLight3D.new(); l.light_color = col; l.omni_range = 14.0; l.position = bar.position + Vector3(0, 0.4, 0); n.add_child(l)
+		var l := OmniLight3D.new(); l.light_color = col; l.omni_range = 7.0; l.position = bar.position + Vector3(0, 0.4, 0); n.add_child(l)
 		out["red" if k == 0 else "blue"] = l; out["red_m" if k == 0 else "blue_m"] = bm2
 	var s: AudioStreamOggVorbis = load("res://assets/audio/siren.ogg"); s.loop = true
 	var sp := AudioStreamPlayer3D.new(); sp.stream = s; sp.bus = "SFX"; sp.unit_size = 18.0; sp.volume_db = -6.0; sp.doppler_tracking = AudioStreamPlayer3D.DOPPLER_TRACKING_PHYSICS_STEP; sp.attenuation_filter_cutoff_hz = 3500.0; n.add_child(sp); sp.play(randf() * 8.0)
@@ -434,7 +536,9 @@ func _cruiser(q: Vector2) -> Dictionary:
 ##   steal       you're in a car ("this": true means it has to be the mission car)
 ##   drive_to    within r of at, slower than "slow" m/s if given
 ##   walk_to     on foot within r of at
-##   kill        n red-tagged targets at "at" are down; they show up once you're within 30 m, and drop a prop
+##   kill        n red-tagged targets at "at" are down; they show up once you're within 30 m, shoot back, and drop a prop
+##   chase       a car runs from "at"; ram or shoot it until it smokes, then its driver gets out shooting (the next
+##               kill step's target) and "drop" is where it stopped. It eases off past 80 m; past 320 m it got away
 ##   pickup      on foot within 2.2 m of the dropped prop ("color" tints its light)
 ##   stars       wanted goes up to n
 ##   lose_stars  wanted is back to 0
@@ -451,7 +555,9 @@ const MISSIONS := {
 			{"type": "steal", "text": "Steal a car (E)"},
 			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to FastFollow by the Steam Clock"},
 			{"type": "kill", "at": "loft", "n": 2, "text": "Take out Pierce's vests (red tags)", "say": ["FASTFOLLOW", "Pierce's app studio. Two vests are reading your code."]},
-			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your MacBook", "say": ["THEY'RE DOWN", "Grab the MacBook."]},
+			{"type": "chase", "at": "loft", "text": "Pierce has your MacBook. Wreck his car (red marker)", "say": ["HE'S RUNNING", "Pierce, in the car, with your MacBook. Ram him."]},
+			{"type": "kill", "at": "drop", "n": 1, "text": "Pierce is out and shooting. Drop him", "say": ["HE'S OUT", "\"It's a fork, not a copy!\""]},
+			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your MacBook", "say": ["GOT HIM", "Grab the MacBook."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Pierce ships his copy Friday. Ship yours first."]},
 			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Apple Store"},
 			{"type": "walk_to", "at": "store", "r": 3.0, "text": "Walk in for the free Wi-Fi"},
@@ -462,11 +568,13 @@ const MISSIONS := {
 		"hero": "Brian", "title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
 		"places": {"garage": "home", "pawn": "down_street"},
 		"car": ["garage", "pawn"],   # a car waits at the garage, nose toward the pawn shop
-		"reward": 500, "passed": "Dad's hard drive is home",
+		"reward": 500, "passed": "Dad's hard drive is home", "fail": ["WASHED OUT", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
 			{"type": "drive_to", "at": "pawn", "r": 14.0, "text": "Drive to Granville Pawn (yellow marker)"},
-			{"type": "kill", "at": "pawn", "n": 2, "text": "Take out the two guys who pawned it (red tags)", "say": ["GRANVILLE PAWN", "There they are."]},
+			{"type": "kill", "at": "pawn", "n": 1, "text": "Take out the guy who pawned it (red tag)", "say": ["GRANVILLE PAWN", "There he is."]},
+			{"type": "chase", "at": "pawn", "text": "His buddy's driving off with it. Wreck the car", "say": ["THE OTHER ONE'S RUNNING", "He's got Dad's drive. Ram him off the road."]},
+			{"type": "kill", "at": "drop", "n": 1, "text": "He's out. Take him down (red tag)", "say": ["HE'S OUT", "And he's armed."]},
 			{"type": "pickup", "at": "drop", "text": "Pick up Dad's hard drive", "say": ["THEY'RE DOWN", "Grab the drive."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Dad's drive. Now get it home."]},
 			{"type": "drive_to", "at": "garage", "r": 12.0, "slow": 3.0, "text": "Bring it home to the garage"},
@@ -514,12 +622,17 @@ func run_mission(def: Dictionary, id := "") -> void:
 	var at := {}
 	for k in def.get("places", {}): at[k] = _place(def.places[k], home)
 	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": 0}
-	if def.has("car"):
-		var a: Vector2 = at[def.car[0]]; var b: Vector2 = at[def.car[1]]; var d := street_dir(a)
-		if d.dot(b - a) < 0.0: d = -d  # along the street, nose toward where you're going
-		var mc := add_car(a, d, def.get("body", "sedan")); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
-		mission.car = mc
+	_mission_car()
 	_enter(0)
+
+## The car a mission leaves waiting at its first place, nose toward the second, in the lane.
+func _mission_car() -> void:
+	var def: Dictionary = mission.def
+	if not def.has("car"): return
+	var a: Vector2 = mission.at[def.car[0]]; var b: Vector2 = mission.at[def.car[1]]; var d := street_dir(a)
+	if d.dot(b - a) < 0.0: d = -d  # along the street, nose toward where you're going
+	var mc := add_car(a, d, def.get("body", "sedan")); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
+	mission.car = mc
 	_say(def.title, def.get("sub", ""))
 
 func _place(spec, home: Vector2) -> Vector2:
@@ -558,6 +671,7 @@ func step() -> Dictionary:
 func goal() -> Vector2:
 	var st := step()
 	if st.is_empty(): return Vector2.INF
+	if st.type == "chase" and mission.has("target"): var p: Vector3 = mission.target.node.global_position; return Vector2(p.x, p.z)
 	return mission.at.get(st.get("at", ""), Vector2.INF)
 
 func _enter(i: int) -> void:
@@ -568,6 +682,7 @@ func _enter(i: int) -> void:
 		var pay: int = mission.def.get("reward", 0); main.cash += pay
 		for m in mission.markers: m.queue_free()
 		mission.markers = []
+		hero().cine_t = 3.5  # the camera swings round the hero while the banner is up
 		_say("MISSION PASSED", ("+%s   " % main.ui.dollars(pay) if pay > 0 else "") + mission.def.get("passed", ""))
 		if mission.id != "" and not mission.id in done: done.append(mission.id)
 		main.save_game()  # autosave on a pass
@@ -577,13 +692,16 @@ func _enter(i: int) -> void:
 	match st.type:
 		"stars": crime(maxi(0, int(st.n) - wanted))
 		"kill": _spawn_targets(st)
+		"chase":
+			mission.target = traffic.flee(mission.at[st.at])
 		"pickup":
 			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y), Color(st.get("color", "#3aa0ff")))
 	var to := Vector2.INF  # the marker goes on the next place you need to be
 	for j in range(i, steps.size()):
 		var s: Dictionary = steps[j]
 		if s.has("at") and mission.at.has(s.at): to = mission.at[s.at]; break
-	if to != Vector2.INF: _marker(to)
+	if st.type == "chase": _marker(mission.at[st.at], Color(0.95, 0.2, 0.2, 0.3))  # a red marker that rides on the car
+	elif to != Vector2.INF: _marker(to)
 	else:
 		for m in mission.markers: m.queue_free()
 		mission.markers = []
@@ -596,15 +714,25 @@ func _complete(st: Dictionary) -> void:
 			mission.at["drop"] = Vector2(last.x, last.z); mission.erase("thieves")
 		"pickup":
 			if mission.has("prop"): mission.prop.queue_free(); mission.erase("prop")
+		"chase":  # it's smoking: the driver pulls over and comes out shooting
+			var tc: Dictionary = mission.target; var n: Node3D = tc.node; var drv: Dictionary
+			if tc in traffic.cars: traffic.take(tc, "thief"); cars.append(n); drv = traffic.last_ped
+			else: drv = add_ped(preload("res://scripts/player.gd").curb(city, Vector2(n.global_position.x, n.global_position.z)), "thief")
+			mission.thieves = [drv]; mission.at["drop"] = Vector2(n.global_position.x, n.global_position.z); mission.erase("target")
 	_enter(mission.step + 1)
 
 ## Out of time, washed out or booked: MISSION FAILED, and it starts over from step one with the same places.
 func _fail(why: String) -> void:
+	if OS.get_cmdline_user_args().has("--demo"): print("MISSION FAILED: ", why, " at step ", mission.step, " stars ", wanted)
 	var def: Dictionary = mission.def; var id: String = mission.id; var at: Dictionary = mission.at; var mc = mission.get("car"); var fails: int = mission.fails + 1
+	if mission.has("target"):
+		var tc: Dictionary = mission.target; traffic.cars.erase(tc)
+		if is_instance_valid(tc.node): tc.node.queue_free()
 	end_mission()
 	at.erase("drop")
 	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails}
-	if mc != null and is_instance_valid(mc): mission.car = mc
+	if mc != null and is_instance_valid(mc) and not D.wrecked(mc): mission.car = mc
+	elif mc != null: _mission_car()  # it burned: a fresh one waits back at the start
 	_enter(0)
 	_say("MISSION FAILED", why)
 
@@ -616,11 +744,11 @@ func _spawn_targets(st: Dictionary) -> void:
 		var s: Vector2 = preload("res://scripts/player.gd").curb(city, c + street_dir(c) * (2.0 + k * 2.5))
 		mission.thieves.append(add_ped(s, "thief"))
 
-func _marker(at: Vector2) -> void:
+func _marker(at: Vector2, col := Color(1.0, 0.82, 0.2, 0.28)) -> void:
 	for m in mission.get("markers", []): m.queue_free()
 	var m := MeshInstance3D.new(); var cy := CylinderMesh.new(); cy.top_radius = 2.2; cy.bottom_radius = 2.2; cy.height = 40.0
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.albedo_color = Color(1.0, 0.82, 0.2, 0.28); mat.cull_mode = BaseMaterial3D.CULL_DISABLED; cy.material = mat; m.mesh = cy
+	mat.albedo_color = col; mat.cull_mode = BaseMaterial3D.CULL_DISABLED; cy.material = mat; m.mesh = cy
 	add_child(m); m.global_position = Vector3(at.x, 20.0, at.y); mission.markers = [m]
 
 func _say(title: String, sub: String) -> void:
@@ -641,7 +769,10 @@ func _mission(dt: float) -> void:
 	var pos := here()
 	var steps: Array = mission.def.steps
 	for j in [mission.step, mission.step + 1]:  # targets wait outside before you pull up
-		if j < steps.size() and steps[j].type == "kill" and not mission.has("thieves") and pos.distance_to(mission.at[steps[j].at]) < 30.0: _spawn_targets(steps[j])
+		if j < steps.size() and steps[j].type == "kill" and not mission.has("thieves") and pos.distance_to(mission.at.get(steps[j].at, Vector2.INF)) < 30.0: _spawn_targets(steps[j])
+	var mcar = mission.get("car")
+	if mcar != null and is_instance_valid(mcar) and D.wrecked(mcar) and steps.slice(mission.step).any(func(s): return s.get("this", false)):
+		_fail("The %s's totalled" % ("van" if mission.def.get("body", "") == "van" else "car")); return
 	if mission.left >= 0.0:
 		mission.left -= dt
 		if mission.left <= 0.0: _fail("Out of time"); return
@@ -657,6 +788,11 @@ func _mission(dt: float) -> void:
 			for t in ts:
 				if not t.dead: ok = false
 		"pickup": ok = car == null and pos.distance_to(at) < 2.2
+		"chase":
+			var tn: Node3D = mission.target.node; var tp := Vector2(tn.global_position.x, tn.global_position.z)
+			for mk in mission.markers: mk.global_position = Vector3(tp.x, 20.0, tp.y)
+			if tp.distance_to(pos) > 320.0: _fail("He got away"); return
+			ok = D.hp(tn) <= 45.0
 		"stars": ok = wanted >= int(st.n)
 		"lose_stars": ok = wanted == 0
 		"hold":
@@ -675,7 +811,9 @@ func _prop(at: Vector3, glow := Color("#3aa0ff")) -> void:
 
 func status() -> String:
 	var s := ""
-	if wanted > 0: s += "   " + "★".repeat(wanted) + "☆".repeat(5 - wanted)
+	if wanted > 0:
+		var blink := searching and (Time.get_ticks_msec() / 350) % 2 == 0  # counting down: the stars flash
+		s += "   " + ("☆" if blink else "★").repeat(wanted) + "☆".repeat(5 - wanted)
 	var o := objective()
 	if o != "": s += "\n▸ " + o
 	if banner_t > 0.0: s += "\n\n" + banner
@@ -693,9 +831,6 @@ func _physics_process(dt: float) -> void:
 	if Input.is_action_just_pressed("reload"): reload()
 	if Input.is_action_pressed("shoot") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or auto.get("shoot", false): shoot()
 	if auto.get("use", false): auto.erase("use"); use()
-	if wanted > 0:
-		wanted_t += dt
-		if wanted_t > 25.0: wanted -= 1; wanted_t = 0.0
 	_police(dt)
 	_mission(dt)
 

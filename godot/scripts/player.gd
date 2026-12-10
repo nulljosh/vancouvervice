@@ -15,6 +15,7 @@ var skel: Skeleton3D
 var map := {}
 var yaw := 0.0
 var pitch := -0.2
+var cine_t := 0.0    # mission passed: the camera orbits for this long
 var shake := 0.0     # camera jolt from crashes, blasts and recoil; decays on its own
 var cam_pivot: Node3D
 var arm: SpringArm3D
@@ -288,11 +289,12 @@ func _process(dt: float) -> void:
 	look_t += dt
 	aiming = Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) and not driving and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
 	var back := PI if Input.is_action_pressed("look_back") else 0.0
-	var want_len := 1.9 if aiming else (7.5 if driving else arm_len)
+	var want_len := 1.9 if aiming else (6.6 + speed_kick * 0.14 if driving else arm_len)  # pulls back as the car speeds up
 	arm.spring_length = lerpf(arm.spring_length, want_len, minf(1.0, 8.0 * dt))
 	arm.position.x = lerpf(arm.position.x, 0.6 if aiming else 0.0, minf(1.0, 10.0 * dt))  # over the right shoulder
 	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
 	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
+	if cine_t > 0.0: cine_t -= dt; yaw += dt * 0.55; pitch = lerpf(pitch, -0.32, minf(1.0, 2.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
 	shake = move_toward(shake, 0.0, 1.6 * dt)
 	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.18; cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.18

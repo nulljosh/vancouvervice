@@ -29,6 +29,7 @@ var who := "Joshua"
 var spots := {}
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true}
 var map: Control   # radar + big map (minimap.gd)
+var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
 var cash := 0      # dollars: mission rewards, saved with the game
 var health := 100.0
 var played := 0.0
@@ -62,9 +63,9 @@ func _ready() -> void:
 	var map_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 	city.build(map_data)
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
-	var props := preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", []); props.towers = city.named
+	props = preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", []); props.towers = city.named
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
-	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self)
+	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self); props.furniture(map.astar, city)
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
 	for k in settings: set_setting(k, settings[k], false)
@@ -343,6 +344,7 @@ func _qa(dt: float) -> void:
 		_qa_runner(check)
 		_qa_traffic(check)
 		_qa_damage(check)
+		_qa_police(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
 		for f in ft: mean += f / ft.size(); peak = maxf(peak, f)
 		print("BENCH play frames %.1f ms mean, %.1f ms worst over %d frames (wall clock, headless: scripts and physics)" % [mean, peak, ft.size()])
@@ -472,7 +474,6 @@ func _crash_demo(dt: float, check: Callable) -> void:
 		A.use(); set_meta("x", x); set_meta("mine", mine)
 		player.yaw = mine.rotation.y; player.pitch = -0.18
 	var x: Node3D = get_meta("x"); var mine: Node3D = get_meta("mine")
-	if int(t * 2.0) != int((t - dt) * 2.0) and t < 9.0: print("crash demo %.1f car %s mine %s v %.1f x %s hp %.0f/%.0f" % [t, A.car == mine, Vector2(mine.global_position.x, mine.global_position.z).round(), A.car_v, Vector2(x.global_position.x, x.global_position.z).round(), D.hp(mine), D.hp(x)])
 	if D.hp(x) < 100.0 and not has_meta("hit_t"): set_meta("hit_t", t)
 	var ht: float = get_meta("hit_t", 99.0)
 	if t < ht and t < 6.0: A.auto.throttle = 1.0; A.auto.steer = 0.0
@@ -493,6 +494,39 @@ func _crash_demo(dt: float, check: Callable) -> void:
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
 		get_tree().quit(1 if has_meta("failed") else 0)
 
+## Police with teeth and a busier street: cruisers scale with stars, roadblocks at 4, cops and targets shoot back,
+## stars only fade once you're clear; signals, hydrants and walkers in different clothes.
+func _qa_police(check: Callable) -> void:
+	var A: Node3D = action; var D: Node3D = A.D
+	check.call(props.signals > 50 and props.hydrants > 50, "street furniture: %d signal poles, %d hydrants" % [props.signals, props.hydrants])
+	var dressed := 0
+	for p in A.peds:
+		var mi = p.node.find_children("*", "MeshInstance3D", true, false)
+		if mi.size() > 0 and mi[0].get_surface_override_material(0) is ShaderMaterial: dressed += 1
+	check.call(A.peds.size() > 0 and dressed == A.peds.size(), "every walker gets their own top colour (%d of %d)" % [dressed, A.peds.size()])
+	A.wanted = 4; A.cop_t = 0.0
+	for k in 120: A.book_t = 0.0; A._police(0.1)  # (no booking: the cruisers park right next to you)
+	check.call(A.cops.size() == 4, "4 stars: 4 cruisers (%d)" % A.cops.size())
+	var me: Vector2 = A.here(); var dir: Vector2 = A.street_dir(me)
+	var tc: Node3D = A.add_car(me, dir); A.car = tc; A.car_h = atan2(-dir.x, -dir.y); A.block_t = 0.0; A._roadblocks(0.1)
+	check.call(A.blocks.size() == 2, "4 stars: a roadblock of 2 cruisers goes up ahead (%d)" % A.blocks.size())
+	A.car = null; A.cars.erase(tc); tc.queue_free()
+	var s0: int = A.shots_at_hero; var c0: Node3D = A.cops[0].node
+	c0.global_position = player.global_position + Vector3(12, 0, 0)
+	for k in 10: A.fire_at_hero(c0.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
+	check.call(A.shots_at_hero > s0 or not get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(c0.global_position + Vector3(0, 1.4, 0), player.global_position + Vector3(0, 1.1, 0))).is_empty(), "cops shoot at you when they can see you (%d shots)" % (A.shots_at_hero - s0))
+	for c in A.cops: c.node.queue_free()
+	for b in A.blocks: A.cars.erase(b.node); b.node.queue_free()
+	A.cops.clear(); A.blocks.clear()
+	var th: Dictionary = A.add_ped(me + dir * 8.0, "thief"); var s1: int = A.shots_at_hero
+	for k in 40: A._walk(0.1)
+	check.call(A.shots_at_hero > s1, "mission targets shoot back (%d shots in 4 s)" % (A.shots_at_hero - s1))
+	A.peds.erase(th); th.node.queue_free()
+	A.wanted = 1; A.wanted_t = 0.0; A.cop_t = 0.0
+	for k in 44: A._police(0.5)
+	check.call(A.wanted == 0, "with nobody chasing, a star fades in 20 s")
+	A.wanted = 0; health = 100.0
+
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
 	if qa == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -509,6 +543,7 @@ func _demo(dt: float) -> void:
 		var as_who := "Brian"; var ai := OS.get_cmdline_user_args().find("--as")
 		if ai >= 0: as_who = OS.get_cmdline_user_args()[ai + 1]
 		new_game(); _become(as_who); demo_t = 0.0
+		if not "--crash" in OS.get_cmdline_user_args(): action.D.own_scale = 0.0  # mission flow only: the damage model has its own checks
 		var mi := OS.get_cmdline_user_args().find("--mission")
 		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
 		if action.mission.is_empty(): action.start_mission()
@@ -578,15 +613,16 @@ func _demo(dt: float) -> void:
 			A.car.global_position = Vector3(to2.x, 0.0, to2.y); A.car_h = atan2(-sd2.x, -sd2.y); A.car.rotation.y = A.car_h; A.car_v = 0.0
 			set_meta("unstick", get_meta("unstick", 0) + 1); set_meta("prog_t", 0.0); set_meta("stuck", 0.0); print("demo unstick at ", me.round())
 		var ah: Array = A.traffic.ahead(me, Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0)
-		if ah[0] < 22.0: cap = minf(cap, maxf(0.0, (ah[0] - 7.0) * 0.9))  # brake for the car ahead
-		steer_to.call(aim, me.distance_to(to), cap)
+		if ah[0] < 22.0 and not (A.step().get("type", "") == "chase"): cap = minf(cap, maxf(0.0, (ah[0] - 7.0) * 0.9))  # brake for the car ahead (unless it's the one you're chasing)
+		if A.step().get("type", "") == "chase": cap = maxf(cap, 12.0)
+		steer_to.call(aim, 100.0 if A.step().get("type", "") == "chase" else me.distance_to(to), cap)  # a chase never "arrives"
 	var car_near := func() -> Node3D:  # the mission car, or the nearest car if it's far off
 		var best = m.get("car")
-		if best != null and not is_instance_valid(best): best = null
+		if best != null and (not is_instance_valid(best) or A.D.wrecked(best)): best = null
 		var bd: float = best.global_position.distance_to(player.global_position) if best else INF
 		if bd < 60.0 or best and A.step().get("this", false): return best  # the step wants the mission car, however far
 		for c in A.cars:
-			if c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
+			if not A.D.wrecked(c) and c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
 		return best
 	var run_to := func(to: Vector3) -> float:  # on foot: face it and run
 		var d := to - player.global_position; d.y = 0
@@ -600,7 +636,7 @@ func _demo(dt: float) -> void:
 	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)
 	var spree: bool = m.get("id", "") == "dads_drive"
 	if int(t / 5.0) != int((t - dt) / 5.0):
-		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size()])
+		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d health %.0f" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size(), health])
 		if A.car and absf(A.car_v) < 0.5 and typ == "drive_to":  # stuck: who's around
 			var me2 := Vector2(A.car.global_position.x, A.car.global_position.z)
 			print("  ahead ", A.traffic.ahead(me2, Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0), " stuck ", get_meta("stuck", 0.0), " still ", get_meta("still", 0.0))
@@ -612,7 +648,7 @@ func _demo(dt: float) -> void:
 	elif t < 8.0 and spree:
 		stop.call()
 		var p = nearest.call("")
-		if p != null: aim_at.call(p)
+		if p != null and A.kills < 1: aim_at.call(p)
 	elif typ == "steal":
 		if not has_meta("jacked") and spree:
 			set_meta("jacked", true); check.call(A.kills >= 1, "%s shoots people (%d down)" % [who, A.kills])
@@ -622,6 +658,18 @@ func _demo(dt: float) -> void:
 			var mc: Node3D = car_near.call()
 			if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
 	elif typ == "drive_to" and A.car: follow.call(A.goal())
+	elif typ == "drive_to":  # on foot (thrown out, or back from the hospital): get the nearest car
+		var mc: Node3D = car_near.call()
+		if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
+	elif typ == "chase":  # back in the car and ram it: follow the roads while it's far, then floor it straight at it
+		if not A.car:
+			var mc: Node3D = car_near.call()
+			if mc and run_to.call(mc.global_position) < 3.5: stop.call(); A.auto.use = true
+		else:
+			var tp: Vector2 = A.goal(); var me3: Vector3 = A.car.global_position
+			var fw := Vector2(-sin(A.car_h), -cos(A.car_h)); var rel: Vector2 = tp - Vector2(me3.x, me3.z)
+			if rel.length() < 16.0 and fw.dot(rel.normalized()) > 0.7: steer_to.call(tp, 100.0, 24.0)  # right behind it: ram
+			else: follow.call(tp)
 	elif typ == "walk_to":
 		if A.car:
 			A.auto.throttle = 0.0; A.auto.steer = 0.0
@@ -632,7 +680,8 @@ func _demo(dt: float) -> void:
 		if A.car and absf(A.car_v) < 1.0: A.auto.use = true
 		elif not A.car:
 			var p = nearest.call("thief")
-			if p != null: aim_at.call(p)
+			if p != null and p.node.global_position.distance_to(player.global_position) > 9.0: run_to.call(p.node.global_position)  # close in past the parked cars
+			elif p != null: stop.call(); aim_at.call(p)
 	elif typ == "hold": stop.call(); A.auto.throttle = 0.0; A.auto.steer = 0.0
 	elif typ == "pickup":
 		if A.car: A.auto.use = true

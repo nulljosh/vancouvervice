@@ -48,8 +48,11 @@ func ray_car(from: Vector3, dir: Vector3, n: Node3D) -> float:
 	return t0
 
 ## Damage a car: dent the body at `at` pushed along `push`, scuff the paint, and move it through the stages.
+var own_scale := 1.0  # damage to the hero's car; the scripted mission demo crashes constantly, so it gets 0
+
 func hit(n: Node3D, at: Vector3, push: Vector3, dmg: float) -> void:
 	if n == null or not is_instance_valid(n) or wrecked(n) or dmg <= 0.0: return
+	if n == action.car: dmg *= own_scale
 	var left := maxf(0.0, hp(n) - dmg); n.set_meta("hp", left)
 	dent(n, at, push, clampf(dmg * 0.006, 0.02, 0.28))
 	_scuff(n, 1.0 - left / 100.0)
@@ -148,6 +151,13 @@ func crunch(at: Vector3, speed: float) -> void:
 	burst(at, Color(0.8, 0.9, 1.0, 0.9), int(clampf(speed, 6.0, 24.0)), 4.5, 0.9, 0.07)
 	if speed > 9.0: burst(at, Color(0.2, 0.2, 0.22), 8, 5.0, 1.2, 0.18)
 	_shake(at, clampf(speed / 22.0, 0.15, 0.9))
+	if speed > 15.0 and action.hero().global_position.distance_to(at) < 20.0: slowmo(0.4)
+
+## A beat of slow motion for big moments (real seconds, whatever the time scale).
+func slowmo(secs: float) -> void:
+	if Engine.time_scale < 1.0: return
+	Engine.time_scale = 0.35
+	get_tree().create_timer(secs, true, false, true).timeout.connect(func(): Engine.time_scale = 1.0)
 
 func _shake(at: Vector3, amount: float) -> void:
 	var h: Node3D = action.hero()
@@ -201,6 +211,7 @@ func explode(n: Node3D) -> void:
 	var hop := create_tween(); hop.tween_property(n, "position:y", y0 + 1.4, 0.25).set_ease(Tween.EASE_OUT); hop.parallel().tween_property(n, "rotation:z", tilt, 0.25)
 	hop.tween_property(n, "position:y", y0, 0.3).set_ease(Tween.EASE_IN)
 	_shake(at, 1.0)
+	if action.hero().global_position.distance_to(at) < 30.0: slowmo(0.6)
 	action.blown(n, at)
 
 func tick(dt: float) -> void:

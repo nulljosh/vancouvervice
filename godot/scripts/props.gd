@@ -18,6 +18,53 @@ var font: Font
 static func at(lat: float, lon: float) -> Vector3:
 	return Vector3((lon + 123.1187) * 72614.0, 0, -(lat - 49.2833) * 111200.0)
 
+## Traffic signals on two corners of every intersection (one green, one red) and hydrants along the curbs.
+## Signals come from the GPS graph: any node where three or more streets meet. All MultiMeshes, a few draw calls.
+func furniture(astar: AStar2D, city: Node) -> void:
+	var poles := []; var arms := []; var heads := []; var lamps := []; var seen := {}
+	for id in astar.get_point_ids():
+		var cn := astar.get_point_connections(id)
+		if cn.size() < 3: continue
+		var c: Vector2 = astar.get_point_position(id); var g := Vector2i(floori(c.x / 30.0), floori(c.y / 30.0))
+		if seen.has(g): continue
+		seen[g] = true
+		var a: Vector2 = (astar.get_point_position(cn[0]) - c).normalized(); var b: Vector2 = (astar.get_point_position(cn[1]) - c).normalized()
+		if a.dot(b) < -0.8: b = (astar.get_point_position(cn[2]) - c).normalized()
+		var d := (a + b).normalized()
+		for k in 2:
+			var sgn := 1.0 if k == 0 else -1.0; var at := Vector2.INF
+			for r in [9.0, 7.0]:
+				if not city.blocked(c + d * r * sgn): at = c + d * r * sgn; break
+			if at == Vector2.INF: continue
+			var to := (c - at).normalized(); var yaw := atan2(-to.y, to.x); var bs := Basis(Vector3.UP, yaw)
+			var p3 := Vector3(at.x, 0, at.y); var t3 := Vector3(to.x, 0, to.y)
+			poles.append(Transform3D(Basis(), p3 + Vector3(0, 2.7, 0)))
+			arms.append(Transform3D(bs, p3 + t3 * 1.9 + Vector3(0, 5.2, 0)))
+			heads.append(Transform3D(bs, p3 + t3 * 3.6 + Vector3(0, 4.75, 0)))
+			lamps.append([Transform3D(bs, p3 + t3 * 3.6 + Vector3(0, 4.55 if k == 0 else 4.95, 0)), Color(0.2, 1.0, 0.45) if k == 0 else Color(1.0, 0.18, 0.12)])
+	var hyd := []
+	for q in city.kerb_pts:
+		if hash(Vector2i(roundi(q.x), roundi(q.y))) % 29 == 7 and not city.blocked(q): hyd.append(Transform3D(Basis(), Vector3(q.x, 0.36, q.y)))
+	var pm := CylinderMesh.new(); pm.top_radius = 0.08; pm.bottom_radius = 0.11; pm.height = 5.4; pm.radial_segments = 6; pm.rings = 1; pm.material = _mat(Color("#2b2e33"))
+	var am := BoxMesh.new(); am.size = Vector3(3.8, 0.12, 0.12); am.material = pm.material
+	var hm := BoxMesh.new(); hm.size = Vector3(0.34, 0.95, 0.34); hm.material = _mat(Color("#1d1f22"))
+	var lm := SphereMesh.new(); lm.radius = 0.12; lm.height = 0.24; lm.radial_segments = 8; lm.rings = 4
+	var lmat := StandardMaterial3D.new(); lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; lmat.vertex_color_use_as_albedo = true; lm.material = lmat
+	var ym := CylinderMesh.new(); ym.top_radius = 0.13; ym.bottom_radius = 0.17; ym.height = 0.72; ym.radial_segments = 8; ym.rings = 1; ym.material = _mat(Color("#b3262a"))
+	for set in [[pm, poles], [am, arms], [hm, heads], [ym, hyd]]: _mm(set[0], set[1])
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = lm; mm.instance_count = lamps.size()
+	for i in lamps.size(): mm.set_instance_transform(i, lamps[i][0]); mm.set_instance_color(i, lamps[i][1])
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	signals = poles.size(); hydrants = hyd.size()
+	print("props ", signals, " signal poles, ", hydrants, " hydrants")
+
+var signals := 0
+var hydrants := 0
+func _mm(mesh: Mesh, xf: Array) -> void:
+	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = xf.size()
+	for i in xf.size(): mm.set_instance_transform(i, xf[i])
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
+
 func build(city: Node) -> void:
 	var cells := {}  # Vector2i -> {trees: [], lamps: []}
 	var i := 0

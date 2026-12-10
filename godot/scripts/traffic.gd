@@ -35,19 +35,29 @@ func rail(c: Dictionary) -> Vector2:
 func _dir(c: Dictionary) -> Vector2: return (_pos(c.b) - _pos(c.a)).normalized()
 
 ## The next node after cur, coming from prev: mostly straight on, sometimes a turn, a U-turn only at a dead end.
-func _next(prev: int, cur: int) -> int:
+## A fleeing car (flee) picks whichever way takes it furthest from you.
+func _next(prev: int, cur: int, flee := false) -> int:
 	var g := _g(); var come := (_pos(cur) - _pos(prev)).normalized(); var best := prev; var bw := -INF
+	var me: Vector2 = action.here(); var away: Vector2 = (_pos(cur) - me).normalized()
 	for n in g.get_point_connections(cur):
 		if n == prev or g.is_point_disabled(n): continue
-		var w := come.dot((_pos(n) - _pos(cur)).normalized()) + randf() * 1.6
+		var dn := (_pos(n) - _pos(cur)).normalized()
+		var w: float = come.dot(dn) * 0.5 + away.dot(dn) * 2.0 + randf() * 0.6 if flee else come.dot(dn) + randf() * 1.6
 		if w > bw: bw = w; best = n
 	return best
 
-func spawn(at_id: int) -> void:
+## A mission car that runs from you: spawned on the road nearest p, fast, never despawned, steering away from you.
+func flee(p: Vector2) -> Dictionary:
+	var c := spawn(_g().get_closest_point(p))
+	if c.is_empty(): return c
+	c.flee = true; c.cruise = 11.5; c.c = _next(c.a, c.b, true)
+	return c
+
+func spawn(at_id: int) -> Dictionary:
 	var g := _g(); var outs: Array = []
 	for n in g.get_point_connections(at_id):
 		if not g.is_point_disabled(n): outs.append(n)
-	if outs.is_empty(): return
+	if outs.is_empty(): return {}
 	var b: int = outs[randi() % outs.size()]
 	var n := Node3D.new(); add_child(n)
 	var roll := randf(); var kind := "taxi" if roll < 0.14 else ("van" if roll < 0.26 else "sedan")
@@ -62,6 +72,7 @@ func spawn(at_id: int) -> void:
 	var p := rail(c); var d := _dir(c)
 	c.h = atan2(-d.x, -d.y); n.global_position = Vector3(p.x, 0.0, p.y); n.rotation.y = c.h
 	cars.append(c)
+	return c
 
 ## Up to n new cars on the streets 70 to 170 m from p.
 func populate(p: Vector2, n: int) -> void:
@@ -96,17 +107,21 @@ func tick(dt: float) -> void:
 	if _spawn_t <= 0.0:
 		_spawn_t = 0.5
 		for c in cars.duplicate():
-			if Vector2(c.node.global_position.x, c.node.global_position.z).distance_to(me) > NEAR: c.node.queue_free(); cars.erase(c)
+			if not c.get("flee", false) and Vector2(c.node.global_position.x, c.node.global_position.z).distance_to(me) > NEAR: c.node.queue_free(); cars.erase(c)
 		populate(me, 2)
 	for c in cars: _step(c, dt)
 
 func _step(c: Dictionary, dt: float) -> void:
 	var g := _g(); var pa := _pos(c.a); var pb := _pos(c.b); var L := maxf(0.1, pa.distance_to(pb)); var d := (pb - pa) / L
 	var p := rail(c)
-	var want: float = c.cruise
+	var want: float = c.cruise; var flee: bool = c.get("flee", false)
+	if flee:
+		if action.D.hp(c.node) < 55.0: want *= 0.75  # smoking: it's slowing down
+		var gap: float = p.distance_to(action.here())
+		if gap > 80.0: want *= 0.5  # he thinks he's lost you: eases off, so the chase stays on
 	if c.c >= 0 and c.c != c.a:  # slow for a corner coming up
 		var turn := absf(d.angle_to((_pos(c.c) - pb).normalized()))
-		if turn > 0.6 and (1.0 - c.t) * L < 16.0: want = minf(want, 5.0)
+		if turn > 0.6 and (1.0 - c.t) * L < 16.0: want = minf(want, 7.0 if flee else 5.0)
 	var a: Array = ahead(p, d, 16.0, c)
 	if a[0] < INF: want = minf(want, maxf(0.0, (a[0] - 6.0) * 1.2))
 	c.wait -= dt
@@ -116,14 +131,14 @@ func _step(c: Dictionary, dt: float) -> void:
 	if c.v < 0.3 and a[0] < 10.0:
 		c.blocked_t += dt
 		if a[1] and c.blocked_t > 1.5: _honk(c)
-		if c.blocked_t > 5.0: var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
+		if c.blocked_t > (1.5 if flee else 5.0): var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
 	else: c.blocked_t = 0.0
 	c.honk_t -= dt
 	c.t += c.v * dt / L; c.moved += c.v * dt
 	while c.t >= 1.0:  # on to the next piece of road
 		var over: float = (c.t - 1.0) * L
-		var nb: int = c.c if c.c >= 0 else _next(c.a, c.b)
-		c.a = c.b; c.b = nb; c.c = _next(c.a, c.b)
+		var nb: int = c.c if c.c >= 0 else _next(c.a, c.b, flee)
+		c.a = c.b; c.b = nb; c.c = _next(c.a, c.b, flee)
 		L = maxf(0.1, _pos(c.a).distance_to(_pos(c.b))); c.t = over / L
 	var q := rail(c); var nd := _dir(c); var n: Node3D = c.node
 	n.global_position = n.global_position.lerp(Vector3(q.x, 0.0, q.y), minf(1.0, 12.0 * dt))  # smooths the step where two road pieces meet
@@ -143,6 +158,7 @@ func hits(from: Vector2, p: Vector2, h: float) -> bool:
 		var along := absf(rel.dot(f)); var side := absf(rel.dot(_right(f)))
 		var lim_a := LONG * (0.5 + 0.5 * absf(cos(angle_difference(h, c.h)))) + 0.4  # end on: 4.4 m; side on: about half
 		if along < lim_a and side < 1.9:
+			if c.get("flee", false): c.v *= 0.6; last = c; return true  # rammed while running: it loses speed, keeps going
 			if c.wait < -2.0: c.wait = 2.0  # one 2 s stop per bump, not a fresh one every frame you lean on it
 			c.v = minf(c.v, 1.0); _honk(c); last = c
 			return true
@@ -157,11 +173,12 @@ func nearest(p: Vector3, r: float):
 	return best
 
 ## Pull the driver out: the car leaves traffic and is yours; the driver runs for it.
-func take(c: Dictionary) -> Node3D:
+var last_ped = null  # the driver take() pulled out
+func take(c: Dictionary, role := "") -> Node3D:
 	cars.erase(c)
 	var n: Node3D = c.node; var f := Vector2(-sin(c.h), -cos(c.h)); var side := _right(f) * -2.2  # driver's door, the left side
 	var at := Vector2(n.global_position.x, n.global_position.z) + side
-	var ped: Dictionary = action.add_ped(at)
+	var ped: Dictionary = action.add_ped(at, role); last_ped = ped
 	ped.dir = (side + f * 0.5).normalized(); ped.speed = 4.5
 	var ap: AnimationPlayer = ped.anim
 	if ap and ap.has_animation("Run_02"): ap.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; ap.play("Run_02")

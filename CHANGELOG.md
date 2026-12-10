@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.11.0
+Busier, tougher streets. Twice as many cars parked along the kerbs in every colour, more people out walking in their own colours, and traffic lights and fire hydrants on the corners.
+The police have teeth now. More cruisers the more stars you have (up to four), roadblocks across the road ahead at four stars, and from three stars they shoot at you. Stars only count down once no cruiser is near, and they flash while they do. Bodies add up: one star for the first, more as the count climbs. Stealing a car gives one star, not one each time.
+Missions fight back. Targets shoot at you once you get close, and Dad's Hard Drive and Genius Bar both end in a car chase: ram or shoot the getaway car until it smokes, then its driver comes out shooting. If your mission car gets totalled, the mission starts over with a fresh one.
+The camera leans into turns, pulls back at speed, slows time for a big crash or explosion, and swings round you when you pass a mission. Tree tops fade out early so the car camera doesn't drive through them. Sliding past a parked car scrapes it instead of crashing.
+
 ## 2.10.0
 Cars crash now. Hit something hard and both cars crumple where they touched, with sparks, glass and a crunch; the car you hit gets knocked across the road and its driver bails. Keep it up and your car starts smoking, catches fire and blows up a few seconds later. Wrecks stay where they land, burnt black.
 Guns got better too: rounds stop at walls and leave holes, ping off cars and damage them (shoot one enough and it goes up), the camera kicks with each shot, and you have a 12-round magazine with R to reload.
