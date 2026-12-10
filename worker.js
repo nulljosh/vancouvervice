@@ -6,9 +6,29 @@ export default {
       if (req.headers.get("Upgrade") !== "websocket") return new Response("websocket only", { status: 426 });
       return env.WORLD.get(env.WORLD.idFromName("vancouver")).fetch(req);
     }
+    // The native game in the browser (/native/): its engine and data files are over the 25 MB asset cap, so they
+    // ship as numbered 20 MB parts and get stitched back into one stream here.
+    const big = url.pathname.match(/^\/native\/(index\.(?:wasm|pck))$/);
+    if (big) return stitch(env, url, big[1]);
     return env.ASSETS.fetch(req);
   },
 };
+
+async function stitch(env, url, name) {
+  const parts = [];
+  for (let i = 0; ; i++) {
+    const r = await env.ASSETS.fetch(new URL(`/native/${name}.part${i}`, url));
+    if (!r.ok) break;
+    parts.push(r);
+  }
+  if (!parts.length) return new Response("not found", { status: 404 });
+  const size = parts.reduce((n, r) => n + Number(r.headers.get("content-length") || 0), 0);
+  const { readable, writable } = new TransformStream();
+  (async () => { for (const r of parts) await r.body.pipeTo(writable, { preventClose: true }); await writable.close(); })();
+  const h = { "content-type": name.endsWith(".wasm") ? "application/wasm" : "application/octet-stream", "cache-control": "public, max-age=3600" };
+  if (size) h["content-length"] = String(size);
+  return new Response(readable, { headers: h });
+}
 
 export class World {
   constructor(state) { this.state = state; }
