@@ -1563,7 +1563,7 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 			stop.call(); A.auto.throttle = 0.0
 			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
 			check.call(state == "play" and f > 200, "after the pass the game keeps running (%s, %d physics frames in 6 s)" % [state, f])
-			check.call(d > 2.0, "%s can still %s after the pass (%.0f m)" % [who, "drive" if A.car else "walk", d])
+			check.call(d > 2.0, "%s can still %s after the pass (%.0f m%s)" % [who, "drive" if A.car else "walk", d, (", engine %.0f, v %.1f, ahead %s" % [A.D.engine(A.car), A.car_v, str(A.traffic.ahead(A.here(), Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0))]) if A.car else ""])
 			check.call(A.step().is_empty() and A.objective() == "MISSION PASSED" and A.mission.get("markers", []).is_empty(), "the passed mission leaves no step or marker behind")
 			check.call(A.next_for(who) == "", "%s has no next mission yet (next_for is empty)" % who)
 			save_game(); continue_game()
