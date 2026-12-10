@@ -619,7 +619,7 @@ func use(quick := false) -> void:
 			h._play("walk")
 			var tw := create_tween(); tw.tween_property(h, "global_position", out + Vector3(0, 0.2, 0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			await tw.finished
-			entering = false
+			entering = false; auto.erase("use")  # a scripted press made while he climbed out is stale: it would put him straight back in
 		h.global_position = out + Vector3(0, 0.2, 0); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3  # world and cars
 		return
 	if entering: return
@@ -635,6 +635,7 @@ func use(quick := false) -> void:
 		best = traffic.take(tc); cars.append(best)
 	if best == null: return
 	await _get_in(h, best)
+	auto.erase("use")  # a scripted press made during the climb-in is stale: it would pull him straight back out
 	if not is_instance_valid(best) or D.wrecked(best): h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3; return  # it blew up as he got in: he's still on foot
 	car = best; car_h = best.rotation.y; car_v = 0.0
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
