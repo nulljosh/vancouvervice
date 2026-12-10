@@ -8,7 +8,7 @@ const url = process.argv[3] || 'https://vancouvervice.jaybulb.com/native/';
 mkdirSync(out, { recursive: true });
 // WEB_ENGINE=webkit plays it as an iPhone (Safari's engine); the default is desktop Chromium.
 const wk = process.env.WEB_ENGINE === 'webkit';
-const browser = wk ? await webkit.launch() : await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = wk ? await webkit.launch() : await chromium.launch({ args: process.platform === 'darwin' ? ['--ignore-gpu-blocklist'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });  // Mac runners have a GPU
 // Every run records a video of the page (boot, title, a minute of play) next to the screenshots.
 const ctx = wk ? await browser.newContext({ ...devices['iPhone 15 Pro'], recordVideo: { dir: out, size: { width: 393, height: 852 } } })
   : await browser.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir: out, size: { width: 1280, height: 720 } } });

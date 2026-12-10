@@ -2,24 +2,22 @@ name: Web proof
 # The live landing page and the browser game, checked from outside: Chromium, WebKit as an iPhone,
 # and Mobile Safari on a real iPhone simulator. Screenshots and a video as artifacts.
 # Its own workflow so a push to godot/ never cancels it mid-run.
+# Run by tools/web_deploy.sh right after a deploy (the live site is deployed from a Mac, not CI).
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths: ['site/**', 'worker.js', '.github/workflows/webproof.yml', 'tests/native_web.mjs']
 concurrency:
   group: webproof
   cancel-in-progress: false
 jobs:
   web:
-    runs-on: ubuntu-latest
+    runs-on: macos-15  # a real GPU: smooth video, and WebKit here is Safari's engine on Metal
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps chromium webkit
-      - run: node tests/native_web.mjs out-web || true
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install chromium webkit
+      - run: node tests/native_web.mjs out-web/desktop || true
       - run: WEB_ENGINE=webkit node tests/native_web.mjs out-web/iphone
       - uses: actions/upload-artifact@v4
         if: always()
