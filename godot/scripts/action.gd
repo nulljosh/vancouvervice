@@ -397,7 +397,7 @@ void fragment() {
 """
 func _die() -> void:
 	if car: use()
-	var quick: bool = main.qa != "" and Engine.get_write_movie_path() == ""
+	var quick: bool = main.qa != "" and not (Engine.get_write_movie_path() != "" and "--demo" in OS.get_cmdline_user_args())  # the checklist QA respawns at once (its next checks run on the next frames); filmed demos play the fall
 	if death_fx == null:
 		death_fx = CanvasLayer.new(); death_fx.layer = 5; add_child(death_fx)
 		var r := ColorRect.new(); r.set_anchors_preset(Control.PRESET_FULL_RECT); r.mouse_filter = Control.MOUSE_FILTER_IGNORE

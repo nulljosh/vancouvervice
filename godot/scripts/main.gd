@@ -1204,6 +1204,14 @@ func _grab() -> void:
 
 ## --demo: Dad's whole first mission, played by script for the QA video. Runs, shoots, jacks the car, drives to
 ## Granville Pawn, takes out the two thieves, drives the drive home. Prints PASS/FAIL like the normal QA.
+func car_near_dbg(m: Dictionary) -> Node3D:
+	var best = m.get("car") if m.get("car") != null and is_instance_valid(m.get("car")) else null
+	if best: return best
+	var bd := INF
+	for c in action.cars:
+		if c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
+	return best
+
 func _demo(dt: float) -> void:
 	qa_t += minf(dt, 0.1)  # the first frame after loading can be seconds long
 	var check := func(ok: bool, what: String):
@@ -1409,8 +1417,10 @@ func _demo(dt: float) -> void:
 	var spree: bool = m.get("id", "") == "dads_drive"
 	if int(t / 5.0) != int((t - dt) / 5.0):
 		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d health %.0f" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size(), health])
-		if typ in ["pickup", "walk_to", "kill", "hold"] and absf(player.velocity.length()) < 0.3:  # on foot and not moving: why
+		if typ in ["pickup", "walk_to", "kill", "hold", "steal"] and absf(player.velocity.length()) < 0.3:  # on foot and not moving: why
 			print("  on foot: car %s goal %s %.1f m, physics %s, entering %s, visible %s" % [A.car != null, A.goal().round(), A.goal().distance_to(A.here()), player.is_physics_processing(), A.entering, player.visible])
+			var cn: Node3D = car_near_dbg(m)
+			print("  steal: nearest car %s at %.1f m, cars %d, state %s, tut %d, dying %s, time_scale %.2f, fwd %.2f, ui %s" % [cn != null, cn.global_position.distance_to(player.global_position) if cn else -1.0, A.cars.size(), state, tut, A.dying, Engine.time_scale, Input.get_action_strength("forward"), ui.mode])
 		if A.car and absf(A.car_v) < 0.5 and typ == "drive_to":  # stuck: who's around
 			var me2 := Vector2(A.car.global_position.x, A.car.global_position.z)
 			print("  ahead ", A.traffic.ahead(me2, Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0), " stuck ", get_meta("stuck", 0.0), " still ", get_meta("still", 0.0))
