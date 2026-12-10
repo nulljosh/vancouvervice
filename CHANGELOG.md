@@ -2,6 +2,10 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## Unreleased
+New: 6 more kinds of people on the street, 8 in all: a businessman in a suit, a guy in a bomber jacket, an older woman in a long puffer coat, a jogger, a construction worker in a hi-vis vest and a teenager in a cream sweater.
+Fixed: in the scripted mission demos, the hero no longer hops in and out of the same car forever.
+
 ## 2.17.0
 Fixed: cars are solid on foot. You bump into and slide along every car, parked, traffic, police, mission car or wreck, and E is the only way in. Getting out never puts you inside another car or a wall, and walkers turn round at cars instead of walking through them.
 Fixed: the game no longer freezes when you grab the MacBook, Dad's hard drive or Harlan's remote. The spinning pickup kept a looping animation running after it was gone, which locks up release builds.

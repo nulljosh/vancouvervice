@@ -3,7 +3,8 @@ extends Node3D
 ## wanted stars, and the missions (a data table and one step runner, see MISSIONS). main.gd owns flow; this owns everything on the street.
 ## Demo/QA: set `auto` (a Dictionary of fake inputs) to drive it without a keyboard.
 
-const PEDS := ["res://assets/peds/ped_f.glb", "res://assets/peds/ped_m.glb"]  # made for the game (Higgsfield/Meshy), same 24-bone rig as Joshua
+const PEDS := ["res://assets/peds/ped_f.glb", "res://assets/peds/ped_m.glb", "res://assets/peds/ped_b.glb", "res://assets/peds/ped_s.glb", "res://assets/peds/ped_g.glb", "res://assets/peds/ped_j.glb", "res://assets/peds/ped_w.glb", "res://assets/peds/ped_t.glb"]  # made for the game (Higgsfield/Meshy/Rodin), same 24-bone rig as Joshua (tools/transfer_rig.py rigs a bare mesh)
+const PED_TOP := {"ped_f": "yellow", "ped_m": "grey", "ped_b": "olive"}  # the top ped.gdshader recolours per walker; the rest keep their own clothes
 const ANIMS := "res://assets/joshua.glb"   # peds borrow his walk, run and fall clips
 const CAR := "res://assets/sedan.glb"
 const CAR_SCALE := 2.4
@@ -138,12 +139,12 @@ func paint(n: Node3D, col: Color) -> void:
 
 ## Every pedestrian model shares one texture: shift the shirt to a random colour so the street isn't all one outfit.
 const PED_SHADER := preload("res://scripts/ped.gdshader")
-func _dress(n: Node3D, hue: float, grey_top: bool) -> void:
+func _dress(n: Node3D, hue: float, top: String) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		for i in mi.mesh.get_surface_count():
 			var bm = mi.mesh.surface_get_material(i)
 			if bm is BaseMaterial3D and bm.albedo_texture:
-				var sm := ShaderMaterial.new(); sm.shader = PED_SHADER; sm.set_shader_parameter("tex", bm.albedo_texture); sm.set_shader_parameter("hue", hue); sm.set_shader_parameter("grey_top", grey_top)
+				var sm := ShaderMaterial.new(); sm.shader = PED_SHADER; sm.set_shader_parameter("tex", bm.albedo_texture); sm.set_shader_parameter("hue", hue); sm.set_shader_parameter("grey_top", top == "grey"); sm.set_shader_parameter("olive_top", top == "olive"); sm.set_shader_parameter("plain", top == "")
 				sm.set_shader_parameter("dark", randf() < 0.3); mi.set_surface_override_material(i, sm)
 
 ## Makes two base walkers read as a crowd: build (tall, short, broad, slight), and what they carry. Umbrellas
@@ -187,7 +188,7 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 		if ap.has_animation_library(""): ap.remove_animation_library("")
 		ap.add_animation_library("", _lib)
 		if ap.has_animation("Casual_Walk"): ap.get_animation("Casual_Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Casual_Walk"); ap.seek(randf() * 1.0, true)
-	_dress(n, randf(), PEDS[pick].ends_with("ped_m.glb"))  # (the shader also drops the metallic the export leaves on)
+	_dress(n, randf(), PED_TOP.get(PEDS[pick].get_file().get_basename(), ""))  # (the shader also drops the metallic the export leaves on)
 	_kit(n)
 	var p := {"node": n, "anim": ap, "dir": d, "speed": 1.2 + randf() * 0.4, "dead": false, "t": 0.0, "role": role}
 	if role == "thief":

@@ -5,6 +5,8 @@ uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float hue = 0.0;
 uniform bool dark = false;
 uniform bool grey_top = false;  // ped_m: recolour the unsaturated mid greys instead of the yellow
+uniform bool olive_top = false;  // ped_b: recolour the olive bomber jacket
+uniform bool plain = false;  // a walker in its own clothes: no recolour, just the matte finish
 
 vec3 rgb2hsv(vec3 c) {
 	vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -22,7 +24,10 @@ void fragment() {
 	vec4 c = texture(tex, UV);
 	vec3 h = rgb2hsv(c.rgb);
 	float top; vec3 n;
-	if (grey_top) {
+	if (olive_top) {
+		top = smoothstep(0.15, 0.17, h.x) * (1.0 - smoothstep(0.30, 0.33, h.x)) * smoothstep(0.18, 0.28, h.y) * smoothstep(0.12, 0.2, h.z);
+		n = vec3(hue, 0.55, h.z * 1.05);
+	} else if (grey_top) {
 		top = (1.0 - smoothstep(0.08, 0.16, h.y)) * smoothstep(0.3, 0.4, h.z) * (1.0 - smoothstep(0.78, 0.86, h.z));
 		n = vec3(hue, 0.5, h.z * 0.95);
 	} else {
@@ -30,6 +35,7 @@ void fragment() {
 		n = vec3(fract(h.x + hue), h.y * 0.9, h.z * 0.92);
 	}
 	if (dark) { n.y *= 0.3; n.z *= 0.4; }
+	if (plain) top = 0.0;
 	ALBEDO = mix(c.rgb, hsv2rgb(n), top);
 	ROUGHNESS = 0.85;
 }

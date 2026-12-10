@@ -49,6 +49,13 @@ OpenStreetMap extracts for `city.html`: `downtown.json`, `vancouver.json`, `kits
 3. Decimate in headless Blender: `/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/decimate.py -- in.glb out.glb 3000`. Weld first, or the per-triangle UV islands block every collapse.
 4. `npx @gltf-transform/cli optimize out.glb final.glb --simplify false --compress draco --texture-compress webp --texture-size 1024`.
 
+## A new walker for 3 credits
+
+1. A full-body A-pose image on white (Higgsfield `gpt_image_2_6`, 0.75 credits).
+2. Hyper3D Rodin Gen-2.5 Fast image to 3D, `ta_pose`, tier Low, Shaded, 10K triangles (3 credits). Meshy rigged is 35.
+3. Rig it free: `Blender -b --factory-startup --python tools/transfer_rig.py -- godot/assets/peds/ped_b.glb mesh.glb godot/assets/peds/ped_x.glb` (ped_f as donor for women). It copies the donor's skin weights onto the mesh by nearest surface, moves Rodin's emission colour to base colour, and asserts a bent knee moves the shin and not the head.
+4. Add it to `action.PEDS` (and `PED_TOP` only if `ped.gdshader` should recolour its top).
+
 ## Giving a body Joshua's moves
 
 1. Strip the old skeleton: `Blender -b --factory-startup --python tools/strip-rig.py -- in.glb plain.glb`.
