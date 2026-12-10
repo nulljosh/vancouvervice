@@ -3,7 +3,8 @@ extends Control
 ## map data); the radar is a round window onto it that turns with the camera, the big map (M, or Map in the pause menu)
 ## is the same texture flat, north up, with wheel zoom and drag. Overlays: you, the objective, cops and targets.
 
-const MPP := 2.5                       # metres per map pixel
+const MPP := 2.5                       # metres per map pixel (more on big maps, so the texture stays under 8192 px)
+var mpp := MPP
 const LAND := Color("#2a2f35")
 const WATER := Color("#3c6f96")
 const PARK := Color("#3f6b45")
@@ -59,8 +60,8 @@ func build(data: Dictionary, host: Node) -> void:
 	for r in data.get("roads", []):
 		for q in r.p: lo = lo.min(Vector2(q[0], q[1])); hi = hi.max(Vector2(q[0], q[1]))
 	lo -= Vector2(300, 300); hi += Vector2(300, 300)
-	origin = lo; size_px = Vector2i(ceili((hi.x - lo.x) / MPP), ceili((hi.y - lo.y) / MPP))
-	size_px = size_px.min(Vector2i(8192, 8192))
+	mpp = maxf(MPP, maxf(hi.x - lo.x, hi.y - lo.y) / 8000.0)
+	origin = lo; size_px = Vector2i(ceili((hi.x - lo.x) / mpp), ceili((hi.y - lo.y) / mpp))
 	var vp := SubViewport.new(); vp.size = size_px; vp.disable_3d = true; vp.transparent_bg = false
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(vp)
 	var bg := ColorRect.new(); bg.color = LAND; bg.size = Vector2(size_px); vp.add_child(bg)
@@ -70,14 +71,14 @@ func build(data: Dictionary, host: Node) -> void:
 	tex = vp.get_texture()
 	_graph(data.get("roads", []))
 	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = SHADER
-	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("map_m", Vector2(size_px) * MPP)
+	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("map_m", Vector2(size_px) * mpp)
 	disc = ColorRect.new(); disc.material = mat; disc.show_behind_parent = true; disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disc.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(disc)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layout()
 	get_viewport().size_changed.connect(_layout)
 
-func _px(x: float, z: float) -> Vector2: return (Vector2(x, z) - origin) / MPP
+func _px(x: float, z: float) -> Vector2: return (Vector2(x, z) - origin) / mpp
 
 ## Water, parks and building footprints as one triangle mesh: each polygon triangulated once, invalid ones skipped.
 func _fills(data: Dictionary) -> ArrayMesh:
@@ -103,7 +104,7 @@ func _roads(n: Node2D, roads: Array) -> void:
 			if (w >= 15.0) != major: continue
 			var pts := PackedVector2Array()
 			for q in r.p: pts.append(_px(q[0], q[1]))
-			if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / MPP, 1.6), true)
+			if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / mpp, 1.6), true)
 
 ## Streets as a graph: OSM roads share their junction points, so equal coordinates join up. Pieces through buildings are left out.
 func _graph(roads: Array) -> void:
@@ -233,7 +234,7 @@ func _process(dt: float) -> void:
 	if _route_t <= 0.0: _route_t = 1.0; update_route()
 	var A = main.action; var here: Vector2 = A.here() if A else Vector2.ZERO
 	var c := here + (pan if full else Vector2.ZERO)
-	mat.set_shader_parameter("center", (c - origin) / (Vector2(size_px) * MPP))
+	mat.set_shader_parameter("center", (c - origin) / (Vector2(size_px) * mpp))
 	mat.set_shader_parameter("round_rect", not full)
 	if full:
 		mat.set_shader_parameter("rot", 0.0); mat.set_shader_parameter("view_m", Vector2(zoom, zoom * size.y / size.x))
@@ -247,7 +248,8 @@ func _to_screen(p: Vector2, here: Vector2) -> Vector2:
 	if full:
 		var view := Vector2(zoom, zoom * size.y / size.x)
 		return size * 0.5 + (p - here - pan) / view * size
-	var span: float = mat.get_shader_parameter("view_m").x
+	var vm = mat.get_shader_parameter("view_m")
+	var span: float = vm.x if vm != null else 300.0  # (the first draw after a map handoff can beat _process to it)
 	var d := (p - here).rotated(main.player.yaw) / span * size.x
 	if d.length() > size.x * 0.45: d = d.normalized() * size.x * 0.45
 	return size * 0.5 + d

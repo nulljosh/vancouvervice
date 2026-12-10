@@ -2,6 +2,13 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.13.0
+Drive out of downtown and keep going: the whole Lower Mainland is in the game. Leave the edge of the map and you're on Highway 1 and the big roads at half scale, from the North Shore to Chilliwack; drive into a town and it loads around you, same car, same speed. Twenty towns: Brookswood, Langley City, Fort Langley, Walnut Grove, Surrey, Cloverdale, White Rock, Metrotown, New Westminster, Richmond and Steveston, Lonsdale, Ambleside, Port Moody, Ladner, Maple Ridge, Abbotsford, Mission, Chilliwack and Harrison Hot Springs. The game remembers which town you saved in.
+Getting in and out of a car is animated: he walks to the door, gets in, and steps back out when you leave.
+Switching characters flies the camera up over the city and down to the next one.
+You can't walk through people any more: you bump them, and if you're running they stagger back and turn to look at you.
+Fixed: the website trailer and recorded QA videos now get their cut points (movie mode was never detected).
+
 ## 2.12.0
 Music. An original score in the GTA spirit: a laid-back driving loop in cars, a darker loop on missions, and police-chase music that builds a layer at a time with each wanted star.
 Dying has a screen now: slow motion, the city drains to grey and CANUCKED comes up before you wake at VGH.

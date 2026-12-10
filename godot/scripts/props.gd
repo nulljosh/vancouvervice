@@ -88,7 +88,8 @@ func build(city: Node) -> void:
 		_multi(trunk, c.trees, 1.3, true, k); _multi(crown, c.trees, 3.2, true, k, true)
 		_multi(pole, c.lamps, 3.0, false, k); _multi(head, c.lamps, 6.0, false, k)
 		n += c.trees.size() + c.lamps.size()
-	_landmarks(); _mountains(); _sky_life()
+	if city.origin.is_equal_approx(Vector2(49.2833, -123.1187)): _landmarks()  # downtown's towers sit in downtown's coordinates
+	_mountains(); _sky_life()
 	font = load("res://assets/Anton.woff2")
 	for i2 in 36:
 		var l := Label3D.new(); l.font = font; l.font_size = 72; l.pixel_size = 0.011; l.outline_size = 18; l.outline_modulate = Color(0, 0, 0, 0.9)

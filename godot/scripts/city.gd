@@ -43,6 +43,9 @@ func clear() -> void:
 func build(d: Dictionary) -> void:
 	clear()
 	if d.has("origin"): origin = Vector2(d.origin[0], d.origin[1])
+	span = 10000.0
+	for r in d.get("roads", []):
+		for q in r.p: span = maxf(span, maxf(absf(q[0]), absf(q[1])))
 	_wall_mat = ShaderMaterial.new(); _wall_mat.shader = load("res://scripts/building.gdshader")
 	_flat_mat = StandardMaterial3D.new(); _flat_mat.vertex_color_use_as_albedo = true; _flat_mat.vertex_color_is_srgb = true
 	_flat_mat.roughness = 0.92; _flat_mat.metallic_specular = 0.2
@@ -57,8 +60,10 @@ func build(d: Dictionary) -> void:
 func _key(x: float, z: float, size: float) -> Vector2i:
 	return Vector2i(floori(x / size), floori(z / size))
 
+var span := 10000.0  # furthest road from the origin, in metres: the ground plane covers it
+
 func _ground() -> void:
-	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(20000, 20000)
+	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(1, 1) * maxf(20000.0, span * 2.0 + 4000.0)  # covers the whole map, corridor included
 	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#5c6166"); mat.roughness = 1.0; mat.metallic_specular = 0.1; p.material = mat
 	m.mesh = p; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	var body := StaticBody3D.new(); var s := CollisionShape3D.new(); s.shape = WorldBoundaryShape3D.new(); body.add_child(s); add_child(body)

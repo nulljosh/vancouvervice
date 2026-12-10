@@ -19,7 +19,7 @@ jobs:
       - name: Export
         working-directory: godot
         run: |
-          mkdir -p data export/windows export/linux && cp ../site/data/downtown.json data/
+          mkdir -p export/windows export/linux && python3 ../tools/godot_data.py
           ../godot-bin --headless --import . || true
           ../godot-bin --headless --export-release "macOS" export/VancouverVice-mac.zip
           ../godot-bin --headless --export-release "Windows" export/windows/VancouverVice.exe

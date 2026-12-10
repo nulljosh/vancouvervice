@@ -146,6 +146,7 @@ func burst(at: Vector3, col: Color, n: int, speed: float, life: float, size: flo
 
 ## Two cars meet: crunch, sparks and glass where they touch, and a jolt for the camera.
 func crunch(at: Vector3, speed: float) -> void:
+	if speed > 12.0: action.main.mark("crash")
 	crash_snd.global_position = at; crash_snd.volume_db = linear_to_db(clampf(speed / 18.0, 0.35, 1.3)); crash_snd.pitch_scale = randf_range(0.9, 1.1); crash_snd.play()
 	burst(at, Color(1.0, 0.8, 0.4), 14, 7.0, 0.35, 0.08)
 	burst(at, Color(0.8, 0.9, 1.0, 0.9), int(clampf(speed, 6.0, 24.0)), 4.5, 0.9, 0.07)
@@ -194,7 +195,7 @@ func _hole(at: Vector3, normal: Vector3) -> void:
 ## Up it goes: a fireball, smoke, debris, a flash and a boom; it hops and lands charred. Anyone close gets hurt.
 func explode(n: Node3D) -> void:
 	if wrecked(n): return
-	n.set_meta("wreck", true); n.set_meta("hp", 0.0); burning.erase(n)
+	n.set_meta("wreck", true); n.set_meta("hp", 0.0); burning.erase(n); action.main.mark("boom")
 	for k in ["smoke", "fire"]:
 		if n.has_meta(k) and is_instance_valid(n.get_meta(k)): (n.get_meta(k) as Node).queue_free()
 		n.remove_meta(k)

@@ -4,6 +4,9 @@ Every area is a real-streets map built from OpenStreetMap: `python3 tools/osm.py
 
 Real building footprints come from Overture Maps: after the OSM export run `uvx --with duckdb python tools/overture.py --area <name>`. Without them, suburbs (`SUBURB` in `city.html`) fill every residential lot with a house, a gable roof and a yard, and grow firs. Town centres and downtowns keep the extruded towers.
 
+## In the native game (Godot)
+The Godot build drives across all of it. `python3 tools/godot_data.py` copies every town here except Kitsilano (already inside downtown's map) and Victoria (over the water) into `godot/data`, along with the corridor that joins them, and writes `areas.json`. Leaving a town's edge loads the corridor at the same latitude and longitude; driving into a town's box on the corridor loads the town. `tools/corridor_links.py` adds the roads the corridor's big-road filter misses into White Rock, Richmond and Steveston, Abbotsford and Harrison. QA: `--demo --as Joshua --drive-to <area>` (see `godot/CLAUDE.md`).
+
 ## Order
 We take one area to A+ before starting the next: real street names, every landmark, the right kind of houses and trees, the mountains where they really are, signs on the real shops, screenshots checked against photos.
 

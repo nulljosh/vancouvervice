@@ -5,21 +5,28 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 
 ## Scripts (godot/scripts)
 - `main.gd`: root. Flow states (`boot`, `intro`, `title`, `play`, `pause`, `map`), sky, sun and fog, the `HEROES` table, input actions, saves and settings, the title fly-over camera, and the QA harness (`_qa`, `_demo`).
-- `city.gd`: turns `data/downtown.json` into ground, water, parks, lots, roads with sidewalks and paint, and chunked building meshes with collision. Answers `blocked(p)`, `street(p)`, `open_spot(p)`, `road_points_near(p, r)`.
+- `city.gd`: turns an area's map (`data/<area>.json`) into ground, water, parks, lots, roads with sidewalks and paint, and chunked building meshes with collision. Answers `blocked(p)`, `street(p)`, `open_spot(p)`, `road_points_near(p, r)`.
 - `building.gdshader`: procedural facades (windows, shopfronts, cornices) from world position. No textures.
 - `props.gd`: MultiMesh trees and lamps, landmarks (Harbour Centre, Canada Place, BC Place, Science World), North Shore mountains, real shop signs from `pois`, clouds and gulls. `props.at(lat, lon)` converts to map metres.
 - `action.gd`: everything on the street. Pedestrians, parked cars, driving, pistol, wanted stars, VPD cruisers, and the missions: a `MISSIONS` data table and one step runner (`run_mission`, `_mission`, `_enter`). The `auto` dict fakes input for the demo.
 - `damage.gd`: car damage (per-car hp, mesh dents, smoke, fire, explosions, knocked cars sliding) and bullet impacts. `action.shot_ray()` finds what a round hits: ped, car or world (physics ray).
+- Walking into a pedestrian bumps them (`action._bump`): you can't pass through, running knocks them back. Getting in and out of a car is animated (`_get_in`, the exit in `use()`), and Tab switching flies the camera up, across and down (`main.switch_to`). All three skip their waits in headless QA.
 - `ped.gdshader`: walker clothes. Recolours ped_f's yellow jacket or ped_m's grey hoodie per walker; `action._dress()` sets it.
 - `player.gd`: the hero CharacterBody3D. Camera rig (SpringArm), `wear()` a GLB, foot grounding, arm fix, pistol on the hand bone. Static helpers `curb()` and `face_open()`.
 - `aim.gd`: SkeletonModifier3D that lays a two-handed pistol stance over any clip.
-- `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader.
+- `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader; metres per pixel grow on big maps (the corridor) to stay under 8192 px.
 - `ui.gd`: CanvasLayer for loading card, opening, title, pause, settings and HUD labels. Holds the COMIC ink shader.
 - `audio.gd`: Master, Music and SFX buses, title theme, rain bed, footsteps, gulls, UI clicks, and the score (`_score`): cruise in cars, mission loop, chase stems by stars. Music comes from `tools/make_music.py` (see `docs/MUSIC.md`).
 - `engine_pick.gd`: autoload. Hands off to the Unreal app on Apple Silicon with 16 GB if it is installed. Skipped with `-- --engine=godot` or `--qa`.
 
+## The Lower Mainland (areas and handoff)
+- Every town is its own map in `data/` (`python3 tools/godot_data.py` copies them from `site/data/` and writes `data/areas.json`: origin, scale and road bounds of each). `corridor` is Highway 1 and the big roads from the North Shore to Chilliwack at half scale; `tools/corridor_links.py` adds the roads into White Rock, Richmond, Abbotsford and Harrison.
+- `main._edge()`: drive past a town's road bounds and `_handoff()` writes `user://handoff.json` (area, lat, lon, heading, speed, car kind, hero, cash, stars) and reloads the scene; the corridor hands you into any town whose box (150 m inset) you drive into. `_from_handoff()` puts you back in the same car on the nearest road. A mission keeps you in town. The save remembers the area. Story missions run downtown only for now.
+- Downtown landmarks (Harbour Centre, Canada Place...) only build when the origin is downtown's.
+- Each map's coordinates are local to its own `origin` (and `scale`); convert between maps with `main.to_latlon()` and `main.from_latlon()`, never the downtown formula below.
+
 ## Conventions
-- Map coords: metres, +x east, +z south, origin 49.2833, -123.1187. `x = (lon + 123.1187) * 72614`, `z = -(lat - 49.2833) * 111200`. 2D positions are `Vector2(x, z)`.
+- Map coords (downtown): metres, +x east, +z south, origin 49.2833, -123.1187. `x = (lon + 123.1187) * 72614`, `z = -(lat - 49.2833) * 111200`. 2D positions are `Vector2(x, z)`.
 - Yaw: 0 faces north (-z). Forward is `Vector2(-sin(yaw), -cos(yaw))`. To face direction `d`: `yaw = atan2(-d.x, -d.y)`. Same for `player.yaw`, `action.car_h` and cop headings. Hero GLBs face +z, so `model.rotation.y = yaw + PI + turn`. The sedan's nose points down -X (`CAR_TURN = -PI/2`).
 - `data/downtown.json` (copied from `site/data/`, gitignored): `origin [lat, lon]`; `buildings [{p, h, n}]`; `roads [{p, w, n, k}]` (`k` is the OSM highway kind); `parks`, `water`, `lots` as lists of rings `[[x, z], ...]`; `pois [x, z, kind, name]`; `rail [{p, n}]`; `stations [x, z, name]`.
 - Flat layers sit a few cm apart (`Y_WATER` to `Y_PAINT` in city.gd) so they never z-fight.
@@ -31,6 +38,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - Video off-screen: `~/Library/Caches/GodotQA.app/Contents/MacOS/Godot --path godot --position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. GodotQA.app is `LSUIElement`, so no Dock icon and no focus. Without `--demo` it also writes `out/s_0.png` to `s_7.png`.
 - Full pass with shots, video and an audio check: `sh tools/qa_capture.sh` (or the `/gameqa` skill).
 - New or changed assets: `~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot --import` first.
+- The long drive: `--demo --as Joshua --drive-to brookswood` (any area id) starts in a car downtown and follows the GPS across maps, through every handoff, until it arrives; about 30 minutes headless. Cops and damage are off in this run: it tests the route.
 - Every new feature gets a `check.call(ok, "what")` in `_qa()` or `_demo()`.
 
 ## Build and release

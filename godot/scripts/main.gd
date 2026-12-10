@@ -44,9 +44,10 @@ func _ready() -> void:
 	if not "--qa" in OS.get_cmdline_user_args() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)  # open big; QA runs keep their fixed off-screen 1280x720
 	for a in [["forward", KEY_W], ["back", KEY_S], ["left", KEY_A], ["right", KEY_D], ["run", KEY_SHIFT], ["jump", KEY_SPACE], ["swap", KEY_TAB], ["map", KEY_M], ["look_back", KEY_C], ["aim_toggle", KEY_Q]]:
+		if InputMap.has_action(a[0]): continue  # a scene reload (area handoff) keeps the map
 		InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
 	var args := OS.get_cmdline_user_args(); var i := args.find("--qa")
-	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE)
+	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE); HANDOFF = "user://qa_handoff.json"
 	demo = "--demo" in args
 	var f := FileAccess.get_file_as_string(CFG)
 	if f != "": settings.merge(JSON.parse_string(f), true)
@@ -58,8 +59,9 @@ func _ready() -> void:
 	await get_tree().process_frame; await get_tree().process_frame
 	if qa != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(qa + "_0.png")
-	var path := "res://data/downtown.json"
-	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/downtown.json")
+	_pick_area()
+	var path := "res://data/%s.json" % area
+	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/%s.json" % area)
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
 	var map_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -71,6 +73,7 @@ func _ready() -> void:
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
 	for k in settings: set_setting(k, settings[k], false)
+	if not handoff.is_empty(): _from_handoff(); return
 	_dusk(true); state = "intro"
 	await get_tree().process_frame; await get_tree().process_frame  # let the long post-load frame pass, or the opening's tweens jump to the end
 	if state == "intro": ui.intro()
@@ -109,7 +112,7 @@ func show_title() -> void:
 	ui.title(_save_summary())
 
 func new_game() -> void:
-	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at))
+	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
 	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; action.done = []; _start()
 
 func continue_game() -> void:
@@ -162,8 +165,32 @@ func next_hero() -> String:
 	var ks: Array = HEROES.keys()
 	return ks[(ks.find(who) + 1) % ks.size()]
 
+## The switch: the camera lifts out of the street to the sky over the city, slides across to the next hero and drops
+## down behind him. (Headless QA swaps at once.)
+var switching := false
+func switch_to(name: String) -> void:
+	if switching or state != "play": return
+	if qa != "" and Engine.get_write_movie_path() == "": _become(name); return
+	switching = true; _freeze(true)
+	var cam: Camera3D = get_viewport().get_camera_3d()
+	var from: Transform3D = cam.global_transform if cam else drone.global_transform
+	drone.global_transform = from; drone.current = true
+	var high := 160.0
+	var up := Transform3D(Basis.from_euler(Vector3(-PI / 2 + 0.05, player.yaw, 0)), Vector3(from.origin.x, high, from.origin.z))
+	var tw := create_tween(); tw.tween_property(drone, "global_transform", up, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	_become(name); drone.current = true; _freeze(true)
+	var p := player.global_position
+	var over := Transform3D(Basis.from_euler(Vector3(-PI / 2 + 0.05, player.yaw, 0)), Vector3(p.x, high, p.z))
+	tw = create_tween(); tw.tween_property(drone, "global_transform", over, clampf(from.origin.distance_to(p) / 1500.0, 0.5, 1.4)).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	var behind: Camera3D = player.arm.get_child(0)
+	tw = create_tween(); tw.tween_property(drone, "global_transform", behind.global_transform, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	await tw.finished
+	behind.current = true; _freeze(false); switching = false; mark("switch_" + name)
+
 func _become(name: String, keep := true) -> void:
-	if action and action.car: action.use()  # hop out before swapping
+	if action and action.car: action.use(true)  # hop out before swapping
 	if keep and player: spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	who = name
 	var h: Dictionary = HEROES[name]
@@ -179,7 +206,7 @@ func _become(name: String, keep := true) -> void:
 func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
-	var out := {"who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done}
+	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -213,7 +240,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("map"): open_map(); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed: _grab()
-	elif e.is_action_pressed("swap"): _become(next_hero())
+	elif e.is_action_pressed("swap"): switch_to(next_hero())
 
 var last_street := ""
 
@@ -228,6 +255,7 @@ func _process(dt: float) -> void:
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "W A S D move   Shift run   Q or right-click aim   Click / F shoot   E car   C look back   M map   Tab switch   Esc pause")
 		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
+		_edge(dt)
 	if qa != "": (_demo(dt) if demo else _qa(dt))
 
 ## QA: distance from the nearest drivable centreline.
@@ -351,6 +379,7 @@ func _qa(dt: float) -> void:
 		for i in 4: action._police(1.0)
 		var bv := Vector2(player.global_position.x, player.global_position.z)
 		check.call(action.wanted == 0 and cash == 200 and bv.distance_to(action.VPD) < 150.0, "BOOKED next to a stopped cruiser: VPD on Cambie, -$200 (%.0f m)" % bv.distance_to(action.VPD))
+		_qa_bump(check)
 		_qa_runner(check)
 		_qa_traffic(check)
 		_qa_damage(check)
@@ -372,6 +401,20 @@ func _qa(dt: float) -> void:
 		get_tree().quit(1 if has_meta("failed") else 0)
 
 ## The mission runner's newer steps on a throwaway mission: hold, stars, lose_stars, and a timer that runs out.
+## Walking into people: you can't pass through them; running knocks them back and they stop and turn.
+func _qa_bump(check: Callable) -> void:
+	var A: Node3D = action
+	if A.car: check.call(false, "bump test needs the hero on foot"); return
+	var h: CharacterBody3D = player; var fw := Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var p: Dictionary = A.add_ped(Vector2(h.global_position.x, h.global_position.z) + Vector2(fw.x, fw.z) * 0.3)
+	var n: Node3D = p.node; n.global_position.y = 0.0
+	var before: int = A.bumps
+	h.velocity = fw * 6.0; A._bump(p, n)
+	var gap := Vector2(n.global_position.x - h.global_position.x, n.global_position.z - h.global_position.z).length()
+	check.call(A.bumps == before + 1 and p.get("bump_t", 0.0) > 0.0, "running into a walker bumps them (%d bump, stops %.1f s)" % [A.bumps - before, p.get("bump_t", 0.0)])
+	check.call(gap >= A.BUMP_R - 0.05, "you can't walk through people (%.2f m apart after the bump)" % gap)
+	h.velocity = Vector3.ZERO; p.dead = true; n.visible = false
+
 func _qa_runner(check: Callable) -> void:
 	var A: Node3D = action; var me: Vector2 = A.here()
 	A.run_mission({"title": "QA", "places": {"spot": "here", "far": [me.x + 900.0, me.y]}, "steps": [
@@ -539,6 +582,90 @@ func _qa_police(check: Callable) -> void:
 	check.call(A.wanted == 0, "with nobody chasing, a star fades in 20 s")
 	A.wanted = 0; health = 100.0
 
+# --- the Lower Mainland: one map per area, handed off at the edges ---------------------------------------
+
+## Every area is its own map (godot/data, from tools/godot_data.py): the towns at real scale and Highway 1's corridor
+## at half scale between them, all sharing one compass. Drive off the edge of a town and the corridor loads with you on
+## the same spot, heading and speed; drive into a town's box on the corridor and that town loads. The handoff rides a
+## small file across a scene reload.
+var area := "downtown"
+var areas := {}
+var handoff := {}
+var area_t := 0.0
+var HANDOFF := "user://handoff.json"  # QA runs use their own file
+
+func _pick_area() -> void:
+	var af := "res://data/areas.json"
+	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("data/areas.json")
+	if FileAccess.file_exists(af): areas = JSON.parse_string(FileAccess.get_file_as_string(af))
+	var args := OS.get_cmdline_user_args(); var ai := args.find("--area")
+	if not Engine.has_meta("vv_booted"):  # a fresh launch never resumes a stale handoff (a crash mid-reload)
+		Engine.set_meta("vv_booted", true); DirAccess.remove_absolute(HANDOFF)
+	if FileAccess.file_exists(HANDOFF):
+		handoff = JSON.parse_string(FileAccess.get_file_as_string(HANDOFF)); DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
+	elif ai >= 0 and ai + 1 < args.size(): area = args[ai + 1]
+	elif qa == "" and FileAccess.file_exists(SAVE):
+		var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		if typeof(s) == TYPE_DICTIONARY: area = s.get("area", "downtown")
+	if not areas.has(area): area = "downtown"
+
+func _proj(name: String) -> Array:  # [origin lat, lon, metres per degree east, per degree south, scale]
+	var a: Dictionary = areas[name]; var o: Array = a.origin; var sc: float = a.get("scale", 1.0)
+	return [o[0], o[1], cos(deg_to_rad(o[0])) * 111320.0 * sc, 110540.0 * sc]
+
+## Map metres in this area to (lat, lon), and back for any area.
+func to_latlon(p: Vector2) -> Vector2:
+	var k := _proj(area); return Vector2(k[0] - p.y / k[3], k[1] + p.x / k[2])
+
+func from_latlon(ll: Vector2, name: String) -> Vector2:
+	var k := _proj(name); return Vector2((ll.y - k[1]) * k[2], -(ll.x - k[0]) * k[3])
+
+func _inside(p: Vector2, name: String, inset: float) -> bool:
+	var b: Array = areas[name].bounds
+	return p.x > b[0] + inset and p.x < b[2] - inset and p.y > b[1] + inset and p.y < b[3] - inset
+
+## While driving: past a town's edge you're on the corridor; on the corridor, inside a town's box you're in town.
+func _edge(dt: float) -> void:
+	area_t -= dt
+	if area_t > 0.0 or areas.is_empty() or not action.car: return
+	area_t = 0.25
+	var p: Vector2 = action.here(); var ll := to_latlon(p)
+	if area == "corridor":
+		for a in areas:
+			if a != "corridor" and _inside(from_latlon(ll, a), a, 150.0): _handoff(a, ll); return
+	elif areas.has("corridor") and not _inside(p, area, 40.0):
+		if not action.step().is_empty():  # a mission keeps you in town
+			action.car_v = -action.car_v * 0.3; action._say("STAY IN TOWN", "You're on a job."); return
+		_handoff("corridor", ll)
+
+func _handoff(to: String, ll: Vector2) -> void:
+	var out := {"area": to, "lat": ll.x, "lon": ll.y, "heading": action.car_h, "speed": action.car_v, "kind": action.car.get_meta("kind", "sedan"),
+		"who": who, "cash": cash, "played": played, "health": health, "done": action.done, "wanted": action.wanted,
+		"qa_t": float(handoff.get("qa_t", 0.0)) + demo_t, "qa_failed": has_meta("failed") or handoff.get("qa_failed", false), "from": area}
+	mark("handoff_" + to); print("area handoff ", area, " -> ", to, " at ", ll)
+	var f := FileAccess.open(HANDOFF, FileAccess.WRITE); f.store_string(JSON.stringify(out)); f = null
+	set_process(false); get_tree().reload_current_scene.call_deferred()
+
+## Arriving from another map: same hero, money and stars, in the same kind of car, on the nearest road, same heading.
+func _from_handoff() -> void:
+	who = handoff.who; cash = int(handoff.cash); played = handoff.played; health = handoff.health; action.done = handoff.done
+	var at := from_latlon(Vector2(handoff.lat, handoff.lon), area); var q := at; var bd := INF
+	for r in city.road_points_near(at, 400.0):
+		if r.distance_to(at) < bd: bd = r.distance_to(at); q = r
+	spots.clear(); for h in HEROES: spots[h] = city.open_spot(q)
+	_start(); action.end_mission()
+	var hd: float = handoff.heading; var c: Node3D = action.add_car(q, Vector2(-sin(hd), -cos(hd)), handoff.kind)
+	c.global_position = Vector3(q.x, 0, q.y); c.rotation.y = hd
+	action.drive_now(c, float(handoff.speed)); action.wanted = int(handoff.wanted)
+	player.yaw = hd; player.cam_pivot.global_position = c.global_position + Vector3(0, 1.6, 0)
+	action._say(areas[area].name.to_upper(), "")
+	demo_t = 0.0
+	if handoff.get("qa_failed", false): set_meta("failed", true)
+
+## Trailer cut points: with --write-movie, events print the movie frame they happen on (tools/make_trailer.py reads them).
+func mark(what: String) -> void:
+	if Engine.get_write_movie_path() != "": print("MARK %s %d" % [what, Engine.get_frames_drawn()])
+
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
 	if qa == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
@@ -550,11 +677,21 @@ func _demo(dt: float) -> void:
 	var check := func(ok: bool, what: String):
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
+	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
+		if state == "title" and ui.visible: ui.visible = false; mark("title")
+		if qa_t > 30.0: get_tree().quit(0)
+		return
 	if qa_t < 4.0: return  # let the loading screen and opening play a little
+	if demo_t < 0.0 and not handoff.is_empty(): return  # arriving from another map: _from_handoff sets it up
 	if demo_t < 0.0:
 		var as_who := "Brian"; var ai := OS.get_cmdline_user_args().find("--as")
 		if ai >= 0: as_who = OS.get_cmdline_user_args()[ai + 1]
-		new_game(); _become(as_who); demo_t = 0.0
+		new_game(); _become(as_who); demo_t = 0.0; mark("start_" + as_who)
+		if "--moves" in OS.get_cmdline_user_args(): action.end_mission(); set_meta("moves", 0); print("demo moves"); return
+		if "--drive-to" in OS.get_cmdline_user_args():  # the long drive: straight into a car, no mission
+			action.end_mission(); var me0: Vector2 = action.here(); var c0: Node3D = action.add_car(me0, action.street_dir(me0))
+			c0.global_position = Vector3(me0.x, 0, me0.y); c0.rotation.y = atan2(-action.street_dir(me0).x, -action.street_dir(me0).y); action.drive_now(c0, 0.0)
+			print("demo drive from ", area); return
 		if not "--crash" in OS.get_cmdline_user_args(): action.D.own_scale = 0.0  # mission flow only: the damage model has its own checks
 		var mi := OS.get_cmdline_user_args().find("--mission")
 		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
@@ -564,6 +701,10 @@ func _demo(dt: float) -> void:
 		check.call(who == as_who and (has_meta("crash") or not action.mission.is_empty()), "the mission starts as %s" % as_who)
 		return
 	demo_t += dt
+	if "--nohud" in OS.get_cmdline_user_args():  # trailer footage: no HUD, and no in-game score (the trailer has its own)
+		ui.hud.visible = false; settings.minimap = false
+		if settings.music > 0.0: set_setting("music", 0.0, false)
+	if "--police" in OS.get_cmdline_user_args() and action.car and not has_meta("heat_on"): set_meta("heat_on", true); action.wanted = 4; mark("police")  # trailer: a 4-star chase
 	if has_meta("crash"): _crash_demo(dt, check); return
 	var A: Node3D = action; var m: Dictionary = A.mission; var t := demo_t
 	var aim_at := func(p: Dictionary):
@@ -621,6 +762,8 @@ func _demo(dt: float) -> void:
 			for i in path.size():
 				if path[i].distance_to(me) < b2: b2 = path[i].distance_to(me); k2 = i
 			var k3 := mini(k2 + 1, path.size() - 1); var sd2 := (path[k3] - path[k2]).normalized() if k3 != k2 else Vector2.UP
+			if get_meta("unstick_at", Vector2.INF).distance_to(me) < 20.0: k2 = mini(k2 + 2, path.size() - 2); k3 = k2 + 1; sd2 = (path[k3] - path[k2]).normalized()  # wedged twice in one spot: skip past it
+			set_meta("unstick_at", me)
 			var to2: Vector2 = path[k2] + Vector2(-sd2.y, sd2.x) * A.traffic.LANE
 			A.car.global_position = Vector3(to2.x, 0.0, to2.y); A.car_h = atan2(-sd2.x, -sd2.y); A.car.rotation.y = A.car_h; A.car_v = 0.0
 			set_meta("unstick", get_meta("unstick", 0) + 1); set_meta("prog_t", 0.0); set_meta("stuck", 0.0); print("demo unstick at ", me.round())
@@ -643,6 +786,52 @@ func _demo(dt: float) -> void:
 		return d.length()
 	var stop := func(): Input.action_release("forward"); Input.action_release("run")
 	A.auto.erase("shoot")
+	if has_meta("moves"):  # the little things, on camera: get in a car, drive a bit, get out, shoulder a walker, switch hero
+		var step: int = get_meta("moves"); var fw := Vector2(-sin(player.yaw), -cos(player.yaw))
+		var hp := Vector2(player.global_position.x, player.global_position.z)
+		if step == 0:
+			var side := Vector2(-fw.y, fw.x); var at := hp + side * 3.2 + fw * 1.0
+			var c: Node3D = A.add_car(at, fw); c.global_position = Vector3(at.x, 0, at.y); c.rotation.y = atan2(-fw.x, -fw.y)
+			set_meta("moves", 1); set_meta("mt", t + 1.0); return
+		if t < float(get_meta("mt")): return
+		match step:
+			1: A.use(); set_meta("moves", 2); set_meta("mt", t + 2.5)
+			2: check.call(A.car != null, "walked round and got in the car"); A.auto.throttle = 1.0; A.auto.steer = 0.0; set_meta("moves", 3); set_meta("mt", t + 2.5)
+			3: A.auto.throttle = -1.0; set_meta("moves", 4); set_meta("mt", t + 2.0)
+			4: A.auto.throttle = 0.0; A.use(); set_meta("moves", 5); set_meta("mt", t + 1.5)
+			5:
+				check.call(A.car == null and player.visible, "stepped out of the car")
+				var b0: int = A.bumps; set_meta("b0", b0)
+				var p: Dictionary = A.add_ped(hp + fw * 4.0); p.speed = 0.0
+				Input.action_press("forward"); Input.action_press("run"); set_meta("moves", 6); set_meta("mt", t + 2.0)
+			6:
+				Input.action_release("forward"); Input.action_release("run")
+				check.call(A.bumps > int(get_meta("b0")), "ran into a walker and bumped him (%d)" % (A.bumps - int(get_meta("b0"))))
+				switch_to(next_hero()); set_meta("moves", 7); set_meta("mt", t + 4.5)
+			7: check.call(not switching and who != "Joshua", "Tab flew the camera over to " + who); switch_to(next_hero()); set_meta("moves", 8); set_meta("mt", t + 4.5)
+			8: print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
+		return
+	var di := OS.get_cmdline_user_args().find("--drive-to")
+	if di >= 0:  # drive across the Lower Mainland: follow the GPS toward the destination, off the map's edge if need be
+		var dest: String = OS.get_cmdline_user_args()[di + 1]
+		A.D.own_scale = 0.0; A.wanted = 0; health = 100.0  # the route is under test, not the bodywork or the cops (each map's damage model starts fresh)
+		if not A.car or not areas.has(dest):
+			check.call(false, "lost the car in %s at %s" % [area, A.here().round()]); print("QA FAILED"); get_tree().quit(1); return
+		var goal: Vector2 = Vector2.ZERO if area == dest else from_latlon(Vector2(areas[dest].origin[0], areas[dest].origin[1]), area)
+		var me: Vector2 = A.here()
+		var path: PackedVector2Array = get_meta("path", PackedVector2Array())
+		if area != dest and path.size() > 0 and me.distance_to(path[path.size() - 1]) < 30.0: steer_to.call(goal, 100.0, 14.0)  # the roads end: drive on, off the edge
+		else: follow.call(goal)
+		if int(t / 10.0) != int((t - dt) / 10.0): print("drive %s %.0fs at %s %.0f m to go, v %.1f" % [area, t, me.round(), me.distance_to(goal), A.car_v])
+		if area == dest and me.distance_to(goal) < 150.0:
+			var total: float = float(handoff.get("qa_t", 0.0)) + t
+			check.call(handoff.get("from", "") != "" and handoff.get("from", "") != dest, "arrived in %s from %s by road" % [areas[dest].name, handoff.get("from", "?")])
+			check.call(true, "drove to %s in %.0f s of game time" % [areas[dest].name, total])
+			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
+		elif t > 3000.0:
+			check.call(false, "still %.0f m from %s after 3000 s in %s" % [me.distance_to(goal), areas[dest].name, area])
+			print("QA FAILED"); get_tree().quit(1)
+		return
 	var st: Dictionary = A.step(); var typ: String = "passed" if m.get("passed", false) else st.get("type", "")
 	var seen: Array = get_meta("seen", [])
 	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)

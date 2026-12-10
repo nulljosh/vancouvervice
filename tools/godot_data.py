@@ -1,0 +1,30 @@
+#!/usr/bin/env python3
+"""Copy the map areas the Godot game uses from site/data into godot/data, and write godot/data/areas.json.
+
+areas.json lists each area's origin, scale and bounds (map metres, from its roads), so the game can tell which map a
+latitude and longitude falls in when you drive off the edge of one (see area handoff in godot/scripts/main.gd).
+The towns are real scale; the corridor that links them is the big roads at half scale.
+"""
+import json, os, shutil
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+SRC = os.path.join(ROOT, "site/data"); DST = os.path.join(ROOT, "godot/data")
+NAMES = {"downtown": "Downtown Vancouver", "corridor": "Highway 1", "brookswood": "Brookswood", "langley": "Langley City",
+         "fortlangley": "Fort Langley", "walnutgrove": "Walnut Grove", "surrey": "Surrey City Centre", "cloverdale": "Cloverdale",
+         "whiterock": "White Rock", "metrotown": "Metrotown", "newwest": "New Westminster", "steveston": "Steveston",
+         "lonsdale": "Lonsdale", "ambleside": "Ambleside", "portmoody": "Port Moody", "ladner": "Ladner",
+         "mapleridge": "Maple Ridge", "abbotsford": "Abbotsford", "mission": "Mission", "chilliwack": "Chilliwack",
+         "harrison": "Harrison Hot Springs"}
+AREAS = list(NAMES)  # every town you can drive to (Kitsilano is already inside downtown's map; Victoria is over the water)
+
+os.makedirs(DST, exist_ok=True)
+index = {}
+for a in AREAS:
+    d = json.load(open(os.path.join(SRC, a + ".json")))
+    pts = [p for r in d.get("roads", []) for p in r["p"]]
+    xs = [p[0] for p in pts]; zs = [p[1] for p in pts]
+    index[a] = {"origin": d.get("origin", [49.2833, -123.1187]), "scale": d.get("scale", 1.0),
+                "bounds": [min(xs), min(zs), max(xs), max(zs)], "name": NAMES[a]}
+    shutil.copyfile(os.path.join(SRC, a + ".json"), os.path.join(DST, a + ".json"))
+json.dump(index, open(os.path.join(DST, "areas.json"), "w"), indent=1)
+print("godot/data:", ", ".join(f"{a} {index[a]['bounds'][2] - index[a]['bounds'][0]:.0f}x{index[a]['bounds'][3] - index[a]['bounds'][1]:.0f} m" for a in AREAS))
