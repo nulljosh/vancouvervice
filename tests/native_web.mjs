@@ -16,6 +16,7 @@ const page = await ctx.newPage();
 const log = [];
 page.on('console', (m) => log.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
+page.on('requestfinished', async (r) => { if (/\/data\/|\.pck/.test(r.url())) log.push(`[net] ${r.url()} ${(await r.response())?.status()}`); });  // which town map it loads
 const t0 = Date.now();
 await page.goto(url, { waitUntil: 'load', timeout: 120000 });
 let booted = false, shot = 0;
@@ -34,7 +35,7 @@ if (booted) {  // play: skip the intro, then walk, sprint and look around for a 
 }
 writeFileSync(`${out}/console.txt`, log.join('\n'));
 const secs = Math.round((Date.now() - t0) / 1000);
-console.log(log.filter((l) => /city built|boot |ERROR|error|Aborted/.test(l)).slice(0, 40).join('\n'));
+console.log(log.filter((l) => /\[net\]|city built|boot |ERROR|error|Aborted/.test(l)).slice(0, 40).join('\n'));
 console.log(booted ? `PASS the web build boots to the intro in ${secs} s` : `FAIL the web build never reached the intro (${secs} s)`);
 const vid = page.video(); await ctx.close(); if (vid) console.log('video', await vid.path());
 await browser.close();
