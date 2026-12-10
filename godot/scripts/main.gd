@@ -61,6 +61,7 @@ func _ready() -> void:
 		InputMap.add_action(a[0]); var ev := InputEventKey.new(); ev.physical_keycode = a[1]; InputMap.action_add_event(a[0], ev)
 	var args := OS.get_cmdline_user_args(); var i := args.find("--qa")
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE); HANDOFF = "user://qa_handoff.json"
+	if qa != "": seed(hash(" ".join(args)))  # QA plays one fixed world per command line (traffic, parked cars, people): a failure replays the same way
 	demo = "--demo" in args
 	var f := FileAccess.get_file_as_string(CFG)
 	if f != "": settings.merge(JSON.parse_string(f), true)
@@ -1445,6 +1446,9 @@ func _demo(dt: float) -> void:
 			print("  on foot: car %s goal %s %.1f m, physics %s, entering %s, visible %s" % [A.car != null, A.goal().round(), A.goal().distance_to(A.here()), player.is_physics_processing(), A.entering, player.visible])
 			var cn: Node3D = car_near_dbg(m)
 			print("  steal: nearest car %s at %.1f m, cars %d, state %s, tut %d, dying %s, time_scale %.2f, fwd %.2f, ui %s" % [cn != null, cn.global_position.distance_to(player.global_position) if cn else -1.0, A.cars.size(), state, tut, A.dying, Engine.time_scale, Input.get_action_strength("forward"), ui.mode])
+		if typ == "chase" and m.has("target"):
+			var tg: Vector3 = m.target.node.global_position
+			print("  chase: target at %s %.0f m, its v %.1f, mine %.1f" % [Vector2(tg.x, tg.z).round(), Vector2(tg.x, tg.z).distance_to(A.here()), float(m.target.get("v", -1.0)), A.car_v])
 		if A.car and absf(A.car_v) < 0.5 and typ == "drive_to":  # stuck: who's around
 			var me2 := Vector2(A.car.global_position.x, A.car.global_position.z)
 			print("  ahead ", A.traffic.ahead(me2, Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0), " stuck ", get_meta("stuck", 0.0), " still ", get_meta("still", 0.0))

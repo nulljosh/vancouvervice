@@ -36,6 +36,7 @@ var flash: OmniLight3D
 var mission := {}             # def, step, at (named places), markers, thieves, car, prop, left, held, fails, passed
 var banner := ""
 var banner_t := 0.0
+var clock := 0.0              # game seconds (not the wall clock, so a QA run replays the same way)
 var cops: Array = []            # {node, v, h, bar_r, bar_b, siren, t}
 var _lib: AnimationLibrary
 var traffic: Node3D            # traffic.gd: moving cars on the street graph
@@ -682,7 +683,7 @@ func _drive(dt: float) -> void:
 	if eng <= 0.0:
 		thr = 0.0
 		if Engine.get_physics_frames() % 240 == 0: _say("ENGINE DEAD", "Find another car.")
-	elif eng < 40.0: top *= 0.45 + 0.55 * eng / 40.0; thr *= 0.6 + 0.4 * absf(sin(Time.get_ticks_msec() * 0.006))  # it coughs
+	elif eng < 40.0: top *= 0.45 + 0.55 * eng / 40.0; thr *= 0.6 + 0.4 * absf(sin(clock * 6.0))  # it coughs
 	car_v = move_toward(car_v, thr * top if thr != 0.0 else 0.0, (11.0 if thr != 0.0 else 6.0) * dt)
 	car_h += st * clampf(car_v / 6.0, -1.0, 1.0) * 1.9 * dt
 	var fwd := Vector2(-sin(car_h), -cos(car_h))
@@ -694,8 +695,8 @@ func _drive(dt: float) -> void:
 	if traffic.hits(cur, nxt + fwd * signf(car_v) * 0.4, car_h):  # rear-ended or T-boned a car in traffic
 		var tc: Dictionary = traffic.last
 		if tc.get("flee", false):  # the car you're chasing: it crumples and slows, but keeps running until it's smoking
-			if sp > 4.0 and get_meta("ram_t", 0.0) < Time.get_ticks_msec() / 1000.0:
-				_crash(tc.node, bumper, dir3, sp); D.hit(tc.node, bumper, dir3, 12.0); main.mark("ram"); set_meta("ram_t", Time.get_ticks_msec() / 1000.0 + 0.6)
+			if sp > 4.0 and get_meta("ram_t", 0.0) < clock:
+				_crash(tc.node, bumper, dir3, sp); D.hit(tc.node, bumper, dir3, 12.0); main.mark("ram"); set_meta("ram_t", clock + 0.6)
 			car_v *= 0.6
 		elif sp > 5.0:  # a real crash: both crumple, it gets knocked out of its lane and the driver bails
 			_crash(tc.node, bumper, dir3, sp); var n: Node3D = traffic.take(tc); cars.append(n); D.shove(n, fwd * car_v * 0.6)
@@ -1204,7 +1205,7 @@ func status() -> String:
 
 func _physics_process(dt: float) -> void:
 	if main.state != "play" or hero() == null: return
-	cool -= dt; banner_t -= dt
+	cool -= dt; banner_t -= dt; clock += dt
 	_populate(dt); _walk(dt); traffic.tick(dt)
 	if car: _drive(dt)
 	else: _keep_out_of_cars()
