@@ -46,3 +46,7 @@ wet={
 "type": "float",
 "value": 0.0
 }
+sig_clock={
+"type": "float",
+"value": 0.0
+}

@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## Unreleased
 New: 6 more kinds of people on the street, 8 in all: a businessman in a suit, a guy in a bomber jacket, an older woman in a long puffer coat, a jogger, a construction worker in a hi-vis vest and a teenager in a cream sweater.
 New: day and night. A full day passes in 24 minutes: the sun crosses the sky, evening turns orange and then dark, stars come out, street lamps light up and windows glow across the city.
+New: traffic lights that work. Every junction cycles green, amber and red, and traffic stops at the line and queues behind it. You can still run them.
 New: rain. About 40% of the time the sky greys over, the fog closes in and rain falls round you, louder on the street. Your save remembers the time and the weather.
 Fixed: driving into a car parked at an angle is a crash again. At up to 32 degrees the game counted it as a scrape along the side and let you drive straight through its nose.
 Fixed: in the scripted mission demos, the hero no longer hops in and out of the same car forever.

@@ -90,19 +90,19 @@ func populate(p: Vector2, n: int) -> void:
 
 ## Distance to the nearest car or person in the lane ahead of p heading d (INF if clear), and whether it's the hero.
 func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
-	var r := _right(d); var best := INF; var hero := false
-	var check := func(q: Vector2, width: float, is_hero: bool):
+	var r := _right(d); var res := [INF, false, false]  # distance, is it you, is it a car waiting at a light
+	var check := func(q: Vector2, width: float, is_hero: bool, queued := false):
 		var rel := q - p; var f := rel.dot(d)
-		if f > 0.5 and f < reach and absf(rel.dot(r)) < width and f < best: best = f; hero = is_hero
+		if f > 0.5 and f < reach and absf(rel.dot(r)) < width and f < res[0]: res[0] = f; res[1] = is_hero; res[2] = queued
 	for o in cars:
-		if o != skip: check.call(Vector2(o.node.global_position.x, o.node.global_position.z), 1.6, false)
+		if o != skip: check.call(Vector2(o.node.global_position.x, o.node.global_position.z), 1.6, false, o.get("queued", false))
 	for c in action.cops: check.call(Vector2(c.node.global_position.x, c.node.global_position.z), 1.8, false)
 	var mc = action.mission.get("car")
 	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false)
 	for n in action.cars:  # parked and abandoned cars, the hero's included
 		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false)
 	check.call(action.here(), 2.0, true)
-	return [best, hero]
+	return res
 
 ## A car crossing my path at a junction: yield to traffic on my right (the other car then sees me on its left and
 ## goes), so two cars never meet in the middle. Looks 2.5 s ahead for the closest approach between the two.
@@ -145,6 +145,44 @@ func tick(dt: float) -> void:
 		populate(me, 2)
 	for c in cars: _step(c, dt)
 
+## Traffic lights (3.0). Every junction where three or more streets meet runs a 24 s cycle: one axis green 10 s and
+## amber 2 s while the crossing axis is red, then the other way round. The axis is set by the junction's first street;
+## nodes are grouped in 30 m cells like the signal poles (props.furniture), which paint their lamps from the same cycle
+## (signal.gdshader reads the global sig_clock = action.clock), so the lamp you see is the one the cars obey.
+## Cars stop 9 m short on red, and on amber if they can stop in time. Fleeing cars run them; you can too.
+const CYCLE := 24.0
+static func sig_state(off: float, axis: int, t: float) -> int:  # 0 green, 1 amber, 2 red
+	var k := fposmod(t + off, CYCLE)
+	if axis == 0: return 0 if k < 10.0 else (1 if k < 12.0 else 2)
+	return 2 if k < 12.0 else (0 if k < 22.0 else 1)
+static func sig_cell(p: Vector2) -> Vector2i: return Vector2i(floori(p.x / 30.0), floori(p.y / 30.0))
+static func sig_off(p: Vector2) -> float: return float(hash(sig_cell(p)) % 240) / 10.0
+var _cells := {}  # 30 m cell -> its first junction's reference direction, built once like props.furniture's poles
+func sig_ref(id: int):
+	var g := _g()
+	if _cells.is_empty():
+		_cells["built"] = true
+		for j in g.get_point_ids():
+			var cn := g.get_point_connections(j)
+			if cn.size() < 3: continue
+			var cp := g.get_point_position(j); var k := sig_cell(cp)
+			if not _cells.has(k): _cells[k] = (g.get_point_position(cn[0]) - cp).normalized()
+	if g.get_point_connections(id).size() < 3: return null
+	return _cells.get(sig_cell(g.get_point_position(id)))
+## Metres to the stop line of a red (or amber it can stop for) on the next two pieces of road, or INF.
+func red_ahead(c: Dictionary) -> float:
+	var pa := _pos(c.a); var pb := _pos(c.b); var to_go: float = (1.0 - c.t) * pa.distance_to(pb)
+	var legs := [[c.a, c.b, to_go]]
+	if c.c >= 0 and c.c != c.a: legs.append([c.b, c.c, to_go + pb.distance_to(_pos(c.c))])
+	for leg in legs:
+		var ref = sig_ref(leg[1])
+		if ref == null: continue
+		var d: Vector2 = (_pos(leg[1]) - _pos(leg[0])).normalized(); var dist: float = leg[2]
+		var st := sig_state(sig_off(_pos(leg[1])), 0 if absf(d.dot(ref)) > 0.707 else 1, action.clock)
+		if dist > 8.0 and (st == 2 or (st == 1 and dist - 9.0 > c.v * c.v / 12.0)): return dist - 9.0
+		return INF  # the first light ahead is green (or too late to stop): go
+	return INF
+
 func _step(c: Dictionary, dt: float) -> void:
 	var g := _g(); var pa := _pos(c.a); var pb := _pos(c.b); var L := maxf(0.1, pa.distance_to(pb)); var d := (pb - pa) / L
 	var p := rail(c)
@@ -158,12 +196,17 @@ func _step(c: Dictionary, dt: float) -> void:
 		if turn > 0.6 and (1.0 - c.t) * L < 16.0: want = minf(want, 7.0 if flee else 5.0)
 	var a: Array = ahead(p, d, 16.0, c)
 	if a[0] < INF: want = minf(want, maxf(0.0, (a[0] - 6.0) * 1.2))
+	c.queued = false
+	if not flee:
+		var stop := red_ahead(c)
+		if stop < INF: want = minf(want, maxf(0.0, stop * 0.9)); c.queued = c.v < 2.0 and stop < 3.0
+		if a[2] and a[0] < 10.0 and c.v < 2.0: c.queued = true  # in the queue behind it
 	if not flee and _cross(c, p, d): want = minf(want, 0.0 if c.v < 4.0 else c.v * 0.5)
 	c.wait -= dt
 	if c.wait > 0.0: want = 0.0
 	c.v = move_toward(c.v, want, (6.0 if want > c.v else 14.0) * dt)
 	# stuck behind you or a parked car: honk, then turn around
-	if c.v < 0.3 and a[0] < 10.0:
+	if c.v < 0.3 and a[0] < 10.0 and not a[2]:  # (a queue at a light isn't a blockage: no honking, no U-turn)
 		c.blocked_t += dt
 		if a[1] and c.blocked_t > 1.5: _honk(c)
 		if c.blocked_t > (1.5 if flee else 5.0): var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0

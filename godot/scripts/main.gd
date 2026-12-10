@@ -538,6 +538,7 @@ func _physics_process(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if qa != "": _lapse()
+	if action: RenderingServer.global_shader_parameter_set("sig_clock", action.clock)  # signal lamps follow the cycle traffic obeys
 	_dyn_res(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
@@ -745,6 +746,7 @@ func _qa(dt: float) -> void:
 		_qa_loot(check)
 		_qa_runner(check)
 		_qa_traffic(check)
+		_qa_signals(check)
 		_qa_solid(check)
 		_qa_damage(check)
 		_qa_police(check)
@@ -838,6 +840,30 @@ func _qa_runner(check: Callable) -> void:
 	A.end_mission()
 
 ## Traffic, simulated 10 s in fixed steps: cars spawn, drive, stay out of buildings and off each other; E pulls a driver out.
+## Traffic lights: a car on a long approach stops at the stop line on red and drives through on green.
+func _qa_signals(check: Callable) -> void:
+	var A: Node3D = action; var T: Node3D = A.traffic; var g: AStar2D = map.astar
+	var pick := []
+	for id in g.get_point_ids():
+		if T.sig_ref(id) == null: continue
+		for n in g.get_point_connections(id):
+			if g.get_point_position(n).distance_to(g.get_point_position(id)) > 45.0 and g.get_point_connections(n).size() < 3: pick = [n, id]; break
+		if not pick.is_empty(): break
+	if pick.is_empty(): check.call(false, "a junction with a long approach for the signal test"); return
+	T.clear(); var c: Dictionary = T.spawn(pick[0])
+	if c.is_empty(): check.call(false, "a car for the signal test"); return
+	c.a = pick[0]; c.b = pick[1]; c.t = 0.0; c.c = T._next(c.a, c.b); c.v = c.cruise
+	var jp: Vector2 = g.get_point_position(pick[1]); var d: Vector2 = (jp - g.get_point_position(pick[0])).normalized()
+	var ax := 0 if absf(d.dot(T.sig_ref(pick[1]))) > 0.707 else 1; var off: float = T.sig_off(jp); var c0: float = A.clock
+	A.clock = fposmod((12.5 if ax == 0 else 0.5) - off, 24.0) + 240.0  # just turned red for this axis: 11 s of red left
+	for i in 900: T._step(c, 1.0 / 30.0)  # 30 s: long approaches run 150 m (the clock is held, so it stays red)
+	var gap: float = (1.0 - c.t) * g.get_point_position(c.a).distance_to(jp) if c.b == pick[1] else -1.0
+	check.call(c.b == pick[1] and gap > 7.0 and gap < 13.0 and c.v < 0.5, "traffic stops at a red light (%.1f m short of the junction, %d signal poles)" % [gap, props.signals])
+	A.clock = fposmod((1.0 if ax == 0 else 13.0) - off, 24.0) + 240.0  # green
+	for i in 300: T._step(c, 1.0 / 30.0)
+	check.call(not (c.a == pick[0] and c.b == pick[1]), "and drives on when it turns green")
+	A.clock = c0; T.clear()
+
 func _qa_traffic(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; T.clear()
 	for k in ["taxi", "van"]:  # the Meshy bodies load and fit the street: right length, wheels on the ground

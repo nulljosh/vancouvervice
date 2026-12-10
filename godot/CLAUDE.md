@@ -39,6 +39,7 @@ Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design
 ## Test (headless, no window)
 - Logic: `perl -e 'alarm 150; exec @ARGV' ~/Applications/Godot.app/Contents/MacOS/Godot --headless --path godot -- --qa /tmp/x`. Prints `PASS`/`FAIL` lines, `BENCH`, then `QA ALL PASS`. Exit code 1 on any fail.
 - Add `--demo` after the qa path to play the hero's next mission by script (Dad's Hard Drive by default, `--as Joshua` for Genius Bar, `--as Ben` for No Pay, No Door, or `--mission <id>`; add `--crash` for the 30 s crash and gunfire reel). Add `--fixed-fps 60` before `--path` to run it about 10x faster than real time.
+- Traffic lights: `traffic.gd` `sig_state`/`red_ahead` (24 s cycle per junction cell, cars stop 9 m short; fleeing cars run them) and `signal.gdshader` on the props lamps read the same `action.clock` (global `sig_clock`). QA: `_qa_signals`.
 - `traffic.gd`: rail cars on the GPS graph (`map.astar`), so they never touch buildings. `_qa_traffic` checks they move, never overlap and can be carjacked.
 - Video off-screen: `~/Library/Caches/GodotQA.app/Contents/MacOS/Godot --path godot --position 20000,20000 --resolution 1280x720 --fixed-fps 30 --write-movie out.avi -- --qa out/s --demo`, then ffmpeg to mp4. GodotQA.app is `LSUIElement`, so no Dock icon and no focus. Without `--demo` it also writes `out/s_0.png` to `s_7.png`.
 - Full pass with shots, video and an audio check: `sh tools/qa_capture.sh` (or the `/gameqa` skill).
