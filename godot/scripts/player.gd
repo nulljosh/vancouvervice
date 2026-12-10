@@ -335,9 +335,9 @@ func _process(dt: float) -> void:
 		yaw -= stick.x * 2.6 * sens * dt; pitch = clamp(pitch - stick.y * 1.8 * sens * dt * (-1.0 if inv else 1.0), -1.1, 0.35); look_t = 0.0
 	look_t += dt
 	aim_t = maxf(0.0, aim_t - dt)
-	if Input.is_action_pressed("shoot") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: aim_t = 2.0  # shooting raises the gun on its own
+	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)): aim_t = 2.0  # shooting raises the gun on its own
 	if driving: aim_lock = false
-	aiming = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and not driving and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED
+	aiming = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and not driving and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false))
 	var back := PI if Input.is_action_pressed("look_back") else 0.0
 	var want_len := 1.9 if aiming else (6.6 + speed_kick * 0.14 if driving else arm_len)  # pulls back as the car speeds up
 	arm.spring_length = lerpf(arm.spring_length, want_len, minf(1.0, 8.0 * dt))

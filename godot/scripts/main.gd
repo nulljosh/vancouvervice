@@ -24,6 +24,7 @@ const CFG := "user://settings.json"
 
 var city: Node3D
 var player: CharacterBody3D
+var touch: Control  # on-screen controls, only on touch devices
 var ui: CanvasLayer
 var audio: Node
 var action: Node3D
@@ -65,6 +66,8 @@ func _ready() -> void:
 	if f != "": settings.merge(JSON.parse_string(f), true)
 	_sky()
 	ui = preload("res://scripts/ui.gd").new(); ui.main = self; add_child(ui)
+	var TouchUI := preload("res://scripts/touch.gd")
+	if TouchUI.wanted(): touch = TouchUI.new(); touch.main = self; var tl := CanvasLayer.new(); tl.layer = 4; add_child(tl); tl.add_child(touch)  # phones and tablets: stick, look drag, buttons
 	audio = preload("res://scripts/audio.gd").new(); audio.main = self; add_child(audio)
 	for k in ["master", "music", "sfx"]: audio.set_volume(k.capitalize() if k != "sfx" else "SFX", settings[k])
 	ui.loading()
@@ -531,6 +534,8 @@ func _qa(dt: float) -> void:
 	var check := func(ok: bool, what: String):
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
+	if touch and at.call(9.5):
+		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0): shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
 	if at.call(8.0):
@@ -1117,7 +1122,7 @@ func _behind_clear() -> float:
 
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
-	if qa == "": Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if qa == "" and touch == null: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 ## --demo: Dad's whole first mission, played by script for the QA video. Runs, shoots, jacks the car, drives to
 ## Granville Pawn, takes out the two thieves, drives the drive home. Prints PASS/FAIL like the normal QA.

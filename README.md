@@ -47,7 +47,7 @@ W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to
 The full plan to 10.0 is in the [roadmap](roadmap.md); every release is in the [changelog](CHANGELOG.md).
 
 ## Build
-The native game runs on Godot: `Godot --path godot`, or `sh tools/godot_app.sh` for the app. Benchmarks and the Unreal plan are in [How it works](docs/ARCHITECTURE.md).
+The native game runs on Godot: `Godot --path godot`, or `sh tools/godot_app.sh` for the app. Benchmarks and the Unreal plan are in [How it works](docs/tech/architecture.md).
 
 ---
-<sub>Apache 2.0 · Map data © OpenStreetMap contributors · People by Microsoft Rocketbox (MIT) · Car by vicent091036 (CC-BY 4.0) · [Privacy](https://vancouvervice.jaybulb.com/privacy.html) · [Changelog](CHANGELOG.md) · [Roadmap](roadmap.md) · [How it works](docs/ARCHITECTURE.md)</sub>
+<sub>Apache 2.0 · Map data © OpenStreetMap contributors · People by Microsoft Rocketbox (MIT) · Car by vicent091036 (CC-BY 4.0) · [Privacy](https://vancouvervice.jaybulb.com/privacy.html) · [Changelog](CHANGELOG.md) · [Roadmap](roadmap.md) · [How it works](docs/tech/architecture.md)</sub>

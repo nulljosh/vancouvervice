@@ -848,7 +848,7 @@ func _cruiser(q: Vector2) -> Dictionary:
 ## their next unfinished one, and switching heroes mid-mission drops it (it starts over next time). Places are named
 ## once, when the mission starts: "home" (the hero's own spawn), "here" (the street spot where you stand),
 ## "down_street" (from home straight down that street to the first building, 60 m or more, else 120 m), or [x, z] in
-## map metres ([x, z, "curb"] puts it on the sidewalk). Step types (the docs/STORY.md vocabulary):
+## map metres ([x, z, "curb"] puts it on the sidewalk). Step types (the docs/design/story.md vocabulary):
 ##   steal       you're in a car ("this": true means it has to be the mission car)
 ##   drive_to    within r of at, slower than "slow" m/s if given
 ##   walk_to     on foot within r of at
@@ -1150,7 +1150,7 @@ func _physics_process(dt: float) -> void:
 		reload_t -= dt
 		if reload_t <= 0.0: ammo = mag(); owned[weapon] = ammo
 	if Input.is_action_just_pressed("reload"): reload()
-	if Input.is_action_pressed("shoot") and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or auto.get("shoot", false): shoot()
+	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)) or auto.get("shoot", false): shoot()
 	if auto.get("use", false): auto.erase("use"); use()
 	_police(dt)
 	_mission(dt)

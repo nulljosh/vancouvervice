@@ -1,7 +1,7 @@
 # Vancouver Vice, Godot build
 
 Godot 4.7, Mobile renderer, GL fallback. `main.tscn` is one Node3D running `main.gd`; every other node is built in code at runtime.
-Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. Missions to build: `docs/STORY.md`.
+Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design/style.md`. Missions to build: `docs/design/story.md`.
 
 ## Scripts (godot/scripts)
 - `main.gd`: root. Flow states (`boot`, `intro`, `title`, `play`, `pause`, `map`), sky, sun and fog, the `HEROES` table, input actions, saves and settings, the title fly-over camera, and the QA harness (`_qa`, `_demo`).
@@ -14,10 +14,11 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - `loot.gd`: pickups on the sidewalks, one spot per 180 m square from `city.kerb_pts`: food (+40 health, only when hurt) and guns (`action.give_weapon`). Nodes stream in within 260 m; taken spots come back after 90 s (food) or 180 s (guns). Guns are the `action.WEAPONS` table (`pick_weapon`, `next_weapon`, `_blast` for the launcher). Stamina lives on `player.gd` (`stamina_tick`).
 - `ped.gdshader`: walker clothes. Recolours ped_f's yellow jacket or ped_m's grey hoodie per walker; `action._dress()` sets it.
 - `player.gd`: the hero CharacterBody3D. Camera rig (SpringArm), `wear()` a GLB, foot grounding, arm fix, pistol on the hand bone. Static helpers `curb()` and `face_open()`.
+- `touch.gd`: phone and tablet controls (floating stick, drag to look, FIRE/JUMP/AIM/CAR/RUN/SWAP/MAP/pause buttons). Only on mobile, phone browsers or `--touch`; sets `Engine` meta `touch`, which stands in for mouse capture in the shoot and aim gates.
 - `aim.gd`: SkeletonModifier3D that lays a two-handed pistol stance over any clip.
 - `minimap.gd`: radar and full map (M). Map rasterised once in a SubViewport, shown through a shader; metres per pixel grow on big maps (the corridor) to stay under 8192 px.
 - `ui.gd`: CanvasLayer for loading card, opening, title, pause, settings and HUD labels. Holds the COMIC ink shader.
-- `audio.gd`: Master, Music and SFX buses, title theme, rain bed, footsteps, gulls, UI clicks, and the score (`_score`): cruise in cars, mission loop, chase stems by stars. Music comes from `tools/make_music.py` (see `docs/MUSIC.md`).
+- `audio.gd`: Master, Music and SFX buses, title theme, rain bed, footsteps, gulls, UI clicks, and the score (`_score`): cruise in cars, mission loop, chase stems by stars. Music comes from `tools/make_music.py` (see `docs/design/music.md`).
 - `engine_pick.gd`: autoload. Hands off to the Unreal app on Apple Silicon with 16 GB if it is installed. Skipped with `-- --engine=godot` or `--qa`.
 
 ## The Lower Mainland (areas and handoff)

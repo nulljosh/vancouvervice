@@ -29,3 +29,7 @@ rendering_device/fallback_to_opengl3=true
 
 [autoload]
 EnginePick="*res://scripts/engine_pick.gd"
+
+[debug]
+
+file_logging/enable_file_logging=true

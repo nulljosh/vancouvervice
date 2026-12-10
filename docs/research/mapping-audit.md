@@ -7,7 +7,7 @@ Read-only audit of `site/data/*.json` (and `godot/data/areas.json` for the hando
 1. **Overture footprints and heights for every town, not just two.** Only Brookswood and Ambleside have `"footprints":"overture"`. Every other town has 43 to 99 percent of its buildings on the 9 m fallback, and most suburbs are thin on houses.
 2. **Fill the biggest coverage holes**: Richmond Centre, Burnaby (Brentwood and Lougheed), Coquitlam Centre, South Surrey (Morgan Crossing and Grandview), Tsawwassen, Lynn Valley and Deep Cove. The last four have no corridor road within 1.5 km, so the player sees nothing at all there.
 3. **Keep OSM multipolygon buildings.** `tools/osm.py` only turns relations into water, so big relation-mapped buildings are dropped. Metropolis at Metrotown, the region's biggest mall, has no footprint in the Metrotown map.
-4. **Terrain.** Every map is flat. The North Shore slopes, Burnaby Mountain, Queen Elizabeth Park and the Fraser valley walls are missing. This is the largest visual gap (see docs/research-mapping.md, rank 1).
+4. **Terrain.** Every map is flat. The North Shore slopes, Burnaby Mountain, Queen Elizabeth Park and the Fraser valley walls are missing. This is the largest visual gap (see docs/research/mapping.md, rank 1).
 5. **Schools, named parks and Fernridge in Brookswood (and every town).** School grounds are not exported at all, park rings carry no names, and the Brookswood box stops at 32 Ave, so Fernridge is cut off.
 
 ## 1. Coverage

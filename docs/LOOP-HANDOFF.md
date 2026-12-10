@@ -15,7 +15,7 @@ The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and 
 
 ## Earlier (v2.7.0)
 - Two heroes on Tab: Joshua (downtown) and Dad (Brian, Kitsilano). Walk, run, jump, shoot, steal and drive cars, wanted stars, VPD cruisers that chase.
-- Missions are data in `action.MISSIONS` run by one step runner: Genius Bar (Joshua, Apple Store), Dad's Hard Drive (Dad) and No Pay, No Door (Ben, the work van). No crypto anywhere: Joshua asked for it gone. Story for the rest is in `docs/STORY.md`.
+- Missions are data in `action.MISSIONS` run by one step runner: Genius Bar (Joshua, Apple Store), Dad's Hard Drive (Dad) and No Pay, No Door (Ben, the work van). No crypto anywhere: Joshua asked for it gone. Story for the rest is in `docs/design/story.md`.
 - Traffic (`traffic.gd`): 14 rail cars on the GPS graph near the player, queueing, honking, U-turns when blocked, carjack on E.
 - City: buildings with interior-mapped windows, brick, frames, corner shading and tower names; leafy trees (some cherry blossom) from `foliage.gdshader`; cloud sky from `sky.gdshader`; tonemap white 2.0 for the Mobile renderer.
 - HUD: radar, full map on M with GPS, objective, banners, stars, cash, health.

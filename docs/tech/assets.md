@@ -1,6 +1,6 @@
 # Assets
 
-Everything the web game loads, where it lives and where it came from. Paths are under `site/`. Keep a model under about 300 KB and 12k triangles unless there is only one of it on screen; shrink textures to 1024 px. Graphics cost goes in `docs/BENCHMARK.md` (`node tests/gfxbench.mjs`).
+Everything the web game loads, where it lives and where it came from. Paths are under `site/`. Keep a model under about 300 KB and 12k triangles unless there is only one of it on screen; shrink textures to 1024 px. Graphics cost goes in `docs/tech/benchmark.md` (`node tests/gfxbench.mjs`).
 
 ## Models (`models/`)
 
@@ -36,7 +36,7 @@ Photo textures, 1024 px JPEG, each one tile of 160 by 160 world units (four floo
 
 ## Maps (`data/`)
 
-OpenStreetMap extracts for `city.html`: `downtown.json`, `vancouver.json`, `kits.json`, `victoria.json`, `langley.json`, `harrison.json`. The main game's map is the 16 by 18 block grid `vanMap` in `js/data.js`; `docs/LANDMARKS.md` maps every landmark to its cell.
+OpenStreetMap extracts for `city.html`: `downtown.json`, `vancouver.json`, `kits.json`, `victoria.json`, `langley.json`, `harrison.json`. The main game's map is the 16 by 18 block grid `vanMap` in `js/data.js`; `docs/design/landmarks.md` maps every landmark to its cell.
 
 ## Art (`img/`, `docs/img/`)
 

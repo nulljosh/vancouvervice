@@ -23,12 +23,12 @@ From game studio practice (the technical design doc and onboarding pack): a targ
 | Run, test, deploy commands for the whole repo | root `CLAUDE.md` |
 | Repo rules that apply everywhere (icons, satire, native shells, secrets, changelog) | root `CLAUDE.md`, once |
 | Godot commands, conventions, budgets, QA gates, release steps | `godot/CLAUDE.md` |
-| Tour of every script and what each function does | `docs/GODOT-ARCHITECTURE.md` |
-| Area handoff internals (`_carry`, `x_*` metas, `_reload_to`) | `docs/GODOT-ARCHITECTURE.md` or `docs/LOWER-MAINLAND.md` |
-| Benchmark history and measured numbers | `docs/BENCHMARK.md` (add a Godot table) |
-| Per-asset recipes (Blender, decimate, rigging) | `docs/ASSETS.md` (add a Godot section) |
+| Tour of every script and what each function does | `docs/tech/godot-architecture.md` |
+| Area handoff internals (`_carry`, `x_*` metas, `_reload_to`) | `docs/tech/godot-architecture.md` or `docs/design/lower-mainland.md` |
+| Benchmark history and measured numbers | `docs/tech/benchmark.md` (add a Godot table) |
+| Per-asset recipes (Blender, decimate, rigging) | `docs/tech/assets.md` (add a Godot section) |
 | Current ship-blockers and loop state | `docs/LOOP-HANDOFF.md` or `roadmap.md` (volatile, changes weekly) |
-| MetaHuman and Unreal crash rules | `docs/UNREAL.md` or a new `unreal/CLAUDE.md` |
+| MetaHuman and Unreal crash rules | `docs/tech/unreal.md` or a new `unreal/CLAUDE.md` |
 | Talk-style preference | root `CLAUDE.md` is fine, or `CLAUDE.local.md` if it should stay out of the public repo |
 
 ## Proposed outline: root CLAUDE.md
@@ -50,7 +50,7 @@ Drop: "Read godot/CLAUDE.md before touching it" (it loads by itself). Move the M
 Target: 60 lines. Hard cap 70.
 
 1. **Shape** (3 lines). Godot 4.7, Mobile renderer, GL fallback, one `main.tscn`, everything built in code. Links to architecture, style, story.
-2. **Scripts** (one line per file, about 18 lines). Name and job only. Function-level detail moves to `docs/GODOT-ARCHITECTURE.md`. Must list every file, including `traffic.gd` and the shaders that are missing today.
+2. **Scripts** (one line per file, about 18 lines). Name and job only. Function-level detail moves to `docs/tech/godot-architecture.md`. Must list every file, including `traffic.gd` and the shaders that are missing today.
 3. **Conventions** (6 lines). Map coords and the conversion rule (`to_latlon`/`from_latlon` for any map but downtown), yaw rule, model facing, the explicit-type rule for Variants, flat layer offsets, QA save path.
 4. **Performance budget** (6 lines). New section, see below.
 5. **Assets** (5 lines). New section, see below.
@@ -69,7 +69,7 @@ Minimum spec is the iMac: 8 GB RAM, Radeon Pro 570 with 4 GB VRAM, macOS 13, Int
 - Triangles on screen: under 1.5 million.
 - Memory: game process under 2.5 GB RAM, so the 8 GB Mac stays usable. VRAM under 2 GB.
 - Loading: boot to title under 20 s, area handoff under 6 s.
-- A change that costs more than 1 ms on the street needs a line in `docs/BENCHMARK.md` saying why it was worth it.
+- A change that costs more than 1 ms on the street needs a line in `docs/tech/benchmark.md` saying why it was worth it.
 
 Today's `BENCH` line prints whole-scene mesh and triangle totals from a headless run. That measures scripts and physics, not the GPU. To check the GPU budget, the off-screen windowed run should print `Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME` and `RENDER_TOTAL_PRIMITIVES_IN_FRAME` at the same fixed spots and FAIL when over.
 
@@ -78,7 +78,7 @@ Today's `BENCH` line prints whole-scene mesh and triangle totals from a headless
 - Hero GLB under 4 MB, textures 2048 px max, one material where possible. Props under 300 KB and 12k triangles, textures 1024 px.
 - No Draco. Weld before decimating.
 - Run `--import` after adding or changing anything in `godot/assets`.
-- Every new asset gets a row in `docs/ASSETS.md` with source and license.
+- Every new asset gets a row in `docs/tech/assets.md` with source and license.
 - Likeness photos and source scans stay out of the repo.
 
 ### QA gate (proposed definition of done)
@@ -100,10 +100,10 @@ Today's `BENCH` line prints whole-scene mesh and triangle totals from a headless
 
 ## Gaps in the current files
 
-1. **No Godot performance budget.** Nothing says what frame time, draw calls, triangles or memory are acceptable on the 8 GB iMac. `docs/BENCHMARK.md` only covers the web build on the M4 in headless Chrome. `BENCH` prints numbers but nothing fails when they get worse.
+1. **No Godot performance budget.** Nothing says what frame time, draw calls, triangles or memory are acceptable on the 8 GB iMac. `docs/tech/benchmark.md` only covers the web build on the M4 in headless Chrome. `BENCH` prints numbers but nothing fails when they get worse.
 2. **No QA gate or definition of done.** The test commands are there, but not what must pass before work is done or before a tag.
 3. **Godot QA doesn't run on pull requests.** `.github/workflows/ci.yml` has no Godot job. Only `release.yml` runs the headless QA, so a broken build is found at tag time.
-4. **Asset rules are web only.** `docs/ASSETS.md` sets limits for `site/` models. Nothing covers `godot/assets`, where `dad.glb` is 11 MB, `ben.glb` 4.9 MB and `dad_normal.png` 5 MB.
+4. **Asset rules are web only.** `docs/tech/assets.md` sets limits for `site/` models. Nothing covers `godot/assets`, where `dad.glb` is 11 MB, `ben.glb` 4.9 MB and `dad_normal.png` 5 MB.
 5. **Script list is stale and misfiled.** `traffic.gd` sits under "Test" instead of "Scripts". `foliage`, `ground`, `sharpen`, `sky` and `water` shaders aren't listed at all.
 6. **Release steps are split and incomplete.** The root file says to update CHANGELOG, roadmap and landing page. The Godot file only says to bump versions and CHANGELOG, so a Godot-only session can miss the landing page and badges.
 7. **Contradiction on memory.** Root says "this 16 GB Mac" (the MetaHuman rule, which is about the M4). The Godot file says "The target Mac has 8 GB". Name the machine each time.
@@ -116,5 +116,5 @@ Today's `BENCH` line prints whole-scene mesh and triangle totals from a headless
 ## Target lengths
 
 - Root `CLAUDE.md`: 25 lines (now 27). It loads in every session, including web and Unreal work, so it should hold only cross-repo facts.
-- `godot/CLAUDE.md`: 60 lines (now 58). It gains budgets, assets, gates and a checklist (about 25 lines) and pays for them by moving the script internals and handoff details to `docs/GODOT-ARCHITECTURE.md` (about 25 lines out).
+- `godot/CLAUDE.md`: 60 lines (now 58). It gains budgets, assets, gates and a checklist (about 25 lines) and pays for them by moving the script internals and handoff details to `docs/tech/godot-architecture.md` (about 25 lines out).
 - Together, a Godot session loads about 85 lines. That is well under Anthropic's 200-line ceiling, and it should stay there.

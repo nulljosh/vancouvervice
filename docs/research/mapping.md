@@ -1,6 +1,6 @@
 # Mapping the real Vancouver in Godot: options and ranking (2026-12-09)
 
-Verified by web search: the 3D Tiles plugin, Google tile terms, Vancouver LiDAR licence. Everything else (Overture, OSM2World, Godot streaming, float precision) is from background knowledge and marked "unverified" where it matters. I did not open the repo tools; docs/research-visuals.md was only skimmed.
+Verified by web search: the 3D Tiles plugin, Google tile terms, Vancouver LiDAR licence. Everything else (Overture, OSM2World, Godot streaming, float precision) is from background knowledge and marked "unverified" where it matters. I did not open the repo tools; docs/research/visuals.md was only skimmed.
 
 ## Short answer
 Keep the OSM-to-JSON approach. It is the right base for an 8 GB iMac, a Pi, web and iOS. Improve the data going in (terrain, roof shapes, Overture heights, lane data), bake meshes offline into chunk files, and replace the scene reload with chunk streaming. Do not build the game on Google 3D Tiles.
@@ -57,7 +57,7 @@ Today each town is a scene reload. That gives a hitch at every handoff and a har
 
 ## What would change the plan
 - If Google gives written permission for offline or cached use in a game, tiles become a far-LOD backdrop (distant skyline), still not street level.
-- If the iMac frame time is GPU-bound at 5K (see the Retina finding in docs/research-visuals.md), fix render scale first; nothing here helps until that is done.
+- If the iMac frame time is GPU-bound at 5K (see the Retina finding in docs/research/visuals.md), fix render scale first; nothing here helps until that is done.
 - If the web export is a hard requirement, drop the threaded loader and design for time-sliced chunk loads from the start.
 - If terrain draping makes road meshes unacceptable (steep streets, intersections), cap slope in the bake and smooth heights along road centrelines.
 - If OSM building coverage in a target town is poor, Overture plus LiDAR-derived footprints matter more than any roof work.
