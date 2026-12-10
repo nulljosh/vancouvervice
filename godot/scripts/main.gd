@@ -1226,6 +1226,41 @@ func _from_handoff() -> void:
 	demo_t = 0.0
 	if handoff.get("qa_failed", false): set_meta("failed", true)
 
+## Trailer footage (--cine): every 7 s the camera takes another angle, like a trailer's second unit. In a car: the game's
+## chase cam, a low tracking shot ahead of the bonnet looking back, a side dolly at wheel height, a high crane. On foot:
+## the game cam, low in front looking up at him, over the shoulder. Each change prints MARK cam, so make_trailer.py
+## never cuts across one. A shot that would sit inside a wall falls back to the game cam.
+var _cine_cam: Camera3D
+var _cine_k := -1
+func _cine(dt: float) -> void:
+	if not player or switching: return
+	if not _cine_cam:
+		_cine_cam = Camera3D.new(); _cine_cam.fov = 52.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
+	var k := int(demo_t / 7.0) % 4
+	var snap := k != _cine_k
+	if snap: _cine_k = k; mark("cam")
+	var A: Node3D = action; var at: Vector3; var fw: Vector3; var want := Vector3.INF; var look: Vector3
+	if A.car:
+		at = A.car.global_position; fw = Vector3(-sin(A.car_h), 0, -cos(A.car_h))
+	else:
+		at = player.global_position; fw = Vector3(-sin(player.yaw), 0, -cos(player.yaw))
+	var rt := Vector3(-fw.z, 0, fw.x)
+	if A.car:
+		match k:
+			1: want = at + fw * 7.0 + rt * 2.6 + Vector3(0, 0.7, 0); look = at + Vector3(0, 0.9, 0)
+			2: want = at + rt * 5.5 + fw * 1.5 + Vector3(0, 1.0, 0); look = at + fw * 1.5 + Vector3(0, 0.8, 0)
+			3: want = at - fw * 9.0 + Vector3(0, 10.0, 0); look = at + fw * 10.0
+	else:
+		match k:
+			1, 3: want = at + fw * 3.2 + rt * 1.0 + Vector3(0, 0.55, 0); look = at + Vector3(0, 1.5, 0)
+			2: want = at - fw * 1.7 + rt * 0.75 + Vector3(0, 1.75, 0); look = at + fw * 12.0 + Vector3(0, 1.4, 0)
+	if want == Vector3.INF or city.blocked(Vector2(want.x, want.z)):
+		var cam: Camera3D = player.arm.get_child(0)
+		if not cam.current and drone and not drone.current: cam.current = true
+		return
+	_cine_cam.global_position = want if snap or not _cine_cam.current else _cine_cam.global_position.lerp(want, 1.0 - exp(-10.0 * dt))
+	_cine_cam.look_at(look, Vector3.UP); _cine_cam.current = true
+
 ## Trailer cut points: with --write-movie, events print the movie frame they happen on (tools/make_trailer.py reads them).
 func mark(what: String) -> void:
 	if Engine.get_write_movie_path() != "": print("MARK %s %d" % [what, Engine.get_frames_drawn()])
@@ -1369,6 +1404,7 @@ func _demo(dt: float) -> void:
 	if "--nohud" in OS.get_cmdline_user_args():  # trailer footage: no HUD, and no in-game score (the trailer has its own)
 		ui.hud.visible = false; settings.minimap = false
 		if settings.music > 0.0: set_setting("music", 0.0, false)
+	if "--cine" in OS.get_cmdline_user_args(): _cine(dt)
 	if "--police" in OS.get_cmdline_user_args() and action.car and not has_meta("heat_on"): set_meta("heat_on", true); action.wanted = 4; mark("police")  # trailer: a 4-star chase
 	if has_meta("crash"): _crash_demo(dt, check); return
 	if "--cross" in OS.get_cmdline_user_args():  # heroes in different towns: Tab loads the other town and back

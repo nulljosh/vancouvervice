@@ -14,11 +14,11 @@ jobs:
       matrix:
         include:
           - { name: flyover, args: "--demo --flyover" }
-          - { name: Joshua, args: "--demo --as Joshua --nohud" }
-          - { name: Brian, args: "--demo --as Brian --nohud --rain" }              # Dad's job in the rain
-          - { name: Ben, args: "--demo --as Ben --nohud --hour 18.8" }             # sunset into dusk
-          - { name: crash, args: "--demo --crash --nohud --hour 21 --rain" }       # night and rain
-          - { name: police, args: "--demo --as Joshua --police --nohud --hour 22" } # a 4-star chase at night
+          - { name: Joshua, args: "--demo --as Joshua --nohud --cine" }
+          - { name: Brian, args: "--demo --as Brian --nohud --cine --rain" }              # Dad's job in the rain
+          - { name: Ben, args: "--demo --as Ben --nohud --cine --hour 18.8" }             # sunset into dusk
+          - { name: crash, args: "--demo --crash --nohud --cine --hour 21 --rain" }       # night and rain
+          - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 22" } # a 4-star chase at night
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4

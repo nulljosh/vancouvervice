@@ -195,6 +195,7 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 		var tag := MeshInstance3D.new(); var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.18; cone.height = 0.35
 		var tm := StandardMaterial3D.new(); tm.albedo_color = Color("#e8343a"); tm.emission_enabled = true; tm.emission = Color("#e8343a"); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		cone.material = tm; tag.mesh = cone; tag.rotation_degrees.x = 180; tag.position.y = 2.25; n.add_child(tag)
+		tag.visible = not "--nohud" in OS.get_cmdline_user_args()
 		p.speed = 0.0
 		if ap and ap.has_animation("Idle"): ap.play("Idle")
 	peds.append(p)
@@ -1138,6 +1139,7 @@ func _marker(at: Vector2, col := Color(1.0, 0.82, 0.2, 0.28)) -> void:
 	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = col; mat.cull_mode = BaseMaterial3D.CULL_DISABLED; cy.material = mat; m.mesh = cy
 	add_child(m); m.global_position = Vector3(at.x, 20.0, at.y); mission.markers = [m]
+	m.visible = not "--nohud" in OS.get_cmdline_user_args()  # trailer footage: no marker beams
 
 func _say(title: String, sub: String) -> void:
 	banner = title + ("\n" + sub if sub != "" else ""); banner_t = 4.0

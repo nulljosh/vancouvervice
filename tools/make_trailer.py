@@ -66,6 +66,8 @@ def shot(i, src, ev, nth, off, dur, text):
     times = M.get(src, {}).get(ev, []) if ev else [0.0]
     t0 = (times[min(nth, len(times) - 1)] if times else 20.0) + off
     t0 = max(0.0, min(t0, length(avi) - dur - 0.1))
+    for c in M.get(src, {}).get("cam", []):  # --cine takes change angle every 7 s: never cut across a change
+        if t0 < c < t0 + dur: t0 = c + 0.05 if c - t0 < dur / 2 else c - dur - 0.05
     out = os.path.join(TMP, f"{i:02d}.mp4")
     vol = "0" if src == "flyover" else "1"
     sh("ffmpeg", "-y", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", avi,

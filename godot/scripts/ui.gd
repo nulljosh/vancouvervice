@@ -307,6 +307,7 @@ func _next_tip(bar: Control) -> void:
 	tw.tween_property(tip, "modulate:a", 1.0, 0.35)
 
 func say(text: String) -> void:
+	if "--nohud" in OS.get_cmdline_user_args(): return  # trailer footage: no radio or pickup toasts
 	toast.text = text; toast.modulate.a = 1
 	create_tween().tween_property(toast, "modulate:a", 0.0, 0.6).set_delay(1.4)
 
