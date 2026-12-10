@@ -612,7 +612,7 @@ func use(quick := false) -> void:
 		var seat: Vector3 = car.global_position + step.normalized() * (step.length() - 1.0)  # the open door, just clear of the body
 		car = null; car_v = 0.0; _car_audio_off()
 		h.driving = false; h.speed_kick = 0.0
-		if not quick and (main.qa == "" or Engine.get_write_movie_path() != ""):  # getting out: the door goes, he steps out of the seat and clear of the car
+		if not quick and (main.qa == "" or (Engine.get_write_movie_path() != "" and main.demo)):  # getting out: the door goes, he steps out of the seat and clear of the car
 			entering = true; _door(seat)
 			h.global_position = Vector3(seat.x, out.y + 0.2, seat.z); h.visible = true
 			var away := out - seat; away.y = 0.0
@@ -658,7 +658,7 @@ func drive_now(c: Node3D, v: float) -> void:
 ## Getting in: he walks round to the driver's door, turns, and drops into the seat (about 0.8 s). Headless QA skips it.
 var entering := false
 func _get_in(h: Node3D, c: Node3D) -> void:
-	if main.qa != "" and Engine.get_write_movie_path() == "": return
+	if main.qa != "" and (Engine.get_write_movie_path() == "" or not main.demo): return  # QA checks need him in the seat at once; only mission films show the climb
 	entering = true
 	h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	var y: float = c.rotation.y; var f := Vector3(-sin(y), 0, -cos(y)); var left := Vector3(-cos(y), 0, sin(y))
