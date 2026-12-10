@@ -12,8 +12,8 @@ varying vec2 info;
 varying vec2 edge;   // UV2: metres along the wall, wall length + 1000 per inside corner (see city.gd)
 void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; info = UV; edge = UV2; }
 
-float h1(float x) { return fract(sin(x * 127.1 + 311.7) * 43758.5453); }
-float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float h1(float x) { float y = fract(x * 0.1031); y *= y + 33.33; y *= y + y; return fract(y); }
+float h2(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }  // sin-free: sin() hash streaks 30+ km out (Langley)
 // Anti-aliased box: 1 inside [a, b], 0 outside, edges softened by the pixel footprint.
 float band(float x, float a, float b, float fw) {
 	return smoothstep(a - fw, a + fw, x) * (1.0 - smoothstep(b - fw, b + fw, x));
