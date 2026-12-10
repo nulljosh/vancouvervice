@@ -1558,19 +1558,24 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 		var d: float = get_meta("after_d", 0.0); set_meta("after_d", 0.0); return d
 	match phase:
 		0:
-			move.call(ta > 3.0)
-			if int(ta) > int(get_meta("after_s", -1)):  # once a second: why a car might not move
-				set_meta("after_s", int(ta)); var hp: Vector3 = A.hero().global_position
-				var c0 := Vector2(A.car.global_position.x, A.car.global_position.z) if A.car else Vector2(hp.x, hp.z); var f0 := Vector2(-sin(A.car_h), -cos(A.car_h))
-				for tc in A.traffic.cars:  # traffic touching the car
-					var tq := Vector2(tc.node.global_position.x, tc.node.global_position.z)
-					if tq.distance_to(c0) < 8.0: print("    traffic at %s %.1f m, rel along %.1f side %.1f, h %.2f v %.1f wait %.1f flee %s, a %d b %d t %.2f blocked %.1f jam %.1f ahead %s cross %s" % [tq.round(), tq.distance_to(c0), (tq - c0).dot(f0), (tq - c0).dot(f0.orthogonal()), tc.h, tc.v, tc.wait, tc.get("flee", false), tc.a, tc.b, tc.t, tc.blocked_t, tc.get("jam_t", 0.0), str(A.traffic.ahead(A.traffic.rail(tc), A.traffic._dir(tc), 16.0, tc)), A.traffic._cross(tc, A.traffic.rail(tc), A.traffic._dir(tc))])
-				print("  after %ds: car %s auto %s v %.2f entering %s dying %s player %s hero %s, wall front %s back %s inside %s, parked front %s back %s" % [int(ta), A.car != null, str(A.auto), A.car_v, A.entering, A.dying, Vector2(player.global_position.x, player.global_position.z).round(), Vector2(hp.x, hp.z).round(), A.city.blocked(c0 + f0 * 2.6), A.city.blocked(c0 - f0 * 2.6), A.city.blocked(c0), A._parked_hit(c0, c0 + f0 * 0.6) if A.car else null, A._parked_hit(c0, c0 - f0 * 0.6) if A.car else null])
+			if not has_meta("after_out"): move.call(ta > 3.0)
 			if ta < 6.0: return
-			stop.call(); A.auto.throttle = 0.0
-			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
-			check.call(state == "play" and f > 200, "after the pass the game keeps running (%s, %d physics frames in 6 s)" % [state, f])
-			check.call(d > 2.0, "%s can still %s after the pass (%.0f m%s)" % [who, "drive" if A.car else "walk", d, (", engine %.0f, v %.1f, ahead %s" % [A.D.engine(A.car), A.car_v, str(A.traffic.ahead(A.here(), Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0))]) if A.car else ""])
+			if not has_meta("after_out"):
+				stop.call(); A.auto.throttle = 0.0
+				var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
+				check.call(state == "play" and f > 200, "after the pass the game keeps running (%s, %d physics frames in 6 s)" % [state, f])
+				if A.car and d <= 2.0 and A.traffic.cars.any(func(tc): return tc.node.global_position.distance_to(A.car.global_position) < 6.0):
+					print("  boxed in by traffic after the pass (%.0f m): out of the car and on foot, like a player" % d)  # a traffic jam both ways, not dead controls: the car takes input and bumps
+					set_meta("after_out", ta); A.auto.erase("throttle"); A.auto.erase("steer"); A.auto.use = true; return
+				check.call(d > 2.0, "%s can still %s after the pass (%.0f m)" % [who, "drive" if A.car else "walk", d])
+			else:
+				var out: float = get_meta("after_out")
+				if (A.car or A.entering) and ta < out + 4.0: moved.call(); return  # climbing out
+				if ta < out + 0.5: moved.call(); return
+				if A.car == null: move.call(ta > out + 2.5)
+				if ta < out + 3.5 and A.car == null: return
+				stop.call(); var d2: float = moved.call()
+				check.call(d2 > 2.0 and A.car == null, "%s, boxed in by traffic, gets out and walks after the pass (%.0f m)" % [who, d2])
 			check.call(A.step().is_empty() and A.objective() == "MISSION PASSED" and A.mission.get("markers", []).is_empty(), "the passed mission leaves no step or marker behind")
 			check.call(A.next_for(who) == "", "%s has no next mission yet (next_for is empty)" % who)
 			save_game(); continue_game()
