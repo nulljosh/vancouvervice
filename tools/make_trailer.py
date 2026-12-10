@@ -61,7 +61,8 @@ def card(text, big=False):
 clips = []
 def shot(i, src, ev, nth, off, dur, text):
     avi = os.path.join(F, src + ".avi")
-    if not os.path.exists(avi): avi = os.path.join(F, "Joshua.avi"); ev = None
+    if not os.path.exists(avi): avi = os.path.join(F, src + ".mp4")  # the Trailer footage workflow uploads mp4
+    if not os.path.exists(avi): avi = os.path.join(F, "Joshua.mp4" if os.path.exists(os.path.join(F, "Joshua.mp4")) else "Joshua.avi"); ev = None
     times = M.get(src, {}).get(ev, []) if ev else [0.0]
     t0 = (times[min(nth, len(times) - 1)] if times else 20.0) + off
     t0 = max(0.0, min(t0, length(avi) - dur - 0.1))
