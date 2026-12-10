@@ -77,7 +77,7 @@ func build(city: Node) -> void:
 		if h % 5 == 0: cells[k].lamps.append(p)
 		elif h % 5 < 4: cells[k].trees.append(p)
 	var trunk := _trunk()
-	var crown := _canopy()
+	var crown := _canopy(); far_crown = _canopy(true)
 	land = city; _wtrunk = trunk; _wcrown = crown; _conifer = _fir(); _wnoise.seed = 7; _wnoise.frequency = 0.08
 	var pole := CylinderMesh.new(); pole.top_radius = 0.06; pole.bottom_radius = 0.09; pole.height = 6.0; pole.radial_segments = 6; pole.rings = 1
 	pole.material = _mat(Color("#2b2e33"))
@@ -109,12 +109,15 @@ static func _near_fade(m: BaseMaterial3D) -> void:
 
 ## A crown of eight lumpy leaf clusters in one mesh, so a MultiMesh draws thousands; foliage.gdshader
 ## makes the leaves (clumps, ragged edges, cherry blossom on some).
-func _canopy() -> ArrayMesh:
+var far_crown: ArrayMesh   # the same crown at a fifth of the triangles, drawn past NEAR_LOD
+const NEAR_LOD := 110.0     # full-detail crowns (and their shadows) only this close; the sun's shadows end at 120 m anyway
+func _canopy(low := false) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var blobs := [[Vector3(0, 1.3, 0), 1.5], [Vector3(1.0, 0.8, 0.35), 1.1], [Vector3(-0.9, 0.9, -0.45), 1.15], [Vector3(0.25, 0.7, -1.05), 1.0],
 		[Vector3(-0.4, 0.75, 0.95), 1.0], [Vector3(-0.3, 2.3, 0.25), 1.0], [Vector3(0.65, 2.0, -0.4), 0.85], [Vector3(0.0, 0.2, 0.0), 1.05]]
 	for b in blobs:
-		var sm := SphereMesh.new(); sm.radius = b[1]; sm.height = b[1] * 1.7; sm.radial_segments = 10; sm.rings = 6
+		if low and b[1] < 1.05: continue  # far away the small clusters vanish into the big ones
+		var sm := SphereMesh.new(); sm.radius = b[1]; sm.height = b[1] * 1.7; sm.radial_segments = 6 if low else 9; sm.rings = 3 if low else 5
 		var a := sm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for i in idx:
 			var j := hash(Vector3i(roundi(v[i].x * 97.0), roundi(v[i].y * 97.0), roundi(v[i].z * 97.0)))  # same jitter on shared seam verts
@@ -145,7 +148,12 @@ func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := f
 		var b := Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3(s, s, s))
 		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + (s - 1.0) * 1.2, p.y) - origin))
 		if tint: mm.set_instance_color(i, Color((h % 20) / 19.0, (h % 13) / 12.0, 0.0))  # foliage.gdshader: r picks cherry, g the green
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = origin; mi.visibility_range_end = SEE; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if vary else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if tint and far_crown:  # a crown: the detailed one up close, the light one beyond, sharing the same instances
+		var mm2 := MultiMesh.new(); mm2.transform_format = MultiMesh.TRANSFORM_3D; mm2.use_colors = true; mm2.mesh = far_crown; mm2.instance_count = pts.size(); mm2.buffer = mm.buffer
+		var far := MultiMeshInstance3D.new(); far.multimesh = mm2; far.position = origin; far.visibility_range_begin = NEAR_LOD; far.visibility_range_end = SEE
+		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = origin; mi.visibility_range_end = NEAR_LOD if tint and far_crown else (220.0 if vary else SEE);  # trunks hide in the crowns past 220 m
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if vary else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 func _solid(mesh: PrimitiveMesh, col: Color, pos: Vector3, emit := 0.0) -> MeshInstance3D:
@@ -280,7 +288,7 @@ func _wood_mm(root: Node3D, mesh: Mesh, pts: Array, y: float, tint: bool) -> voi
 		var s := 0.75 + (h % 100) / 110.0
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3.ONE * s), Vector3(p.x, y * s, p.y) - root.position))
 		if tint: mm.set_instance_color(i, Color(0.2 + (h % 7) / 40.0, (h % 13) / 12.0, 0.0) if mesh == _wcrown else Color.from_hsv(0.29 + (h % 9) / 200.0, 0.55, 0.32 + (h % 11) / 60.0))
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = WOOD_SEE; root.add_child(mi)
+	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = WOOD_SEE; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)  # woods are scenery past the shadow range
 
 ## A Douglas fir: three stacked cones on a short trunk, about 13 m tall at scale 1. Colour comes per tree.
 func _fir() -> ArrayMesh:

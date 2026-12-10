@@ -145,6 +145,32 @@ func _dress(n: Node3D, hue: float, grey_top: bool) -> void:
 				var sm := ShaderMaterial.new(); sm.shader = PED_SHADER; sm.set_shader_parameter("tex", bm.albedo_texture); sm.set_shader_parameter("hue", hue); sm.set_shader_parameter("grey_top", grey_top)
 				sm.set_shader_parameter("dark", randf() < 0.3); mi.set_surface_override_material(i, sm)
 
+## Makes two base walkers read as a crowd: build (tall, short, broad, slight), and what they carry. Umbrellas
+## (it's Vancouver), backpacks, tote bags and coffee cups. All plain meshes on the walker, no extra rig.
+const KIT_COLS := ["#1d2a3a", "#7a1f2b", "#2f4f3a", "#d9b44a", "#3a3a3f", "#c45a2c", "#5b6f8f", "#e8e4dc"]
+func _kit(n: Node3D) -> void:
+	var h := randf_range(0.9, 1.1); var w := randf_range(0.9, 1.15)
+	n.scale = Vector3(w, h, w) * n.scale.x
+	var col := Color(KIT_COLS[randi() % KIT_COLS.size()])
+	var r := randf()
+	if r < 0.22:  # umbrella over the right shoulder
+		var u := Node3D.new(); u.position = Vector3(-0.28, 0.0, 0.05); n.add_child(u)
+		var shaft := CylinderMesh.new(); shaft.top_radius = 0.012; shaft.bottom_radius = 0.012; shaft.height = 1.1; shaft.radial_segments = 4; shaft.rings = 1
+		var sm := MeshInstance3D.new(); sm.mesh = shaft; sm.position.y = 1.45; u.add_child(sm)
+		var canopy := CylinderMesh.new(); canopy.top_radius = 0.02; canopy.bottom_radius = 0.55; canopy.height = 0.28; canopy.radial_segments = 8; canopy.rings = 1
+		var cmat := StandardMaterial3D.new(); cmat.albedo_color = col; cmat.roughness = 0.4; canopy.material = cmat
+		var cm := MeshInstance3D.new(); cm.mesh = canopy; cm.position.y = 2.05; u.add_child(cm)
+	elif r < 0.45:  # backpack
+		var bag := BoxMesh.new(); bag.size = Vector3(0.32, 0.4, 0.16); var bm := StandardMaterial3D.new(); bm.albedo_color = col.darkened(0.2); bm.roughness = 0.8; bag.material = bm
+		var bi := MeshInstance3D.new(); bi.mesh = bag; bi.position = Vector3(0, 1.2, -0.17); n.add_child(bi)
+	elif r < 0.6:  # tote on the left hip
+		var tote := BoxMesh.new(); tote.size = Vector3(0.08, 0.34, 0.3); var tm := StandardMaterial3D.new(); tm.albedo_color = col.lightened(0.3); tm.roughness = 0.9; tote.material = tm
+		var ti := MeshInstance3D.new(); ti.mesh = tote; ti.position = Vector3(0.27, 0.82, 0.0); n.add_child(ti)
+	elif r < 0.72:  # a coffee, obviously
+		var cup := CylinderMesh.new(); cup.top_radius = 0.042; cup.bottom_radius = 0.034; cup.height = 0.14; cup.radial_segments = 8; cup.rings = 1
+		var um := StandardMaterial3D.new(); um.albedo_color = Color("#f2efe8"); cup.material = um
+		var ci := MeshInstance3D.new(); ci.mesh = cup; ci.position = Vector3(-0.24, 1.0, 0.16); n.add_child(ci)
+
 func add_ped(at: Vector2, role := "") -> Dictionary:
 	var pick := randi() % PEDS.size()
 	var n: Node3D = (load(PEDS[pick]) as PackedScene).instantiate(); add_child(n)
@@ -161,6 +187,7 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 		ap.add_animation_library("", _lib)
 		if ap.has_animation("Casual_Walk"): ap.get_animation("Casual_Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Casual_Walk"); ap.seek(randf() * 1.0, true)
 	_dress(n, randf(), PEDS[pick].ends_with("ped_m.glb"))  # (the shader also drops the metallic the export leaves on)
+	_kit(n)
 	var p := {"node": n, "anim": ap, "dir": d, "speed": 1.2 + randf() * 0.4, "dead": false, "t": 0.0, "role": role}
 	if role == "thief":
 		var tag := MeshInstance3D.new(); var cone := CylinderMesh.new(); cone.top_radius = 0.0; cone.bottom_radius = 0.18; cone.height = 0.35

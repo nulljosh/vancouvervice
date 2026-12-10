@@ -98,8 +98,41 @@ func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
 	for c in action.cops: check.call(Vector2(c.node.global_position.x, c.node.global_position.z), 1.8, false)
 	var mc = action.mission.get("car")
 	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false)
+	for n in action.cars:  # parked and abandoned cars, the hero's included
+		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false)
 	check.call(action.here(), 2.0, true)
 	return [best, hero]
+
+## A car crossing my path at a junction: yield to traffic on my right (the other car then sees me on its left and
+## goes), so two cars never meet in the middle. Looks 2.5 s ahead for the closest approach between the two.
+func _cross(c: Dictionary, p: Vector2, d: Vector2) -> bool:
+	for o in cars:
+		if o == c: continue
+		var q := Vector2(o.node.global_position.x, o.node.global_position.z); var rel := q - p
+		if rel.length() > 22.0 or rel.dot(d) < -2.0: continue
+		var od := Vector2(-sin(o.h), -cos(o.h))
+		if absf(od.dot(d)) > 0.7: continue  # same or opposite way: the lane check handles those
+		var dv: Vector2 = od * o.v - d * maxf(c.v, 2.0)
+		var t := clampf(-rel.dot(dv) / maxf(dv.length_squared(), 0.01), 0.0, 2.5)
+		if (rel + dv * t).length() < 3.4 and (rel.dot(_right(d)) > 0.0 or o.v < 0.5): return true
+	return false
+
+## True if a car body at q overlaps another car more than it did at p: the last guard, so a car never drives into
+## or through another one however the lane checks missed it.
+func _overlaps(c: Dictionary, p: Vector2, q: Vector2) -> bool:
+	var others: Array = []
+	for o in cars: if o != c: others.append(o.node)
+	for k in action.cops: others.append(k.node)
+	for n in action.cars: if n != action.car: others.append(n)
+	if action.car: others.append(action.car)
+	for n in others:
+		if not is_instance_valid(n): continue
+		var o := Vector2(n.global_position.x, n.global_position.z); var rel := q - o
+		if rel.length() > 6.0 or rel.length() >= (p - o).length(): continue
+		var f := Vector2(-sin(n.rotation.y), -cos(n.rotation.y))
+		var lim_a := LONG * (0.5 + 0.5 * absf(cos(angle_difference(c.h, n.rotation.y)))) + 0.3
+		if absf(rel.dot(f)) < lim_a and absf(rel.dot(_right(f))) < 1.9: return true
+	return false
 
 func tick(dt: float) -> void:
 	var me: Vector2 = action.here()
@@ -124,6 +157,7 @@ func _step(c: Dictionary, dt: float) -> void:
 		if turn > 0.6 and (1.0 - c.t) * L < 16.0: want = minf(want, 7.0 if flee else 5.0)
 	var a: Array = ahead(p, d, 16.0, c)
 	if a[0] < INF: want = minf(want, maxf(0.0, (a[0] - 6.0) * 1.2))
+	if not flee and _cross(c, p, d): want = minf(want, 0.0 if c.v < 4.0 else c.v * 0.5)
 	c.wait -= dt
 	if c.wait > 0.0: want = 0.0
 	c.v = move_toward(c.v, want, (6.0 if want > c.v else 14.0) * dt)
@@ -134,7 +168,12 @@ func _step(c: Dictionary, dt: float) -> void:
 		if c.blocked_t > (1.5 if flee else 5.0): var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
 	else: c.blocked_t = 0.0
 	c.honk_t -= dt
-	c.t += c.v * dt / L; c.moved += c.v * dt
+	var t_was: float = c.t
+	c.t += c.v * dt / L
+	if c.t < 1.0 and _overlaps(c, p, rail(c)):  # would push into a car: stop here instead
+		c.t = t_was; c.v = 0.0; c.blocked_t += dt
+		if c.blocked_t > 5.0: var t1: int = c.a; c.a = c.b; c.b = t1; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
+	c.moved += c.v * dt
 	while c.t >= 1.0:  # on to the next piece of road
 		var over: float = (c.t - 1.0) * L
 		var nb: int = c.c if c.c >= 0 else _next(c.a, c.b, flee)

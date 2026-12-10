@@ -51,7 +51,7 @@ var demo_t := -1.0
 
 func _ready() -> void:
 	DisplayServer.window_set_title("Vancouver Vice")
-	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "":
+	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "" and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)  # recording QA: keep the window out of sight
 	if not "--qa" in OS.get_cmdline_user_args() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MAXIMIZED)  # open big; QA runs keep their fixed off-screen 1280x720
@@ -338,13 +338,35 @@ func set_setting(k: String, v, store := true) -> void:
 ## Render scale: the 3D view draws at a fraction of the window and FSR sharpens it back up. Auto aims for about 1440
 ## lines, so a 5K iMac draws at under half its native size (the HUD stays sharp at full size).
 var sharpen: ColorRect  # a full-screen unsharp mask over the 3D view, under the HUD
+## Auto render scale is dynamic resolution: it starts at about 1440 lines (an exact 2x on a 5K iMac) and, when the
+## frame rate sags below 50, drops in 5% steps toward 720 lines, climbing back once there's headroom over 70.
+## A full-screen 5K window on a small GPU is fragment-bound, so fewer pixels is the one fix that always works.
+var dyn_lo := 0.0           # the lowest the current window may go (720 lines), 0 until the first pass
+var dyn_s := 0.0            # the scale right now
+var dyn_t := 0.0; var dyn_frames := 0
+func _dyn_top() -> float: return clampf(1440.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.4, 1.0)
+func _dyn_res(dt: float) -> void:
+	if float(settings.get("scale", 0.0)) > 0.0 or (qa != "" and not "--dyn" in OS.get_cmdline_user_args()): return  # a fixed scale, or QA (its shots stay comparable; --dyn tests it)
+	dyn_t += dt; dyn_frames += 1
+	if dyn_t < 1.0: return
+	var fps := dyn_frames / dyn_t; dyn_t = 0.0; dyn_frames = 0
+	if qa != "": print("DYN fps %.0f scale %.2f proc %.1f ms phys %.1f ms draws %d prims %dk nodes %d" % [fps, dyn_s, Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0, Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1000, Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	var top := _dyn_top(); var lo := clampf(720.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.25, 1.0)
+	if dyn_s <= 0.0 or dyn_s > top: dyn_s = top
+	var cap: float = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
+	if fps < minf(50.0, cap * 0.85) and dyn_s > lo: dyn_s = maxf(lo, dyn_s - 0.05)
+	elif fps > minf(70.0, cap * 0.97) and dyn_s < top: dyn_s = minf(top, dyn_s + 0.05)
+	else: return
+	var vp := get_viewport(); vp.scaling_3d_scale = dyn_s
+	if sharpen: sharpen.visible = dyn_s < 0.99 or settings.get("aa", 2) == 1
+
 func _render_scale() -> void:
 	if sharpen == null:
 		var cl := CanvasLayer.new(); cl.layer = -10; add_child(cl)
 		sharpen = ColorRect.new(); sharpen.set_anchors_preset(Control.PRESET_FULL_RECT); sharpen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/sharpen.gdshader"); sharpen.material = sm; cl.add_child(sharpen)
 	var vp := get_viewport(); var s: float = settings.get("scale", 0.0)
-	if s <= 0.0: s = clampf(1440.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.5, 1.0)  # Auto: about 1440 lines; a 5K iMac gets an exact 2x
+	if s <= 0.0: s = clampf(_dyn_top(), dyn_lo, _dyn_top()) if dyn_lo > 0.0 else _dyn_top()  # Auto starts at its best and _dyn_res trims it
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR  # FSR is Forward+ only; the Mobile renderer upscales bilinear, so sharpen.gdshader puts the edges back
 	vp.scaling_3d_scale = s
 	if sharpen: sharpen.visible = s < 0.99 or settings.get("aa", 2) == 1  # the pass is only worth it after an upscale or FXAA
@@ -396,6 +418,7 @@ func _unhandled_input(e: InputEvent) -> void:
 var last_street := ""
 
 func _process(dt: float) -> void:
+	_dyn_res(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
 	if state == "play":
@@ -988,7 +1011,7 @@ func bench_report() -> String:
 
 ## Autopilot speed: how fast it may go and still stop in time for what's ahead. It plans to brake at AP_DECEL, well
 ## inside what the car can do (11 m/s²), so a surprise never needs a panic stop.
-const AP_DECEL := 7.0
+const AP_DECEL := 5.5
 func _stop_from(f: float, margin: float, at_v := 0.0) -> float: return sqrt(at_v * at_v + 2.0 * AP_DECEL * maxf(0.0, f - margin))
 
 ## Corners: `line` is the GPS route sampled every 4 m from the car. Compare the heading over each 4 m with the next
@@ -1042,10 +1065,11 @@ func _hazard_cap(me: Vector2, chase: bool) -> Dictionary:
 	for p in A.peds:
 		if p.dead: continue
 		var rel := Vector2(p.node.global_position.x, p.node.global_position.z) - me; var f := rel.dot(fwd)
-		if f < 0.0 or f > look: continue
+		if f < -1.0 or f > look: continue
 		var l := rel.dot(right); var walk: Vector2 = p.dir * float(p.speed)
+		if f < 4.0 and absf(l) < 2.6: cap = 0.0; continue  # at the bumper: stop dead
 		var l2 := l + walk.dot(right) * minf(f / maxf(v, 3.0), 2.5)  # where it'll be when the car gets there
-		if absf(l) < 1.9 or absf(l2) < 1.9 or signf(l) != signf(l2): cap = minf(cap, _stop_from(f, 5.0))
+		if absf(l) < 2.3 or absf(l2) < 2.3 or signf(l) != signf(l2): cap = minf(cap, _stop_from(f, 5.0))
 	var s := 3.0; var reach := minf(look, 5.0 + v * 1.2)
 	while s < reach:
 		if city.blocked(me + fwd * s): cap = minf(cap, _stop_from(s, 3.2)); break
@@ -1059,7 +1083,7 @@ func _behind_clear() -> float:
 	var A: Node3D = action; var me: Vector2 = A.here(); var back := -Vector2(-sin(A.car_h), -cos(A.car_h)); var best := INF
 	for q in A.peds.filter(func(p): return not p.dead).map(func(p): return Vector2(p.node.global_position.x, p.node.global_position.z)) + A.cars.filter(func(n): return n != A.car and is_instance_valid(n)).map(func(n): return Vector2(n.global_position.x, n.global_position.z)):
 		var rel: Vector2 = q - me; var f := rel.dot(back)
-		if f > 0.0 and absf(rel.dot(back.orthogonal())) < 2.0: best = minf(best, f)
+		if f > -1.0 and absf(rel.dot(back.orthogonal())) < 2.6: best = minf(best, maxf(f, 0.0))
 	return best
 
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
@@ -1135,7 +1159,7 @@ func _demo(dt: float) -> void:
 		if get_meta("still", 0.0) > 0.8: set_meta("stuck", 1.6); set_meta("still", 0.0)
 		if get_meta("stuck", 0.0) > 0.0:
 			set_meta("stuck", get_meta("stuck") - dt); A.auto.steer = -signf(off)
-			A.auto.throttle = 0.0 if _behind_clear() < 5.0 else -0.6; return  # back out, but never into someone
+			A.auto.throttle = 0.0 if _behind_clear() < 7.0 or A.car_v < -2.5 else -0.6; return  # back out at walking pace, never into someone
 		var want := minf(cap, left * 0.45)
 		if absf(off) > 0.5: want = minf(want, 6.0)
 		A.auto.steer = clampf(off * 2.5, -1.0, 1.0)
@@ -1179,10 +1203,19 @@ func _demo(dt: float) -> void:
 			if get_meta("unstick_at", Vector2.INF).distance_to(me) < 20.0: k2 = mini(k2 + 2, path.size() - 2); k3 = k2 + 1; sd2 = (path[k3] - path[k2]).normalized()  # wedged twice in one spot: skip past it
 			set_meta("unstick_at", me)
 			var to2: Vector2 = path[k2] + Vector2(-sd2.y, sd2.x) * A.traffic.LANE
+			for tries in 6:  # never land on a walker or a car
+				var busy := false
+				for p in A.peds: if not p.dead and Vector2(p.node.global_position.x, p.node.global_position.z).distance_to(to2) < 5.0: busy = true
+				for n in A.cars: if n != A.car and is_instance_valid(n) and Vector2(n.global_position.x, n.global_position.z).distance_to(to2) < 5.0: busy = true
+				for tc in A.traffic.cars: if Vector2(tc.node.global_position.x, tc.node.global_position.z).distance_to(to2) < 6.0: busy = true
+				if not busy or k2 + 2 >= path.size(): break
+				k2 += 1; k3 = k2 + 1; sd2 = (path[k3] - path[k2]).normalized(); to2 = path[k2] + Vector2(-sd2.y, sd2.x) * A.traffic.LANE
+			set_meta("calm_t", 3.0)
 			A.car.global_position = Vector3(to2.x, 0.0, to2.y); A.car_h = atan2(-sd2.x, -sd2.y); A.car.rotation.y = A.car_h; A.car_v = 0.0
 			set_meta("unstick", get_meta("unstick", 0) + 1); bench_add("unstick"); set_meta("prog_t", 0.0); set_meta("stuck", 0.0); print("demo unstick at ", me.round())
 		var chase: bool = A.step().get("type", "") == "chase"
 		if chase: cap = maxf(cap, 12.0)  # keep up with the runner
+		if get_meta("calm_t", 0.0) > 0.0: set_meta("calm_t", get_meta("calm_t") - dt); cap = minf(cap, 8.0)  # just snapped back: ease in
 		var safe := _hazard_cap(me, chase)  # then stop for anything in the way, the runner excepted
 		cap = minf(cap, safe.cap); aim += safe.dodge; set_meta("hold", cap < 1.5)
 		steer_to.call(aim, 100.0 if A.step().get("type", "") == "chase" else me.distance_to(to), cap)  # a chase never "arrives"

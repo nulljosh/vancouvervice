@@ -1,7 +1,7 @@
 shader_type canvas_item;
 // Contrast-adaptive sharpening over the 3D view (after a bilinear upscale the Mobile renderer can't FSR): a 5-tap
 // unsharp mask whose strength backs off where the neighbourhood is already contrasty, so edges get crisp without halos.
-uniform sampler2D screen : hint_screen_texture, filter_linear_mipmap_anisotropic;
+uniform sampler2D screen : hint_screen_texture, filter_nearest;
 uniform float amount = 0.55;
 
 void fragment() {
