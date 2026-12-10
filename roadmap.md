@@ -2,7 +2,7 @@
 
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 and ships from one branch to every screen: Mac, Windows, Linux, iPhone and iPad, and the browser on desktop and phones. The three.js browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
 
-## Where we are (2.16.0, 2026-12-10)
+## Where we are (2.17.0, 2026-12-10)
 Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score.
 
 Honest grade: GTA 3 B, Vice City C+, GTA 4 C-, GTA V D, GTA VI F.
