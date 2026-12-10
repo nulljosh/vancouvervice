@@ -94,7 +94,7 @@ nav{top:28px}
     <div class="wordmark disp">VANCOUVER<br><b>VICE</b></div>
     <h1>Welcome to Vancouver. Don't get caught.</h1>
     <p class="sub">Rent is four grand, it rains nine months a year, and those Mac minis aren't going to steal themselves.</p>
-    <a class="btn" href="#download">Download the game</a><a class="btn ghost" href="#trailer">Watch the trailer</a>
+    <a class="btn" href="/native/">Play now</a><a class="btn ghost" href="#download">Download the game</a>
   </div>
   <div class="scroll-cue">Scroll</div>
 </div></header>
@@ -114,7 +114,7 @@ nav{top:28px}
 <section id="try" class="reveal">
   <p class="kicker">Play it here</p><h2 class="disp">No download</h2>
   <p class="lead">The browser version runs right on this page, phones included. The full game is the download below.</p>
-  <div class="play-frame" id="playFrame"><button class="btn" type="button" id="playGo">Play in your browser</button><p class="cap">Loads about 20 MB. Click the game to take the mouse, Esc to give it back.</p></div>
+  <div class="play-frame" id="playFrame"><button class="btn" type="button" id="playGo">Play in your browser</button><p class="cap">Loads about 100 MB the first time. Click the game to take the mouse, Esc to give it back.</p></div>
   <p class="lp-cap">Fig. 2 · The browser game, live.</p>
 </section>
 <section id="crew" class="crew">
@@ -146,7 +146,7 @@ nav{top:28px}
 <section id="download" class="final reveal">
   <h2 class="disp">Don't get caught</h2>
   <p class="lead" style="margin:0 auto 32px">Free. Download it for your computer, or play right here on your phone.</p>
-  <a class="btn" id="dl-best" href="/play">Play in your browser</a>
+  <a class="btn" id="dl-best" href="/native/">Play in your browser</a>
   <p style="margin:18px 0 0"><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-mac.zip">Mac</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-windows.zip">Windows</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-linux.zip">Linux</a></p>
 </section>
 <section class="faq reveal" id="faq">
@@ -161,7 +161,7 @@ nav{top:28px}
   <div class="foot-top">
     <div class="foot-brand"><img src="icon.png" alt="" width="40" height="40"><b class="disp">Vancouver <span>Vice</span></b><p>Welcome to Vancouver. Don't get caught.</p></div>
     <div class="foot-cols" role="navigation" aria-label="Footer">
-      <div><p class="label">Play</p><a href="#download">Download</a><a href="/play">Browser version</a><a href="#trailer">Trailer</a><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a></div>
+      <div><p class="label">Play</p><a href="#download">Download</a><a href="/native/">Play in your browser</a><a href="#trailer">Trailer</a><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a></div>
       <div><p class="label">Game</p><a href="#crew">The crew</a><a href="#city">The map</a><a href="#faq">FAQ</a><a href="city.html?area=brookswood">Real streets</a></div>
       <div><p class="label">Source</p><a href="https://github.com/nulljosh/vancouvervice">GitHub</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/roadmap.md">Roadmap</a></div>
       <div><p class="label">More</p><a href="mailto:info@jaybulb.com?subject=Vancouver%20Vice">Feedback</a><a href="https://jaybulb.com">More apps</a><a href="privacy.html">Privacy</a><a href="#top">Back to top</a></div>
@@ -182,7 +182,7 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) addEventListener("s
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: .15 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 // the browser game loads only when asked: it's a big download
-document.getElementById("playGo").onclick = () => { const f = document.createElement("iframe"); f.src = "/play"; f.allow = "fullscreen; gamepad; autoplay"; f.title = "Vancouver Vice in the browser"; document.getElementById("playFrame").replaceChildren(f); f.focus(); };
+document.getElementById("playGo").onclick = () => { const f = document.createElement("iframe"); f.src = "/native/"; f.allow = "fullscreen; gamepad; autoplay"; f.title = "Vancouver Vice in the browser"; document.getElementById("playFrame").replaceChildren(f); f.focus(); };
 </script>
 <script src="footer-band.js?v=1" defer></script>
 </body></html>
