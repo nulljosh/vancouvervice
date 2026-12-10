@@ -417,7 +417,28 @@ func _unhandled_input(e: InputEvent) -> void:
 
 var last_street := ""
 
+## --lapse N (QA): a time-lapse that renders only every Nth frame and saves it as a JPEG next to the QA path, so a
+## long drive films in a fraction of the time (the frames in between run unrendered, near headless speed).
+var lapse_n := 0; var lapse_f := 0
+func _lapse() -> void:
+	if lapse_n == 0:
+		var args := OS.get_cmdline_user_args(); var i := args.find("--lapse")
+		lapse_n = maxi(2, int(args[i + 1])) if i >= 0 and i + 1 < args.size() else -1
+		if lapse_n > 0: Engine.max_physics_steps_per_frame = 16  # run with a low --fixed-fps: every physics tick still happens
+	if lapse_n < 0: return
+	lapse_f += 1
+	if lapse_f % lapse_n == 0:
+		get_viewport().get_texture().get_image().save_jpg(qa + "_lapse_%06d.jpg" % (lapse_f / lapse_n), 0.88)
+		RenderingServer.render_loop_enabled = false
+	elif lapse_f % lapse_n == lapse_n - 1: RenderingServer.render_loop_enabled = true  # this frame draws; the next one saves it
+
+## A time-lapse demo drives from the physics tick (60 Hz) instead: the frame rate drops to a few per second so
+## the in-between work is cheap, and the autopilot still steers and brakes 60 times a second.
+func _physics_process(dt: float) -> void:
+	if qa != "" and demo and lapse_n > 0: _demo(dt)
+
 func _process(dt: float) -> void:
+	if qa != "": _lapse()
 	_dyn_res(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
@@ -435,7 +456,7 @@ func _process(dt: float) -> void:
 		ui.cross.visible = player.aiming and not action.car
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 		_edge(dt)
-	if qa != "": (_demo(dt) if demo else _qa(dt))
+	if qa != "" and not (demo and lapse_n > 0): (_demo(dt) if demo else _qa(dt))
 
 ## QA: distance from the nearest drivable centreline.
 func _off_road(p: Vector2) -> float:
@@ -1067,9 +1088,9 @@ func _hazard_cap(me: Vector2, chase: bool) -> Dictionary:
 		var rel := Vector2(p.node.global_position.x, p.node.global_position.z) - me; var f := rel.dot(fwd)
 		if f < -1.0 or f > look: continue
 		var l := rel.dot(right); var walk: Vector2 = p.dir * float(p.speed)
-		if f < 4.0 and absf(l) < 2.6: cap = 0.0; continue  # at the bumper: stop dead
-		var l2 := l + walk.dot(right) * minf(f / maxf(v, 3.0), 2.5)  # where it'll be when the car gets there
-		if absf(l) < 2.3 or absf(l2) < 2.3 or signf(l) != signf(l2): cap = minf(cap, _stop_from(f, 5.0))
+		if f > 2.0 and f < 4.5 and absf(l) < 1.7: cap = 0.0; continue  # right at the front bumper: stop dead
+		var l2 := l + walk.dot(right) * minf(maxf(f, 0.0) / maxf(v, 3.0), 2.5)  # where it'll be when the car gets there
+		if f > 0.0 and (absf(l) < 2.0 or absf(l2) < 2.0 or signf(l) != signf(l2)): cap = minf(cap, _stop_from(f, 5.0))
 	var s := 3.0; var reach := minf(look, 5.0 + v * 1.2)
 	while s < reach:
 		if city.blocked(me + fwd * s): cap = minf(cap, _stop_from(s, 3.2)); break
@@ -1083,7 +1104,7 @@ func _behind_clear() -> float:
 	var A: Node3D = action; var me: Vector2 = A.here(); var back := -Vector2(-sin(A.car_h), -cos(A.car_h)); var best := INF
 	for q in A.peds.filter(func(p): return not p.dead).map(func(p): return Vector2(p.node.global_position.x, p.node.global_position.z)) + A.cars.filter(func(n): return n != A.car and is_instance_valid(n)).map(func(n): return Vector2(n.global_position.x, n.global_position.z)):
 		var rel: Vector2 = q - me; var f := rel.dot(back)
-		if f > -1.0 and absf(rel.dot(back.orthogonal())) < 2.6: best = minf(best, maxf(f, 0.0))
+		if f > 1.5 and absf(rel.dot(back.orthogonal())) < 2.0: best = minf(best, f - 2.3)  # measured from the rear bumper
 	return best
 
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
@@ -1159,7 +1180,7 @@ func _demo(dt: float) -> void:
 		if get_meta("still", 0.0) > 0.8: set_meta("stuck", 1.6); set_meta("still", 0.0)
 		if get_meta("stuck", 0.0) > 0.0:
 			set_meta("stuck", get_meta("stuck") - dt); A.auto.steer = -signf(off)
-			A.auto.throttle = 0.0 if _behind_clear() < 7.0 or A.car_v < -2.5 else -0.6; return  # back out at walking pace, never into someone
+			A.auto.throttle = 0.0 if _behind_clear() < 4.0 or A.car_v < -2.5 else -0.6; return  # back out at walking pace, never into someone
 		var want := minf(cap, left * 0.45)
 		if absf(off) > 0.5: want = minf(want, 6.0)
 		A.auto.steer = clampf(off * 2.5, -1.0, 1.0)
@@ -1203,14 +1224,17 @@ func _demo(dt: float) -> void:
 			if get_meta("unstick_at", Vector2.INF).distance_to(me) < 20.0: k2 = mini(k2 + 2, path.size() - 2); k3 = k2 + 1; sd2 = (path[k3] - path[k2]).normalized()  # wedged twice in one spot: skip past it
 			set_meta("unstick_at", me)
 			var to2: Vector2 = path[k2] + Vector2(-sd2.y, sd2.x) * A.traffic.LANE
+			var busy := true
 			for tries in 6:  # never land on a walker or a car
-				var busy := false
+				busy = false
 				for p in A.peds: if not p.dead and Vector2(p.node.global_position.x, p.node.global_position.z).distance_to(to2) < 5.0: busy = true
 				for n in A.cars: if n != A.car and is_instance_valid(n) and Vector2(n.global_position.x, n.global_position.z).distance_to(to2) < 5.0: busy = true
 				for tc in A.traffic.cars: if Vector2(tc.node.global_position.x, tc.node.global_position.z).distance_to(to2) < 6.0: busy = true
+				for k in A.cops: if Vector2(k.node.global_position.x, k.node.global_position.z).distance_to(to2) < 6.0: busy = true
 				if not busy or k2 + 2 >= path.size(): break
 				k2 += 1; k3 = k2 + 1; sd2 = (path[k3] - path[k2]).normalized(); to2 = path[k2] + Vector2(-sd2.y, sd2.x) * A.traffic.LANE
 			set_meta("calm_t", 3.0)
+			if busy: set_meta("prog_t", 3.0); return  # nowhere clear to land: wait a few seconds and try again
 			A.car.global_position = Vector3(to2.x, 0.0, to2.y); A.car_h = atan2(-sd2.x, -sd2.y); A.car.rotation.y = A.car_h; A.car_v = 0.0
 			set_meta("unstick", get_meta("unstick", 0) + 1); bench_add("unstick"); set_meta("prog_t", 0.0); set_meta("stuck", 0.0); print("demo unstick at ", me.round())
 		var chase: bool = A.step().get("type", "") == "chase"

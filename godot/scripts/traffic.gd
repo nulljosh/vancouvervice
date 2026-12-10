@@ -114,7 +114,7 @@ func _cross(c: Dictionary, p: Vector2, d: Vector2) -> bool:
 		if absf(od.dot(d)) > 0.7: continue  # same or opposite way: the lane check handles those
 		var dv: Vector2 = od * o.v - d * maxf(c.v, 2.0)
 		var t := clampf(-rel.dot(dv) / maxf(dv.length_squared(), 0.01), 0.0, 2.5)
-		if (rel + dv * t).length() < 3.4 and (rel.dot(_right(d)) > 0.0 or o.v < 0.5): return true
+		if (rel + dv * t).length() < 3.4 and rel.dot(_right(d)) > 0.0: return true
 	return false
 
 ## True if a car body at q overlaps another car more than it did at p: the last guard, so a car never drives into
@@ -171,8 +171,9 @@ func _step(c: Dictionary, dt: float) -> void:
 	var t_was: float = c.t
 	c.t += c.v * dt / L
 	if c.t < 1.0 and _overlaps(c, p, rail(c)):  # would push into a car: stop here instead
-		c.t = t_was; c.v = 0.0; c.blocked_t += dt
-		if c.blocked_t > 5.0: var t1: int = c.a; c.a = c.b; c.b = t1; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
+		c.t = t_was; c.v = 0.0; c.jam_t = c.get("jam_t", 0.0) + dt  # its own timer: the lane check above resets blocked_t
+		if c.jam_t > 5.0: var t1: int = c.a; c.a = c.b; c.b = t1; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.jam_t = 0.0
+	else: c.jam_t = 0.0
 	c.moved += c.v * dt
 	while c.t >= 1.0:  # on to the next piece of road
 		var over: float = (c.t - 1.0) * L

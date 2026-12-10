@@ -337,6 +337,65 @@ func _process(dt: float) -> void:
 		l.text = String(t[0]).to_upper(); l.pixel_size = letters / 96.0
 		l.position = Vector3(spot.x, h - letters * 1.1 - 1.0, spot.y); l.rotation.y = atan2(out.x, out.y); l.visible = true
 
+# --- air traffic: airliners on the way into YVR, floatplanes over the harbour, a news helicopter ----------
+# All built from primitives (no branding), flown on simple paths that follow the player like the gulls do.
+
+var air: Array = []   # {node, kind, t, speed, a (path start), d (direction), r (circle radius), h, rotor}
+
+func _plane(len: float, span: float, col: Color, floats := false) -> Node3D:
+	var root := Node3D.new(); var m := _mat(col); var dark := _mat(col.darkened(0.45))
+	var body := CapsuleMesh.new(); body.radius = len * 0.055; body.height = len; body.radial_segments = 10; body.rings = 2; body.material = m
+	var b := MeshInstance3D.new(); b.mesh = body; b.rotation.x = PI / 2; root.add_child(b)  # nose toward -z, like everything else
+	var wing := BoxMesh.new(); wing.size = Vector3(span, len * 0.015, len * 0.13); wing.material = m
+	var w := MeshInstance3D.new(); w.mesh = wing; w.position = Vector3(0, -len * 0.01 if not floats else len * 0.04, -len * 0.04); root.add_child(w)
+	var tail := BoxMesh.new(); tail.size = Vector3(span * 0.32, len * 0.012, len * 0.09); tail.material = m
+	var tl := MeshInstance3D.new(); tl.mesh = tail; tl.position = Vector3(0, 0, len * 0.44); root.add_child(tl)
+	var fin := BoxMesh.new(); fin.size = Vector3(len * 0.012, len * 0.16, len * 0.1); fin.material = dark
+	var fn := MeshInstance3D.new(); fn.mesh = fin; fn.position = Vector3(0, len * 0.09, len * 0.44); root.add_child(fn)
+	if floats:  # a floatplane: two pontoons on struts
+		for side in [-1.0, 1.0]:
+			var pm := CapsuleMesh.new(); pm.radius = len * 0.04; pm.height = len * 0.62; pm.material = _mat(Color("#e9e6df"))
+			var p := MeshInstance3D.new(); p.mesh = pm; p.rotation.x = PI / 2; p.position = Vector3(side * span * 0.18, -len * 0.14, -len * 0.04); root.add_child(p)
+	else:  # an airliner: two engines under the wings
+		for side in [-1.0, 1.0]:
+			var em := CylinderMesh.new(); em.top_radius = len * 0.03; em.bottom_radius = len * 0.03; em.height = len * 0.1; em.radial_segments = 8; em.material = dark
+			var e := MeshInstance3D.new(); e.mesh = em; e.rotation.x = PI / 2; e.position = Vector3(side * span * 0.22, -len * 0.04, -len * 0.08); root.add_child(e)
+	for mi in root.find_children("*", "MeshInstance3D", true, false): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(root); return root
+
+func _air_build() -> void:
+	var liveries := [Color("#f4f5f7"), Color("#e9edf2"), Color("#dfe4ea")]
+	for i in 3:  # airliners: 37 m long, 900 to 1500 m up, crossing the whole sky over a minute or two
+		var n := _plane(37.0, 34.0, liveries[i])
+		var trail := MeshInstance3D.new(); var tb := BoxMesh.new(); tb.size = Vector3(1.6, 0.8, 320.0)
+		var tm := StandardMaterial3D.new(); tm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; tm.albedo_color = Color(1, 1, 1, 0.35); tm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		tb.material = tm; trail.mesh = tb; trail.position.z = 180.0; trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; trail.visible = i == 0; n.add_child(trail)  # one of them is high enough to leave a contrail
+		air.append({"node": n, "kind": "jet", "t": randf() * 6000.0, "speed": 70.0 + randf() * 20.0, "h": 900.0 + i * 260.0, "d": Vector2.from_angle(randf() * TAU), "a": Vector2.INF})
+	for i in 2:  # floatplanes: 11 m, lazy circles 150 to 260 m up
+		var fp := _plane(11.0, 15.0, [Color("#f2f2ee"), Color("#2f5d9e")][i], true)
+		air.append({"node": fp, "kind": "float", "t": randf() * TAU, "speed": 0.05 + randf() * 0.02, "h": 150.0 + i * 110.0, "r": 500.0 + i * 260.0})
+	var heli := _plane(12.0, 0.6, Color("#c8343a"), false)  # a stubby body; the rotor makes it a helicopter
+	var rotor := MeshInstance3D.new(); var rb := BoxMesh.new(); rb.size = Vector3(11.0, 0.08, 0.35); rb.material = _mat(Color("#2a2c30")); rotor.mesh = rb; rotor.position.y = 1.1; heli.add_child(rotor)
+	air.append({"node": heli, "kind": "heli", "t": randf() * TAU, "speed": 0.08, "h": 120.0, "r": 320.0, "rotor": rotor})
+
+func _air(dt: float, c: Vector3) -> void:
+	for a in air:
+		var n: Node3D = a.node
+		if a.kind == "jet":  # a straight pass over the player's part of town; a new line each time it leaves
+			a.t += a.speed * dt
+			if a.a == Vector2.INF or a.t > 6000.0:
+				a.t = 0.0; a.d = Vector2.from_angle(randf() * TAU)
+				a.a = Vector2(c.x, c.z) - a.d * 3000.0 + a.d.orthogonal() * randf_range(-900.0, 900.0)
+			var p: Vector2 = a.a + a.d * a.t
+			n.global_position = Vector3(p.x, a.h, p.y); n.rotation = Vector3(0, atan2(-a.d.x, -a.d.y), 0)
+		else:  # circling: floatplanes bank a little, the helicopter hangs nose-down
+			a.t += a.speed * dt
+			var k := Vector3(c.x, 0, c.z); var ang: float = a.t
+			n.global_position = k + Vector3(cos(ang) * a.r, a.h, sin(ang) * a.r)
+			var tang := Vector2(-sin(ang), cos(ang))
+			n.rotation = Vector3(-0.12 if a.kind == "heli" else 0.0, atan2(-tang.x, -tang.y), 0.0 if a.kind == "heli" else 0.25)
+			if a.has("rotor"): (a.rotor as Node3D).rotation.y += dt * 28.0
+
 # --- sky life: drifting clouds and a flock of gulls wheeling over wherever you are ---------------
 
 var clouds: Node3D
@@ -363,6 +422,7 @@ func _sky_life() -> void:
 			var w := MeshInstance3D.new(); var wb := BoxMesh.new(); wb.size = Vector3(0.8, 0.03, 0.22); wb.material = gm; w.mesh = wb
 			var pivot := Node3D.new(); g.add_child(pivot); pivot.add_child(w); w.position.x = side * 0.42; wings.append(pivot)
 		gulls.append([g, wings[0], wings[1], randf() * TAU, 25.0 + randf() * 45.0, 22.0 + randf() * 30.0, 0.25 + randf() * 0.2])
+	_air_build()
 
 func _fly(dt: float, c: Vector3) -> void:
 	_sky_t += dt
@@ -374,6 +434,7 @@ func _fly(dt: float, c: Vector3) -> void:
 			elif rel.x < -1500.0: cl.position.x += 3000.0
 			if rel.z > 1500.0: cl.position.z -= 3000.0
 			elif rel.z < -1500.0: cl.position.z += 3000.0
+	_air(dt, c)
 	var centre := Vector3(c.x + 20.0, 0, c.z - 30.0)
 	for g in gulls:
 		g[3] += g[6] * dt
