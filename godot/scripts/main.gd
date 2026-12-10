@@ -1333,10 +1333,10 @@ func _demo(dt: float) -> void:
 			if not A.D.wrecked(c) and c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
 		return best
 	var run_to := func(to: Vector3) -> float:  # on foot: face it and run
-		var d := to - player.global_position; d.y = 0
+		var d: Vector3 = A.detour(player.global_position, to) - player.global_position; d.y = 0  # round cars, not into them
 		player.yaw = rotate_toward(player.yaw, atan2(-d.x, -d.z), 2.5 * dt)
 		Input.action_press("forward"); Input.action_press("run")
-		return d.length()
+		return Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length()
 	var stop := func(): Input.action_release("forward"); Input.action_release("run")
 	A.auto.erase("shoot")
 	if has_meta("moves"):  # the little things, on camera: get in a car, drive a bit, get out, shoulder a walker, switch hero
@@ -1392,12 +1392,15 @@ func _demo(dt: float) -> void:
 			check.call(false, "still %.0f m from %s after 3000 s in %s" % [me.distance_to(goal), areas[dest].name, area])
 			print("QA FAILED"); get_tree().quit(1)
 		return
+	if has_meta("after"): _after_pass(t - float(get_meta("done")) - 3.0, check, stop); return  # past the pass: the next job is not the bot's
 	var st: Dictionary = A.step(); var typ: String = "passed" if m.get("passed", false) else st.get("type", "")
 	var seen: Array = get_meta("seen", [])
 	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)
 	var spree: bool = m.get("id", "") == "dads_drive"
 	if int(t / 5.0) != int((t - dt) / 5.0):
 		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d health %.0f" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size(), health])
+		if typ in ["pickup", "walk_to", "kill", "hold"] and absf(player.velocity.length()) < 0.3:  # on foot and not moving: why
+			print("  on foot: car %s goal %s %.1f m, physics %s, entering %s, visible %s" % [A.car != null, A.goal().round(), A.goal().distance_to(A.here()), player.is_physics_processing(), A.entering, player.visible])
 		if A.car and absf(A.car_v) < 0.5 and typ == "drive_to":  # stuck: who's around
 			var me2 := Vector2(A.car.global_position.x, A.car.global_position.z)
 			print("  ahead ", A.traffic.ahead(me2, Vector2(-sin(A.car_h), -cos(A.car_h)), 22.0), " stuck ", get_meta("stuck", 0.0), " still ", get_meta("still", 0.0))
@@ -1448,16 +1451,71 @@ func _demo(dt: float) -> void:
 		if A.car: A.auto.use = true
 		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))
 	elif typ == "passed" and not has_meta("done"):
-		set_meta("done", t); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
-	if has_meta("done") and t - get_meta("done") > 3.0 or t > 420.0:
-		var steps: Array = m.def.steps; var pay: int = m.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
-		var end: Vector2 = m.at[last.at]; var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
-		check.call(m.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [m.def.title, t, m.fails])
+		set_meta("done", t); set_meta("won", m); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
+	if not has_meta("done") and t > 420.0: set_meta("done", t - 3.0); set_meta("won", m)  # out of time: report what we have
+	if has_meta("done") and t - get_meta("done") > 3.0 and not has_meta("after"):
+		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
+		var end: Vector2 = w.at[last.at]; var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
+		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
 		check.call(get_meta("seen", []) == range(steps.size() + 1), "the runner took every step in order (%s)" % str(get_meta("seen", [])))
 		check.call(cash >= pay, "mission pays %s (cash %s)" % [ui.dollars(pay), ui.dollars(cash)])
-		check.call(m.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
+		check.call(w.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
 		check.call(off < 30.0, "%s ends at the last marker (%.0f m)" % [who, off])
 		check.call(get_meta("unstick", 0) <= 2, "autopilot needed %d snap-backs onto the road (2 allowed)" % get_meta("unstick", 0))
-		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
-		get_tree().quit(1 if has_meta("failed") else 0)
+		if not w.get("passed", false): print("QA FAILED"); get_tree().quit(1); return
+		set_meta("after", 0); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("hero0", who)
+
+## After the pass, the game has to keep going: ~20 s of play with the same hero (drive or walk), a save and a load, Tab
+## to the next hero and back, BOOKED and CANUCKED, all with no mission left hanging and frames still ticking.
+func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
+	var A: Node3D = action; var w: Dictionary = get_meta("won"); var id: String = w.id; var hero0: String = get_meta("hero0")
+	var phase: int = get_meta("after")
+	var p0: Vector3 = get_meta("after_p"); set_meta("after_d", float(get_meta("after_d", 0.0)) + Vector2(player.global_position.x - p0.x, player.global_position.z - p0.z).length())
+	set_meta("after_p", player.global_position)
+	var move := func(back: bool):  # keep going: drive on (reverse if it's boxed in), or walk (and turn round at a wall)
+		if A.car: A.auto.throttle = -0.5 if back else 0.5; A.auto.steer = 0.0
+		else:
+			Input.action_press("forward")
+			if back != get_meta("after_back", false): player.yaw += PI
+		set_meta("after_back", back)
+	var moved := func() -> float:  # metres covered since the last call
+		var d: float = get_meta("after_d", 0.0); set_meta("after_d", 0.0); return d
+	match phase:
+		0:
+			move.call(ta > 3.0)
+			if ta < 6.0: return
+			stop.call(); A.auto.throttle = 0.0
+			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
+			check.call(state == "play" and f > 200, "after the pass the game keeps running (%s, %d physics frames in 6 s)" % [state, f])
+			check.call(d > 2.0, "%s can still %s after the pass (%.0f m)" % [who, "drive" if A.car else "walk", d])
+			check.call(A.step().is_empty() and A.objective() == "MISSION PASSED" and A.mission.get("markers", []).is_empty(), "the passed mission leaves no step or marker behind")
+			check.call(A.next_for(who) == "", "%s has no next mission yet (next_for is empty)" % who)
+			save_game(); continue_game()
+			check.call(state == "play" and who == hero0 and id in A.done and A.mission.is_empty(), "save and load after the pass: %s, done %s, no mission restarts" % [who, str(A.done)])
+			set_meta("after", 1)
+		1:
+			if ta < 7.0: return
+			var nx := next_hero(); switch_to(nx)
+			check.call(who == nx and state == "play" and A.mission.get("id", "") == A.next_for(nx), "Tab to %s after the pass starts his job (%s)" % [nx, A.mission.get("id", "none")])
+			set_meta("after", 2)
+		2:
+			if ta < 9.0: return
+			for k in HEROES.size():
+				if who != hero0: switch_to(next_hero())
+			check.call(A.mission.is_empty() and id in A.done, "Tab back to %s: the other job drops, the pass sticks" % who)
+			A.booked()
+			check.call(state == "play" and A.mission.is_empty() and A.wanted == 0, "BOOKED after the pass: back on the street, no mission")
+			set_meta("after", 3); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("after_d", 0.0)
+		3:
+			move.call(ta > 12.0)
+			if ta < 15.0: return
+			stop.call()
+			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
+			check.call(state == "play" and f > 200 and d > 2.0, "still playing 15 s after the pass (%d frames, moved %.0f m)" % [f, d])
+			A.hurt(1000.0); set_meta("after", 4)
+		4:
+			if ta < 21.0: return
+			check.call(state == "play" and health > 0.0 and A.mission.is_empty(), "CANUCKED after the pass: patched up, no mission (%s, health %.0f)" % [state, health])
+			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
+			get_tree().quit(1 if has_meta("failed") else 0)

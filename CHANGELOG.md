@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## 2.17.0 (in progress)
 Fixed: cars are solid on foot. You bump into and slide along every car, parked, traffic, police, mission car or wreck, and E is the only way in. Getting out never puts you inside another car or a wall, and walkers turn round at cars instead of walking through them.
 Fixed: the game no longer freezes when you grab the MacBook, Dad's hard drive or Harlan's remote. The spinning pickup kept a looping animation running after it was gone, which locks up release builds.
+Fixed: a MacBook or hard drive dropped by a thief you ran over lands beside the car, not hidden under it.
 
 ## 2.16.0
 A car radio: twelve original stations, from RAIN FM to Gastown Jazz to North Shore Rock. Comma and period change station in a car, and the radio takes over from the driving music. Pick a station or turn it off in Settings > Sound.

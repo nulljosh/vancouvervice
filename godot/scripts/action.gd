@@ -248,6 +248,22 @@ func in_car(p: Vector2) -> bool:
 	_pt.position = Vector3(p.x, 0.8, p.y); _pt.collision_mask = CAR_LAYER
 	return not get_world_3d().direct_space_state.intersect_point(_pt, 1).is_empty()
 
+## Where to head on foot to reach `to` without walking into a car: `to` itself if the line is clear, else the corner of
+## the first car in the way (its box plus 0.8 m) that makes the shortest way round. The demo autopilot walks with it.
+func detour(from: Vector3, to: Vector3) -> Vector3:
+	var q := PhysicsRayQueryParameters3D.create(Vector3(from.x, 0.8, from.z), Vector3(to.x, 0.8, to.z), CAR_LAYER)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit.is_empty() or not hit.collider is Node: return to
+	var n: Node3D = (hit.collider as Node).get_parent(); var e: Vector3 = D.half(n) + Vector3(0.8, 0, 0.8)
+	var lt: Vector3 = n.global_transform.affine_inverse() * to
+	if absf(lt.x) < e.x + 0.5 and absf(lt.z) < e.z + 0.5: return to  # heading for this car (its door): walk up to it
+	var best := to; var bd := INF
+	for c in [Vector3(e.x, 0, e.z), Vector3(-e.x, 0, e.z), Vector3(e.x, 0, -e.z), Vector3(-e.x, 0, -e.z)]:
+		var w: Vector3 = n.global_transform * c; w.y = from.y
+		var d := Vector2(w.x - from.x, w.z - from.z).length() + Vector2(to.x - w.x, to.z - w.z).length()
+		if d < bd: bd = d; best = w
+	return best
+
 ## True if the hero's capsule fits standing at p: no building and no car box. Where getting out of a car puts him.
 func hero_fits(p: Vector3) -> bool:
 	if city.blocked(Vector2(p.x, p.z)): return false
@@ -1059,7 +1075,7 @@ func _complete(st: Dictionary) -> void:
 	match st.type:
 		"kill":
 			var last: Vector3 = mission.thieves[-1].node.global_position
-			mission.at["drop"] = Vector2(last.x, last.z); mission.erase("thieves")
+			mission.at["drop"] = _clear_of_cars(Vector2(last.x, last.z)); mission.erase("thieves")  # run over, he drops it under the car
 		"pickup":
 			if mission.has("prop"): mission.prop.queue_free(); mission.erase("prop")
 		"chase":  # it's smoking: the driver pulls over and comes out shooting
@@ -1068,6 +1084,23 @@ func _complete(st: Dictionary) -> void:
 			else: drv = add_ped(preload("res://scripts/player.gd").curb(city, Vector2(n.global_position.x, n.global_position.z)), "thief")
 			mission.thieves = [drv]; mission.at["drop"] = Vector2(n.global_position.x, n.global_position.z); mission.erase("target")
 	_enter(mission.step + 1)
+
+## p, or the nearest spot just past the side of any car it's under, so a dropped prop is never hidden inside a car's
+## box where you can't stand. (A thief run over drops the MacBook or the drive right under the bumper.)
+func _clear_of_cars(p: Vector2) -> Vector2:
+	var near: Array = cars.duplicate() + traffic.cars.map(func(c): return c.node) + cops.map(func(k): return k.node)
+	const PAD := 0.9
+	for n in near:
+		if not is_instance_valid(n): continue
+		var e: Vector3 = D.half(n); var nt: Transform3D = (n as Node3D).global_transform; var l: Vector3 = nt.affine_inverse() * Vector3(p.x, 0.5, p.y)
+		var dx := e.x + PAD - absf(l.x); var dz := e.z + PAD - absf(l.z)
+		if dx <= 0.0 or dz <= 0.0: continue
+		var tries: Array = [Vector3(signf(l.x + 0.001) * (e.x + PAD), l.y, l.z), Vector3(-signf(l.x + 0.001) * (e.x + PAD), l.y, l.z), Vector3(l.x, l.y, signf(l.z + 0.001) * (e.z + PAD))]
+		if dz < dx: tries.push_front(tries.pop_back())
+		for t in tries:
+			var w: Vector3 = nt * t
+			if not city.blocked(Vector2(w.x, w.z)): p = Vector2(w.x, w.z); break
+	return p
 
 ## Out of time, washed out or booked: MISSION FAILED, and it starts over from step one with the same places.
 func _fail(why: String) -> void:
