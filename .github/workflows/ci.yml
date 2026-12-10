@@ -37,7 +37,7 @@ jobs:
         with: { python-version: '3.12' }
       - run: python3 tests/osm.py
   web:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright's --with-deps fonts are missing on 26.04, which ubuntu-latest became on 2026-12-10
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
@@ -47,7 +47,7 @@ jobs:
       - run: node tests/web.mjs
   city:
     timeout-minutes: 5
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright's --with-deps fonts are missing on 26.04, which ubuntu-latest became on 2026-12-10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

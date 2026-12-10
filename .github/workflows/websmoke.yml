@@ -8,7 +8,7 @@ on:
     paths: ['.github/workflows/websmoke.yml', 'tests/native_web.mjs']
 jobs:
   smoke:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04  # Playwright's --with-deps fonts are missing on 26.04, which ubuntu-latest became on 2026-12-10
     timeout-minutes: 25
     strategy: { fail-fast: false, matrix: { engine: [chromium, webkit] } }
     steps:
