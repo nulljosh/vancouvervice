@@ -1,7 +1,7 @@
 # Vancouver Vice loop handoff (2026-12-09, evening)
 
 ## What the loop is
-The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and opens the Unreal build on Apple Silicon Macs with 16 GB or more (`godot/scripts/engine_pick.gd`). Phones get the three.js browser game (`site/play.html`). Each pass closes one gap between the Godot game and GTA V, proves it headless, records a video, and ships a release.
+The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and opens the Unreal build on Apple Silicon Macs with 16 GB or more (`godot/scripts/engine_pick.gd`). It ships from one branch to every screen: touch controls (`touch.gd`) for phones and tablets, an iOS app (`ios.yml` builds and tests it in the cloud, since the iMac's Xcode 15 can't), and the browser build at `/native/`. The three.js game (`site/play.html`) stays as the light fallback. Each pass closes one gap between the Godot game and GTA V, proves it headless, records a video, and ships a release.
 
 ## Where things stand (2.16.0 in progress, 2026-12-09 evening)
 - Shipped today: 2.13 the Lower Mainland (20 towns plus the half-scale Highway 1 corridor), 2.14 heroes keep their own town, 2.15 guns on the street (6 kinds), food pickups, stamina, smaller radar.
@@ -56,9 +56,8 @@ The ordered list lives in roadmap.md now. Older notes:
 4. Before selling (money.md): parody brand names on towers and shops.
 
 ## Restart prompt
-```
-/loop to version 3. Vancouver Vice Godot loop: read docs/LOOP-HANDOFF.md and roadmap.md, finish and release 2.16.0 (headless QA --qa and the three --demo runs, then tag), put the web build on the site, then take the top roadmap item. Prove each with headless QA and an off-screen GodotQA video, update CHANGELOG, roadmap, landing page and this file, commit, push, tag, deploy. Stop at 85% five-hour usage.
-```
+
+/loop Vancouver Vice roadmap loop: read docs/LOOP-HANDOFF.md and roadmap.md, take the top "Next" item (0 is Every screen: iPhone, web /native/, touch), build it, prove it with headless QA and a video per platform (desktop off-screen GodotQA, web in headless Chrome on desktop and iPhone viewports, iOS via the ios.yml cloud simulator), grade it, fix until A+, then update CHANGELOG, roadmap, landing page and this file, commit and push. Check ~/.claude/usage.json every round; wrap up and /save at 90% five-hour usage.
 
 ## Gaps from the video review (2026-12-09, 8 videos, 2.5.0 to 2.9.2)
 Ranked by how much they make it read as a prototype:

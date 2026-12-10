@@ -1,8 +1,8 @@
 # Vancouver Vice roadmap
 
-The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 (Mac, Windows, Linux); the browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
+The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 and ships from one branch to every screen: Mac, Windows, Linux, iPhone and iPad, and the browser on desktop and phones. The three.js browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
 
-## Where we are (2.16.0, 2026-12-09)
+## Where we are (2.16.0, 2026-12-10)
 Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score.
 
 Honest grade: GTA 3 B, Vice City C+, GTA 4 C-, GTA V D, GTA VI F.
@@ -21,7 +21,23 @@ One theme per major version. A major ships when a player would notice the leap i
 | 9.0 | Online | Co-op free roam and races with a friend |
 | 10.0 | Ship it | Steam page, controller support, accessibility, a performance pass, a trailer |
 
+## 11 to 100
+Ten versions per era. Each era starts once the one before it is solid, and the next era's first items join "Next" only when the current era is two versions from done.
+
+| Versions | Era | What it means |
+|---|---|---|
+| 11 to 20 | Every screen, done right | App Store and Google Play releases, the full game in any browser, controllers, cloud saves that follow you between phone and computer, Steam Deck and Apple TV |
+| 21 to 30 | All of BC | Vancouver Island (Victoria, Nanaimo, Tofino), the Sea-to-Sky and Whistler in full, the Fraser Valley, the Okanagan, BC Ferries you ride, real terrain everywhere |
+| 31 to 40 | A city that lives | Walkers with homes, jobs and schedules, a full week cycle, seasons with snow on the mountains, Canucks game nights, the PNE, fireworks at English Bay |
+| 41 to 50 | A life in the city | Rent and property, businesses you own and run, side careers (cab, delivery, landscaping), a phone with apps, friends and rivals who remember you |
+| 51 to 60 | The online city | A persistent shared Lower Mainland, crews, player businesses, live events, moderation that works |
+| 61 to 70 | Make your own | Mission editor, mods, photo mode and a replay editor, community missions in the game |
+| 71 to 80 | Any city on Earth | The map pipeline works for any place: pick a city and the game builds its streets, buildings, landmarks and radio from open data |
+| 81 to 90 | Looks real | Real lighting where the hardware allows, scanned characters, crowds in the thousands, weather you can feel |
+| 91 to 100 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
+
 ## Next, in order (the loop takes the top item)
+0. Every screen (2.17), in progress 2026-12-10: touch controls are in (`godot/scripts/touch.gd`). Left: the iPhone app past its loading screen (the cloud simulator run in `.github/workflows/ios.yml` pulls the Godot log), then on a real iPhone through TestFlight; the native game in the browser at `/native/` (`tools/web_native.sh`, Worker stitching) tested on desktop and phone; the landing page offers it. QA each platform with video until it grades A+.
 From the two gap reports of 2026-12-09 (`docs/research/gameplay.md`, `docs/research/visuals.md`), merged with what was already queued.
 1. Autopilot benchmark at A+ over a full Vancouver to Brookswood run, then a player autopilot hotkey with a speed setting.
 2. Enterable landmarks: Waterfront Station hall, then a walkable Science World (see `docs/research/aaa.md`, item 12).
