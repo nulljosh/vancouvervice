@@ -15,13 +15,22 @@ Rent is four grand and it rains nine months a year. Steal a car on Granville, ro
 
 The map is the real city from OpenStreetMap: downtown, Kits, Victoria and 20-odd more areas. In the desktop game you can drive the whole Lower Mainland, from downtown out Highway 1 to Langley, Abbotsford and Chilliwack, and each town loads as you arrive. Play as Joshua, Ben or Alexandre and switch any time.
 
-<p align="center"><img src="docs/img/web-joshua.jpg" alt="Joshua walking the Canada Place waterfront"></p>
+<p align="center">
+<img src="docs/img/game-street.jpg" width="49%" alt="Ben on a Gastown street, a van parked at the curb">
+<img src="docs/img/game-car.jpg" width="49%" alt="Driving past the Genius Bar on a downtown street">
+<img src="docs/img/game-mission.jpg" width="49%" alt="The first mission: Dad's hard drive at a pawn shop">
+<img src="docs/img/game-map.jpg" width="49%" alt="The city map, real streets from OpenStreetMap">
+<img src="docs/img/game-traffic.jpg" width="49%" alt="Highway traffic on the drive out to Langley">
+<img src="docs/img/game-title.jpg" width="49%" alt="The title screen">
+</p>
 
 ## The game
 Five story missions, then endless side jobs. Your dad Brian wants his hard drive back. Christine calls at terrible moments. Sarah is smarter than all of you and refuses to help, until she's the best one on the job. Fists and guns, cars that blow up, five-star cops, live weather and radio.
 
 ## Play
-Free for Mac, Windows, Linux and Android from [releases](https://github.com/nulljosh/vancouvervice/releases/latest).
+Free for Mac, Windows, Linux and Android from [releases](https://github.com/nulljosh/vancouvervice/releases/latest). Play in the browser on a computer or phone at [vancouvervice.jaybulb.com/play](https://vancouvervice.jaybulb.com/play). The iPhone and iPad app is next.
+
+New to it? The [player guide](docs/guide.md) has the controls and the basics.
 
 W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to aim, click to shoot. E to jack a car, comma and period for the radio, M for the map, Tab to switch characters, Esc for the menu. Every key is listed in Settings > Controls. On phones: stick on the left, drag to look, buttons on the right.
 

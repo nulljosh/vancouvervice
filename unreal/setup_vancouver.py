@@ -3,7 +3,7 @@
 Run inside Unreal Editor 5.8 (Tools > Execute Python Script, or through the Unreal MCP)
 with the Cesium for Unreal plugin enabled. Untested until UE is installed.
 
-Reads CESIUM_ION_TOKEN from the environment (it lives in grandswift/.env, never in git).
+Reads CESIUM_ION_TOKEN from the environment (it lives in the repo .env, never in git).
 """
 import os
 import unreal
@@ -13,7 +13,7 @@ GOOGLE_3D_TILES = 2275207                   # Cesium ion asset: Google Photoreal
 
 token = os.environ.get("CESIUM_ION_TOKEN", "")
 if not token:
-    unreal.log_error("Set CESIUM_ION_TOKEN first (see grandswift/.env)")
+    unreal.log_error("Set CESIUM_ION_TOKEN first (see the repo .env)")
 
 world = unreal.EditorLevelLibrary.get_editor_world()
 spawn = unreal.EditorLevelLibrary.spawn_actor_from_class
