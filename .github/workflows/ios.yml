@@ -29,5 +29,18 @@ jobs:
           xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -configuration Debug \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO -quiet
           ls build/Build/Products/Debug-iphonesimulator/VancouverVice.app
+      - name: QA in the simulator (video + screenshots)
+        working-directory: godot/export/ios
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if 'iPhone 16' in x['name']))")
+          xcrun simctl boot $UDID && xcrun simctl bootstatus $UDID -b
+          xcrun simctl install $UDID build/Build/Products/Debug-iphonesimulator/VancouverVice.app
+          mkdir -p qa && (xcrun simctl io $UDID recordVideo --codec=h264 --force qa/ios.mp4 & echo $! > qa/rec.pid)
+          sleep 2; xcrun simctl launch $UDID com.jaybulb.vancouvervice
+          for i in 1 2 3 4 5 6; do sleep 10; xcrun simctl io $UDID screenshot qa/shot$i.png; done
+          kill -INT $(cat qa/rec.pid); sleep 5
+          xcrun simctl spawn $UDID log show --last 3m --style compact --predicate 'process == "VancouverVice"' | tail -60 > qa/log.txt || true
+          pgrep -f VancouverVice.app > /dev/null && echo "PASS app still running after 60 s" || echo "FAIL app exited"
       - uses: actions/upload-artifact@v4
-        with: { name: VancouverVice-ios-simulator, path: godot/export/ios/build/Build/Products/Debug-iphonesimulator/VancouverVice.app }
+        if: always()
+        with: { name: ios-qa, path: godot/export/ios/qa }
