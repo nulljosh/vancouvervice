@@ -1559,9 +1559,10 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 	match phase:
 		0:
 			move.call(ta > 3.0)
-			if A.car and int(ta) != int(ta - get_physics_process_delta_time()) and int(ta) in [1, 4]:  # why a car might not move: what's at each bumper
-				var c0 := Vector2(A.car.global_position.x, A.car.global_position.z); var f0 := Vector2(-sin(A.car_h), -cos(A.car_h))
-				print("  after %ds: auto %s v %.2f entering %s, wall front %s back %s inside %s, parked front %s back %s" % [int(ta), str(A.auto), A.car_v, A.entering, A.city.blocked(c0 + f0 * 2.6), A.city.blocked(c0 - f0 * 2.6), A.city.blocked(c0), A._parked_hit(c0, c0 + f0 * 0.6), A._parked_hit(c0, c0 - f0 * 0.6)])
+			if int(ta) > int(get_meta("after_s", -1)):  # once a second: why a car might not move
+				set_meta("after_s", int(ta)); var hp: Vector3 = A.hero().global_position
+				var c0 := Vector2(A.car.global_position.x, A.car.global_position.z) if A.car else Vector2(hp.x, hp.z); var f0 := Vector2(-sin(A.car_h), -cos(A.car_h))
+				print("  after %ds: car %s auto %s v %.2f entering %s dying %s player %s hero %s, wall front %s back %s inside %s, parked front %s back %s" % [int(ta), A.car != null, str(A.auto), A.car_v, A.entering, A.dying, Vector2(player.global_position.x, player.global_position.z).round(), Vector2(hp.x, hp.z).round(), A.city.blocked(c0 + f0 * 2.6), A.city.blocked(c0 - f0 * 2.6), A.city.blocked(c0), A._parked_hit(c0, c0 + f0 * 0.6) if A.car else null, A._parked_hit(c0, c0 - f0 * 0.6) if A.car else null])
 			if ta < 6.0: return
 			stop.call(); A.auto.throttle = 0.0
 			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
