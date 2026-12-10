@@ -1,0 +1,30 @@
+name: Web build
+# Exports the Godot game for the browser on every game change; tools/web_deploy.sh pulls the artifact, splits it and deploys.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['godot/**', '.github/workflows/web.yml']
+concurrency: { group: web-build, cancel-in-progress: true }
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env: { GV: "4.7.2" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Godot and export templates
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$GV-stable
+          curl -sSLO $B/Godot_v$GV-stable_linux.x86_64.zip && unzip -q Godot_v$GV-stable_linux.x86_64.zip && mv Godot_v$GV-stable_linux.x86_64 godot-bin
+          curl -sSLO $B/Godot_v$GV-stable_export_templates.tpz && mkdir -p ~/.local/share/godot/export_templates && unzip -q Godot_v$GV-stable_export_templates.tpz
+          mv templates ~/.local/share/godot/export_templates/$GV.stable
+      - name: Export Web
+        working-directory: godot
+        run: |
+          mkdir -p export/web && python3 ../tools/godot_data.py
+          ../godot-bin --headless --import . 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && exit 1 || true
+          ../godot-bin --headless --export-release "Web" export/web/index.html
+          ls -la export/web
+      - uses: actions/upload-artifact@v4
+        with: { name: web-build, path: godot/export/web/, retention-days: 7 }

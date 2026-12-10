@@ -94,6 +94,7 @@ func _ready() -> void:
 	print("boot furniture ", Time.get_ticks_msec() - t0, " ms")
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
+	if phone_web(): settings.merge(QUALITY[0], true); settings.view = 800.0
 	for k in settings: set_setting(k, settings[k], false)
 	get_viewport().size_changed.connect(_render_scale)
 	if not handoff.is_empty(): _from_handoff(); return
@@ -142,8 +143,8 @@ func new_game() -> void:
 		if pick < 0: ui.settings(show_title, "NEW GAME"); return  # all three used: the player picks which one to replace
 		use_slot(pick); Engine.set_meta("vv_newslot", true)
 		if not settings.get("tutorial_done", false): Engine.set_meta("vv_tutorial", true)
-	if area != "downtown" and not areas.is_empty() and qa == "": _reload_to({"area": "downtown", "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
-	hero_areas.clear(); for h in HEROES: hero_areas[h] = "downtown"
+	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
+	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
 	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
@@ -975,6 +976,12 @@ func _pick_area() -> void:
 		var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if typeof(s) == TYPE_DICTIONARY: area = s.get("area", "downtown")
 	if not areas.has(area): area = "downtown"
+	if phone_web() and area in PHONE_HEAVY: area = home_area()  # downtown and the corridor run a phone browser out of WebGL memory
+
+## Phone browsers (iPhone/Android Safari, Chrome) get the small towns and the low preset: the full downtown loses the WebGL context mid-load.
+const PHONE_HEAVY := ["downtown", "corridor"]
+static func phone_web() -> bool: return OS.has_feature("web_ios") or OS.has_feature("web_android")
+static func home_area() -> String: return "lonsdale" if phone_web() else "downtown"
 
 func _proj(name: String) -> Array:  # [origin lat, lon, metres per degree east, per degree south, scale]
 	var a: Dictionary = areas[name]; var o: Array = a.origin; var sc: float = a.get("scale", 1.0)

@@ -9,7 +9,10 @@ mkdirSync(out, { recursive: true });
 // WEB_ENGINE=webkit plays it as an iPhone (Safari's engine); the default is desktop Chromium.
 const wk = process.env.WEB_ENGINE === 'webkit';
 const browser = wk ? await webkit.launch() : await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-const page = wk ? await (await browser.newContext({ ...devices['iPhone 15 Pro'] })).newPage() : await browser.newPage({ viewport: { width: 1280, height: 720 } });
+// Every run records a video of the page (boot, title, a minute of play) next to the screenshots.
+const ctx = wk ? await browser.newContext({ ...devices['iPhone 15 Pro'], recordVideo: { dir: out, size: { width: 393, height: 852 } } })
+  : await browser.newContext({ viewport: { width: 1280, height: 720 }, recordVideo: { dir: out, size: { width: 1280, height: 720 } } });
+const page = await ctx.newPage();
 const log = [];
 page.on('console', (m) => log.push(`[${m.type()}] ${m.text()}`));
 page.on('pageerror', (e) => log.push(`[pageerror] ${e.message}`));
@@ -22,9 +25,17 @@ while (Date.now() - t0 < 14 * 60 * 1000) {
   if (log.some((l) => /boot intro/.test(l))) { booted = true; await page.waitForTimeout(20000); await page.screenshot({ path: `${out}/web_title.png` }); break; }
   if (log.some((l) => /pageerror|Aborted|RuntimeError/.test(l))) break;
 }
+if (booted) {  // play: skip the intro, then walk, sprint and look around for a minute
+  const vp = page.viewportSize(); const tap = (x, y) => (wk ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
+  for (let i = 0; i < 3; i++) { await tap(vp.width / 2, vp.height / 2); await page.keyboard.press('Enter'); await page.waitForTimeout(3000); }
+  const hold = async (k, ms) => { await page.keyboard.down(k); await page.waitForTimeout(ms); await page.keyboard.up(k); };
+  for (const [k, ms] of [['w', 6000], ['d', 1500], ['w', 6000], ['a', 1500], ['Shift', 0], ['w', 8000], ['f', 0], ['w', 10000], ['s', 3000]]) { if (ms) await hold(k, ms); else await page.keyboard.press(k); await page.waitForTimeout(500); }
+  await page.screenshot({ path: `${out}/web_play.png` });
+}
 writeFileSync(`${out}/console.txt`, log.join('\n'));
 const secs = Math.round((Date.now() - t0) / 1000);
 console.log(log.filter((l) => /city built|boot |ERROR|error|Aborted/.test(l)).slice(0, 40).join('\n'));
 console.log(booted ? `PASS the web build boots to the intro in ${secs} s` : `FAIL the web build never reached the intro (${secs} s)`);
+const vid = page.video(); await ctx.close(); if (vid) console.log('video', await vid.path());
 await browser.close();
 process.exit(booted ? 0 : 1);
