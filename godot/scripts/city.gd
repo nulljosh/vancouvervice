@@ -460,6 +460,7 @@ func _road_inside(poly: PackedVector2Array) -> float:
 func _buildings(list: Array) -> void:
 	var chunks := {}  # Vector2i -> [verts, normals, colors, uvs, collision]
 	var rng := RandomNumberGenerator.new(); rng.seed = 604
+	var seen := {}  # footprint key -> true, to skip duplicate footprints
 	for b in list:
 		var poly := _poly(b.p)
 		if poly.size() < 3: continue
@@ -472,6 +473,18 @@ func _buildings(list: Array) -> void:
 		if absf(area) < 4.0: stats.tiny = stats.get("tiny", 0) + 1; continue
 		# A low footprint sitting across a street (canopies, mis-tagged bridges) would wall the road off.
 		if h < 40.0 and _road_inside(poly) > 12.0: stats.over_road = stats.get("over_road", 0) + 1; continue
+		# Z-fighting: OSM often has the same footprint twice (building + building:part) and party walls shared by
+		# neighbours. Drop exact repeats, and pull every footprint in by its own few centimetres so no two walls are coplanar.
+		var mid := Vector2.ZERO
+		for q in poly: mid += q
+		mid /= poly.size()
+		var dk := Vector3i(roundi(mid.x * 2.0), roundi(mid.y * 2.0), roundi(absf(area) * 0.5))
+		if seen.has(dk): stats.dupe = stats.get("dupe", 0) + 1; continue
+		seen[dk] = true
+		var ins := Geometry2D.offset_polygon(poly, -(0.04 + 0.14 * seed), Geometry2D.JOIN_MITER)
+		if ins.size() == 1 and (ins[0] as PackedVector2Array).size() >= 3:
+			poly = ins[0]; area = 0.0
+			for i in poly.size(): area += poly[i].cross(poly[(i + 1) % poly.size()])
 		var cx := Vector2.ZERO
 		for p in poly: cx += p
 		cx /= poly.size()
