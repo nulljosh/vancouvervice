@@ -24,6 +24,7 @@ jobs:
           - { name: 4-ben-nopaynodoor, args: "--demo --as Ben" }
           - { name: 5-crash-gunfire, args: "--demo --crash" }
           - { name: 6-tab-towns, args: "--demo --as Joshua --cross" }
+          - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
@@ -37,7 +38,7 @@ jobs:
         run: |
           G=../Godot.app/Contents/MacOS/Godot; mkdir -p ../out
           $G --headless --import . > /dev/null 2>&1 || true
-          $G --path . --resolution 1280x720 --fixed-fps 30 --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
+          $G ${{ matrix.engine }} --path . --resolution 1280x720 --fixed-fps 30 --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
           cd ../out
           ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4 && rm -f ${{ matrix.name }}.avi
           { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(PASS|FAIL)|QA ALL|QA FAILED|BENCH|SCRIPT ERROR|boot ' ${{ matrix.name }}.log | head -150; echo '```'; } >> $GITHUB_STEP_SUMMARY
