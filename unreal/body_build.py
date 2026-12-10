@@ -1,7 +1,7 @@
 # Run in the editor: QA_TIMEOUT=900 python3 unreal/qa.py "$(cat unreal/body_build.py)". Rebuilds Joshua's MetaHuman body.
 # Joshua, 2026-10-01: "give me a six pack and make me pretty athletically ripped. 6ft. 140lbs!"
 # Constraints are MetaHuman body measurements in cm. Set, commit and build in ONE scoped call (splitting them across calls
-# produced a no-op build on 2026-09-23, see UNREAL.md), then repoint Body and Face on the player, since every build
+# produced a no-op build on 2026-09-23, see docs/UNREAL.md), then repoint Body and Face on the player, since every build
 # leaves them on /Engine/Transient copies.
 # Empty build params assert OutFaceMesh && OutBodyMesh and crash the editor (2026-10-01): the build needs an output
 # path and pipeline settings, and commit_body_state before it. Run on its own, nothing else open, 12 GB peak.

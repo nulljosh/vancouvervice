@@ -20,4 +20,4 @@ Best Buy had the T7 Shield 2 TB at $779.99 on 2026-10-01. Skip that.
 
 ## Moving off the LaCie
 
-The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Then update the paths in `unreal/open.sh`, `unreal/package.sh` and `UNREAL.md` (`/Volumes/LaCie/UE_5.8`, `/Volumes/LaCie/Unreal/VancouverVice`).
+The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Then update the paths in `unreal/open.sh`, `unreal/package.sh` and `docs/UNREAL.md` (`/Volumes/LaCie/UE_5.8`, `/Volumes/LaCie/Unreal/VancouverVice`).

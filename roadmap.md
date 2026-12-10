@@ -1,6 +1,6 @@
 # Vancouver Vice roadmap
 
-The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 (Mac, Windows, Linux); the browser game and the Unreal build for strong Macs are side tracks (see `UNREAL.md`).
+The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 (Mac, Windows, Linux); the browser game and the Unreal build for strong Macs are side tracks (see `docs/UNREAL.md`).
 
 ## Where we are (2.16.0, 2026-12-09)
 Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score.
@@ -47,7 +47,7 @@ Proposed order of majors from the research: 3.0 a city that notices, 4.0 money, 
 
 ## Still open from earlier lists
 - A one-word name, then rename everywhere.
-- Parody brand names on towers and shops before selling (`money.md`).
+- Parody brand names on towers and shops before selling (`docs/money.md`).
 - Signing for Windows, Mac notarisation and Android so the apps install without warnings (`apps/README.md`).
 - Victoria: the Tsawwassen ferry, Alexandre's missions, the Legislature.
 - Funny Vancouver chaos: bike lane rage, seagulls stealing hot dogs at English Bay, rent jokes (never punching down).

@@ -14,7 +14,7 @@
 <script type="module">
 // claim every key so the Mac app (WKWebView) never plays the "unhandled key" beep
 addEventListener("keydown", e => { if (!e.target.closest?.("input,textarea,select") && !e.metaKey) e.preventDefault(); }, { capture: true });
-// Web port of main.swift. Same map and rules, three.js renderer. Keep the two in step.
+// Web port of apps/topdown/main.swift. Same map and rules, three.js renderer. Keep the two in step.
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
