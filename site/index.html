@@ -6,7 +6,7 @@
 <meta property="og:image" content="https://vancouvervice.jaybulb.com/img/key-art.png"><meta name="twitter:card" content="summary_large_image">
 <style>
 :root{--bg:var(--vv-night);--ink:var(--vv-paper);--dim:var(--vv-fog);--line:var(--vv-curb);--red:var(--vv-red);--card:var(--vv-asphalt);--p:0}
-*{box-sizing:border-box}.trailer{display:block;width:100%;max-width:1100px;margin:28px auto;border-radius:14px;background:#000;aspect-ratio:16/9}html{scroll-behavior:smooth}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 var(--vv-text);overflow-x:hidden}
 a{color:inherit}
 .disp{font-family:var(--vv-display);font-weight:400;text-transform:uppercase;letter-spacing:.005em;line-height:.84;transform:var(--vv-slant);transform-origin:left bottom}
@@ -55,67 +55,119 @@ p.lead{font-size:20px;color:var(--dim);max-width:680px;margin:0 0 32px}
 .feats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
 .feats div{border-top:2px solid var(--red);padding-top:16px}.feats h3{margin:0 0 6px;font-size:18px}.feats p{margin:0;color:var(--dim);font-size:16px}
 .final{text-align:center;padding-bottom:24px}.final h2{transform-origin:center bottom;font-size:clamp(64px,12vw,180px)}
-footer{max-width:1200px;margin:120px auto 0;padding:24px;border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+
 .reveal{opacity:0;translate:0 40px;transition:opacity .8s,translate .8s}.reveal.in{opacity:1;translate:0 0}
 @media (max-width:820px){.feats{grid-template-columns:1fr 1fr}.member,.member.flip{grid-template-columns:1fr}.member img,.member.flip img{grid-column:1;grid-row:1;height:62vh}.member .bio,.member.flip .bio{grid-column:1;grid-row:2;padding:32px 24px 56px}.member .name{top:31vh}nav .links a:not(.play){display:none}.hero .copy{padding-bottom:48px}.btn{width:100%;margin-right:0}section{padding-top:88px}.scroll-cue{display:none}}
 @media (prefers-reduced-motion:reduce){.hero{height:auto}.hero .stage{position:relative}.reveal{opacity:1;translate:none;transition:none}html{scroll-behavior:auto}}
 @media (prefers-reduced-transparency:reduce){nav{background:#0c0d10;backdrop-filter:none;-webkit-backdrop-filter:none}}
+.lp-rule{display:flex;justify-content:space-between;padding:10px 24px 0;font-size:11px;letter-spacing:.22em;text-transform:uppercase;font-weight:600;color:var(--dim);position:relative;z-index:10}
+nav{top:28px}
+.eyebrow{font-weight:800;text-transform:uppercase;letter-spacing:.22em;font-size:14px;color:var(--dim);margin:0 0 10px}
+.lp-cap{color:var(--dim);font-size:14px;margin:12px 0 0;text-align:center}
+.trailer{display:block;width:100%;max-width:1100px;margin:8px auto 0;border-radius:14px;background:#000;aspect-ratio:16/9}
+.lp-facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.lp-facts div{padding:32px 24px;border-right:1px solid var(--line)}.lp-facts div:last-child{border-right:0}
+.lp-facts b{display:block;font:clamp(40px,4.4vw,64px)/1 var(--vv-display);color:var(--ink)}.lp-facts span{display:block;margin-top:10px;color:var(--dim);font-size:15px}
+@media(max-width:820px){.lp-facts{grid-template-columns:1fr 1fr}.lp-facts div:nth-child(2){border-right:0}.lp-facts div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
+.play-frame{position:relative;aspect-ratio:16/9;max-width:1100px;margin:0 auto;border-radius:14px;overflow:hidden;background:#000 url(img/web-joshua.jpg) center/cover;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.play-frame::before{content:"";position:absolute;inset:0;background:rgba(8,9,12,.55)}.play-frame>*{position:relative}.play-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.faq{max-width:820px}.faq details{border-top:1px solid var(--line);padding:18px 0}.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none;display:flex;justify-content:space-between;gap:16px}.faq summary::-webkit-details-marker{display:none}
+.faq summary::after{content:"+";color:var(--red)}.faq details[open] summary::after{content:"\2212"}.faq details p{margin:12px 0 0;color:var(--dim)}
+.foot{max-width:none;margin:140px 0 0;padding:64px 24px 24px;border-top:1px solid var(--line);overflow:hidden;color:var(--ink);font-size:15px}
+.foot-top{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:40px}
+.foot-brand{display:grid;gap:8px;align-content:start}.foot-brand img{border-radius:10px}.foot-brand b{font-size:44px;transform:var(--vv-slant)}.foot-brand b span{color:var(--red)}.foot-brand p{color:var(--dim);margin:0}
+.foot-cols{display:flex;flex-wrap:wrap;gap:48px}.foot-cols div{display:grid;gap:8px;align-content:start}.foot-cols .label{font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin:0 0 4px}
+.foot-cols a{text-decoration:none;color:var(--dim)}.foot-cols a:hover{color:var(--ink)}
+.word-band{color:var(--red);position:relative;width:100vw;margin:48px 0 0 calc(50% - 50vw);height:clamp(120px,16vw,220px)}.word-canvas{position:absolute;inset:0;width:100%;height:100%;display:none}.word-band.live .word-canvas{display:block}
+.legal{max-width:1200px;margin:16px auto 0;color:var(--dim);font-size:13px;text-align:center}.legal a{color:inherit}
 </style></head><body>
-<nav><a class="mark" href="#">VANCOUVER <b>VICE</b></a><div class="links"><a href="#play">Gameplay</a><a href="#crew">The crew</a><a href="#city">The city</a><a class="play" href="#download">Download</a></div></nav>
+<div class="lp-rule" aria-hidden="true"><span>Vancouver Vice</span><span><a href="https://github.com/nulljosh/vancouvervice">GitHub</a></span></div>
+<nav><a class="mark" href="#">VANCOUVER <b>VICE</b></a><div class="links"><a href="#trailer">Trailer</a><a href="#try">Play</a><a href="#crew">The crew</a><a href="#city">The map</a><a class="play" href="#download">Download</a></div></nav>
 <header class="hero"><div class="stage">
   <img class="shot" src="img/key-art.png" alt="Vancouver Vice key art: Harbour Centre at sunset, a Burrard Bridge cop chase, a seagull hot dog heist at English Bay, the Gastown steam clock, SkyTrain surfing">
   <div class="scrim"></div>
   <div class="copy">
+    <p class="eyebrow">Introducing</p>
     <div class="wordmark disp">VANCOUVER<br><b>VICE</b></div>
     <h1>Welcome to Vancouver. Don't get caught.</h1>
     <p class="sub">Rent is four grand, it rains nine months a year, and those Mac minis aren't going to steal themselves.</p>
-    <a class="btn" href="#download">Download the game</a><a class="btn ghost" href="#play">See it play</a>
+    <a class="btn" href="#download">Download the game</a><a class="btn ghost" href="#trailer">Watch the trailer</a>
   </div>
   <div class="scroll-cue">Scroll</div>
 </div></header>
-<section id="play" class="reveal">
-  <p class="kicker">Gameplay</p><h2 class="disp">Steal. Drive. Run.</h2>
-  <p class="lead">Jack a car on Granville, lose the cops on the Burrard Bridge, pawn the loot on Granville Street, then fast travel to Victoria before the heat finds you.</p>
-  <div class="gp"><img src="img/web-title.jpg" alt="The title screen: New Game, Settings, Quit" loading="lazy"><img src="img/web-joshua.jpg" alt="Joshua on the Canada Place waterfront, wanted level and minimap up" loading="lazy"></div>
+<section id="trailer" class="reveal">
+  <p class="kicker">Trailer</p><h2 class="disp">Steal. Drive. Run.</h2>
+  <video class="trailer" src="trailer.mp4" poster="img/trailer-poster.jpg" controls playsinline preload="none"></video>
+  <p class="lp-cap">Fig. 1 · Gameplay from version <span class="ver">2.15</span>, recorded in the game: Langley City to Brookswood on Highway 1, a carjack, the crew switch.</p>
+</section>
+<section class="reveal">
+  <div class="lp-facts" aria-label="Vancouver Vice in numbers">
+    <div><b>20</b><span>towns you can drive to, Downtown to Chilliwack</span></div>
+    <div><b>3</b><span>heroes on Tab, each in their own town</span></div>
+    <div><b>6</b><span>guns lying around, pistol to launcher</span></div>
+    <div><b>$0</b><span>on Mac, Windows and Linux</span></div>
+  </div>
+</section>
+<section id="try" class="reveal">
+  <p class="kicker">Play it here</p><h2 class="disp">No download</h2>
+  <p class="lead">The browser version runs right on this page, phones included. The full game is the download below.</p>
+  <div class="play-frame" id="playFrame"><button class="btn" type="button" id="playGo">Play in your browser</button><p class="cap">Loads about 20 MB. Click the game to take the mouse, Esc to give it back.</p></div>
+  <p class="lp-cap">Fig. 2 · The browser game, live.</p>
 </section>
 <section id="crew" class="crew">
-  <header class="reveal"><p class="kicker">The crew</p><h2 class="disp">Three crooks. One city.</h2></header>
-  <article class="member" style="--c:var(--vv-gastown)"><div class="name disp">Joshua</div><img src="img/crew-joshua.jpg" alt="Joshua on the Canada Place waterfront" loading="lazy"><div class="bio reveal"><h3 class="disp">Joshua</h3><p class="where">Gastown</p><p>Walked out of the Apple Store on Georgia with six Mac minis and no receipt. Owes Dmitri forty grand. Owes his dad a hard drive.</p><p class="perk">Half again on every job. The cops lose interest twice as fast.</p></div></article>
-  <article class="member flip" style="--c:var(--vv-kits)"><div class="name disp">Ben</div><img src="img/crew-ben.jpg" alt="Ben in Kitsilano" loading="lazy"><div class="bio reveal"><h3 class="disp">Ben</h3><p class="where">Kitsilano</p><p>Fixes garage doors, runs the seawall at six, and collects on unpaid bills the hard way. Knows where Dad keeps the boat.</p><p class="perk">Fastest on his feet. Drops anyone in two punches.</p></div></article>
-  <article class="member" style="--c:var(--vv-victoria)"><div class="name disp">Alexandre</div><img src="img/crew-alexandre.jpg" alt="Alexandre in Victoria" loading="lazy"><div class="bio reveal"><h3 class="disp">Alexandre</h3><p class="where">Victoria</p><p>The fixer across the water. Steady hands, fast cars, and he knows which ferry Dmitri takes home on Saturday.</p><p class="perk">Aims half again further. Shrugs off a third of the damage.</p></div></article>
+  <header class="reveal"><p class="kicker">The crew</p><h2 class="disp">Three crooks. One region.</h2></header>
+  <article class="member" style="--c:var(--vv-gastown)"><div class="name disp">Joshua</div><img src="img/crew-joshua.jpg" alt="Joshua on the Canada Place waterfront" loading="lazy"><div class="bio reveal"><h3 class="disp">Joshua</h3><p class="where">Gastown</p><p>Walked out of the Apple Store on Georgia with six Mac minis and no receipt. Owes Dmitri forty grand. Owes his dad a hard drive.</p><p class="perk">Starts with Genius Bar.</p></div></article>
+  <article class="member flip" style="--c:var(--vv-kits)"><div class="name disp">Dad</div><img src="img/crew-dad.jpg" alt="Dad on 40 Avenue in Brookswood" loading="lazy"><div class="bio reveal"><h3 class="disp">Dad</h3><p class="where">Brookswood</p><p>Runs a garage door business out of Langley and wants his hard drive back from whoever pawned it. Drives a work van like a getaway car.</p><p class="perk">Starts with Dad's Hard Drive.</p></div></article>
+  <article class="member" style="--c:var(--vv-victoria)"><div class="name disp">Ben</div><img src="img/crew-ben.jpg" alt="Ben in Kitsilano" loading="lazy"><div class="bio reveal"><h3 class="disp">Ben</h3><p class="where">Kitsilano</p><p>Fixes garage doors, runs the seawall at six, and collects on unpaid bills the hard way. Backwards blue cap, always.</p><p class="perk">Starts with No Pay, No Door.</p></div></article>
 </section>
 <section id="city">
-  <header class="reveal"><p class="kicker">The city</p><h2 class="disp">The real Vancouver</h2>
-  <p class="lead">Gastown to Victoria, Stanley Park to Kits Beach. In the Unreal build it's Google's 3D scan of the actual city, streamed live, and you start outside the real Apple Store on Georgia.</p></header>
+  <header class="reveal"><p class="kicker">The map</p><h2 class="disp">The whole Lower Mainland</h2>
+  <p class="lead">Real streets from OpenStreetMap. Drive off the edge of downtown and you're on Highway 1; pull into Langley, Surrey, New West or Chilliwack and the town loads around you, same car, same speed.</p></header>
 </section>
-<div class="rail" aria-label="Places in Vancouver Vice">
-  <div class="card"><img class="shot" src="img/unreal-english-bay.jpg" alt="English Bay and the West End, streamed live into Unreal Engine"><div class="tag disp"><small>Unreal build</small>English Bay</div></div>
-  <div class="card"><img class="shot" src="img/unreal-downtown.jpg" alt="Downtown Vancouver towers in Unreal"><div class="tag disp"><small>Unreal build</small>Downtown</div></div>
-  <div class="card"><img src="img/crew-alexandre.jpg" alt="Downtown Victoria in the game" loading="lazy"><div class="tag disp"><small>In the game</small>Victoria</div></div>
-</div>
 <section>
   <div class="feats reveal">
-    <div><h3>Wanted stars</h3><p>Every crime adds heat. Five stars brings the whole department.</p></div>
+    <div><h3>Wanted stars</h3><p>Every crime adds heat. At four stars come roadblocks, and the cops shoot back.</p></div>
     <div><h3>Real traffic</h3><p>Cars keep their lane, queue up, honk when you block them and give up their keys if you ask nicely.</p></div>
     <div><h3>Every tower named</h3><p>Bentall, the Wall Centre, Royal Centre. Look through the windows, someone's home.</p></div>
-    <div><h3>Three heroes</h3><p>Joshua, Dad and Ben, Dad's garage door guy, in his backwards blue cap. Tab between them anywhere in the city.</p></div>
-    <div><h3>Cops with teeth</h3><p>Up to four cruisers, roadblocks at four stars, and they shoot back. Missions end in car chases.</p></div>
-    <div><h3>Drive the Lower Mainland</h3><p>Leave downtown and keep going: Highway 1 out to Langley, Abbotsford and Chilliwack, and twenty towns that load as you pull in.</p></div>
-    <div><h3>Crash it</h3><p>Cars crumple where you hit them, then smoke, burn and blow up. Rounds stop at walls and ping off cars.</p></div>
-    <div><h3>Genius Bar</h3><p>Joshua's first job starts at the Apple Store on Robson. Somebody picked up his MacBook first.</p></div>
-    <div><h3>Cherry blossoms</h3><p>Pink trees on the side streets, clouds over the North Shore. It still rains.</p></div>
-    <div><h3>Live weather</h3><p>The sky is Vancouver's real sky right now, rain and all.</p></div>
-    <div><h3>Eighteen missions</h3><p>From the Apple Store to the Waterfront, with your family in it.</p></div>
-    <div><h3>Every platform</h3><p>Mac, Windows, Linux and Android. One free download.</p></div>
+    <div><h3>Three heroes</h3><p>Joshua, Dad and Ben. Tab and the camera flies across the region to whoever's next.</p></div>
+    <div><h3>Guns on the street</h3><p>SMGs, shotguns, rifles, a sniper and a launcher, lying on sidewalks across the map. 1 to 6 to pick.</p></div>
+    <div><h3>Eat to heal</h3><p>Hot dogs, poutine and Nanaimo bars on green rings. They come back after a while.</p></div>
+    <div><h3>Crash it</h3><p>Cars crumple where you hit them, then smoke, burn and blow up.</p></div>
+    <div><h3>Sprint, then breathe</h3><p>Stamina runs down when you sprint and comes back when you walk.</p></div>
+    <div><h3>Three missions</h3><p>Genius Bar, Dad's Hard Drive and No Pay, No Door, with chases and shootouts. More coming.</p></div>
+    <div><h3>An original score</h3><p>Cruising music in the car that turns into a chase as the stars go up.</p></div>
+    <div><h3>Runs on an old iMac</h3><p>Built for an 8 GB Mac from 2017, with a render scale for big screens.</p></div>
+    <div><h3>Every platform</h3><p>Mac, Windows and Linux, plus the browser version on phones. One free download.</p></div>
   </div>
 </section>
 <section id="download" class="final reveal">
   <h2 class="disp">Don't get caught</h2>
   <p class="lead" style="margin:0 auto 32px">Free. Download it for your computer, or play right here on your phone.</p>
   <a class="btn" id="dl-best" href="/play">Play in your browser</a>
-  <p style="margin:18px 0 0"><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-mac.zip">Mac</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-windows.zip">Windows</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-linux.zip">Linux</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest">Android</a><a class="btn ghost" href="/play">Browser</a></p>
+  <p style="margin:18px 0 0"><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-mac.zip">Mac</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-windows.zip">Windows</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-linux.zip">Linux</a></p>
 </section>
-<footer>Made on a Mac Mini in Vancouver. <a href="https://github.com/nulljosh/vancouvervice">Source</a> · <a href="privacy.html">Privacy</a> · Apache 2.0 License. Display type: Anton, SIL Open Font License.</footer>
+<section class="faq reveal" id="faq">
+  <p class="kicker">FAQ</p>
+  <details><summary>Is it free?</summary><p>Yes. The Mac, Windows and Linux builds and the browser version are all free.</p></details>
+  <details><summary>Will it run on my computer?</summary><p>It's built on a 2017 iMac with 8 GB of memory. Settings has a quality preset and a render scale if your screen is big and your graphics are small.</p></details>
+  <details><summary>Is it the real Vancouver?</summary><p>The streets, buildings and parks come from OpenStreetMap, so the roads are where they really are. The people and the crimes are made up.</p></details>
+  <details><summary>Mac says it can't check the app.</summary><p>It isn't notarised yet. Right-click the app, choose Open, then Open again.</p></details>
+  <details><summary>Who made it?</summary><p>Joshua Trommel in Vancouver, with Claude. The source is on GitHub.</p></details>
+</section>
+<footer class="foot">
+  <div class="foot-top">
+    <div class="foot-brand"><img src="icon.png" alt="" width="40" height="40"><b class="disp">Vancouver <span>Vice</span></b><p>Welcome to Vancouver. Don't get caught.</p></div>
+    <div class="foot-cols" role="navigation" aria-label="Footer">
+      <div><p class="label">Play</p><a href="#download">Download</a><a href="/play">Browser version</a><a href="#trailer">Trailer</a><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a></div>
+      <div><p class="label">Game</p><a href="#crew">The crew</a><a href="#city">The map</a><a href="#faq">FAQ</a><a href="city.html?area=brookswood">Real streets</a></div>
+      <div><p class="label">Source</p><a href="https://github.com/nulljosh/vancouvervice">GitHub</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/roadmap.md">Roadmap</a></div>
+      <div><p class="label">More</p><a href="mailto:info@jaybulb.com?subject=Vancouver%20Vice">Feedback</a><a href="https://jaybulb.com">More apps</a><a href="privacy.html">Privacy</a><a href="#top">Back to top</a></div>
+    </div>
+  </div>
+  <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
+  <p class="legal">&copy; 2026 Joshua Trommel &middot; Apache 2.0 &middot; Map data &copy; OpenStreetMap contributors &middot; Display type: Anton, SIL Open Font License &middot; <a href="privacy.html">Privacy</a></p>
+</footer>
 <script>
 // one button, the right engine: computers download the native build for their OS, phones play in the browser
 (() => { const ua = navigator.userAgent, b = document.getElementById("dl-best"), R = "https://github.com/nulljosh/vancouvervice/releases/latest/download/";
@@ -127,5 +179,8 @@ const hero = document.querySelector(".hero"), root = document.documentElement;
 if (!matchMedia("(prefers-reduced-motion: reduce)").matches) addEventListener("scroll", () => root.style.setProperty("--p", Math.min(1, Math.max(0, scrollY / (hero.offsetHeight - innerHeight))).toFixed(3)), { passive: true });
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: .15 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
+// the browser game loads only when asked: it's a big download
+document.getElementById("playGo").onclick = () => { const f = document.createElement("iframe"); f.src = "/play"; f.allow = "fullscreen; gamepad; autoplay"; f.title = "Vancouver Vice in the browser"; document.getElementById("playFrame").replaceChildren(f); f.focus(); };
 </script>
+<script src="footer-band.js?v=1" defer></script>
 </body></html>
