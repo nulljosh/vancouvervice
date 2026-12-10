@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.11.1
+The game opens in a big window (maximized) instead of a small 1280x720 one.
+
 ## 2.11.0
 Busier, tougher streets. Twice as many cars parked along the kerbs in every colour, more people out walking in their own colours, and traffic lights and fire hydrants on the corners.
 The police have teeth now. More cruisers the more stars you have (up to four), roadblocks across the road ahead at four stars, and from three stars they shoot at you. Stars only count down once no cruiser is near, and they flash while they do. Bodies add up: one star for the first, more as the count climbs. Stealing a car gives one star, not one each time.
