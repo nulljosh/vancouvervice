@@ -115,11 +115,11 @@ func _sky() -> void:
 ## The opening and title sit in a pink Vancouver dusk; the game itself is a clear day.
 func _dusk(on: bool) -> void:
 	var m: ShaderMaterial = env.sky.sky_material
-	var hz := Color("#f2b8c6") if on else Color("#c4d4e4")
+	var hz := Color("#f39a63") if on else Color("#c4d4e4")  # sunset orange; the fog stays cool so the city never goes pink
 	m.set_shader_parameter("top_color", Color("#5a6fa8") if on else Color("#2f62a3")); m.set_shader_parameter("horizon_color", hz)
-	m.set_shader_parameter("cloud_light", Color("#ffd9c9") if on else Color("#fdfcf8")); m.set_shader_parameter("cloud_shade", Color("#7d6f93") if on else Color("#9aa6b8"))
-	env.fog_light_color = hz; env.fog_density = (0.45 if on else 1.4) / settings.view
-	sun.light_color = Color("#ffd2b8") if on else Color("#fff2e2"); sun.light_energy = 1.5 if on else 2.0; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
+	m.set_shader_parameter("cloud_light", Color("#ffd9c9") if on else Color("#fdfcf8")); m.set_shader_parameter("cloud_shade", Color("#6f7a99") if on else Color("#9aa6b8"))
+	env.fog_light_color = Color("#9fb0cc") if on else hz; env.fog_density = (0.45 if on else 1.4) / settings.view
+	sun.light_color = Color("#ffe0c4") if on else Color("#fff2e2"); sun.light_energy = 1.5 if on else 2.0; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
 
 # --- flow ------------------------------------------------------------------
 
