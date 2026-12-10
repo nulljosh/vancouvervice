@@ -1,6 +1,6 @@
 name: iOS
 # Proves the iPhone/iPad build links with a current Xcode (Dad's iMac is stuck on Xcode 15, too old for Godot 4.7's iOS libs).
-# The simulator build is arm64 (the runners are Apple Silicon; x86_64 ran under Rosetta). The Xcode project is an artifact for real-device runs.
+# The simulator build is x86_64: Godot 4.7.2 templates ship only an x86_64 simulator slice (arm64 fails to link). The Xcode project is an artifact for real-device runs.
 on:
   workflow_dispatch:
   push:
@@ -31,7 +31,7 @@ jobs:
         working-directory: godot/export/ios
         run: |
           xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -configuration Debug \
-            -sdk iphonesimulator ARCHS=arm64 ONLY_ACTIVE_ARCH=NO -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO -quiet
+            -sdk iphonesimulator ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO -quiet
           ls build/Build/Products/Debug-iphonesimulator/VancouverVice.app
       - name: QA in the simulator (video + screenshots)
         working-directory: godot/export/ios
