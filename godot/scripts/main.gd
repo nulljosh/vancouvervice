@@ -1562,6 +1562,9 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 			if int(ta) > int(get_meta("after_s", -1)):  # once a second: why a car might not move
 				set_meta("after_s", int(ta)); var hp: Vector3 = A.hero().global_position
 				var c0 := Vector2(A.car.global_position.x, A.car.global_position.z) if A.car else Vector2(hp.x, hp.z); var f0 := Vector2(-sin(A.car_h), -cos(A.car_h))
+				for tc in A.traffic.cars:  # traffic touching the car
+					var tq := Vector2(tc.node.global_position.x, tc.node.global_position.z)
+					if tq.distance_to(c0) < 8.0: print("    traffic at %s %.1f m, rel along %.1f side %.1f, h %.2f v %.1f wait %.1f flee %s" % [tq.round(), tq.distance_to(c0), (tq - c0).dot(f0), (tq - c0).dot(f0.orthogonal()), tc.h, tc.v, tc.wait, tc.get("flee", false)])
 				print("  after %ds: car %s auto %s v %.2f entering %s dying %s player %s hero %s, wall front %s back %s inside %s, parked front %s back %s" % [int(ta), A.car != null, str(A.auto), A.car_v, A.entering, A.dying, Vector2(player.global_position.x, player.global_position.z).round(), Vector2(hp.x, hp.z).round(), A.city.blocked(c0 + f0 * 2.6), A.city.blocked(c0 - f0 * 2.6), A.city.blocked(c0), A._parked_hit(c0, c0 + f0 * 0.6) if A.car else null, A._parked_hit(c0, c0 - f0 * 0.6) if A.car else null])
 			if ta < 6.0: return
 			stop.call(); A.auto.throttle = 0.0
