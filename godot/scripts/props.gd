@@ -59,6 +59,10 @@ func furniture(astar: AStar2D, city: Node) -> void:
 	print("props ", signals, " signal poles, ", hydrants, " hydrants")
 
 var signals := 0
+var lamp_mat: StandardMaterial3D
+## Street lamps: a soft glow by day, bright heads at night (main._daylight).
+func set_night(n: float) -> void:
+	if lamp_mat: lamp_mat.emission_energy_multiplier = lerpf(0.4, 6.0, n)
 var hydrants := 0
 func _mm(mesh: Mesh, xf: Array) -> void:
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = xf.size()
@@ -82,7 +86,7 @@ func build(city: Node) -> void:
 	var pole := CylinderMesh.new(); pole.top_radius = 0.06; pole.bottom_radius = 0.09; pole.height = 6.0; pole.radial_segments = 6; pole.rings = 1
 	pole.material = _mat(Color("#2b2e33"))
 	var head := BoxMesh.new(); head.size = Vector3(0.9, 0.12, 0.3)
-	var hm := _mat(Color("#fff1c9")); hm.emission_enabled = true; hm.emission = Color("#ffe6a0"); hm.emission_energy_multiplier = 1.2; head.material = hm
+	var hm := _mat(Color("#fff1c9")); hm.emission_enabled = true; hm.emission = Color("#ffe6a0"); hm.emission_energy_multiplier = 1.2; head.material = hm; lamp_mat = hm
 	var n := 0
 	for k in cells:
 		var c: Dictionary = cells[k]

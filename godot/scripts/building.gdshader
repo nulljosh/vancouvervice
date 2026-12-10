@@ -1,4 +1,5 @@
 shader_type spatial;
+global uniform float night;  // main._daylight: 0 day .. 1 night
 render_mode cull_disabled;
 // Facades from world position, no textures. UV carries (per-building seed, roof height).
 // Up close every window and shopfront shows a room traced behind the glass (interior mapping), with frames,
@@ -99,7 +100,7 @@ void fragment() {
 		glass *= mix(0.8, 1.25, r * (1.0 - far));
 		glass = mix(glass, vec3(0.45, 0.43, 0.4), step(0.9, r) * (1.0 - far) * (1.0 - tower));  // drawn blinds
 		float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 4.0);
-		glass += fres * vec3(0.22, 0.27, 0.32);
+		glass += fres * vec3(0.22, 0.27, 0.32) * mix(1.0, 0.15, night);
 		// The view ray in facade space: x along the wall, y up, z out of it.
 		vec3 vw = normalize((INV_VIEW_MATRIX * vec4(VIEW, 0.0)).xyz);
 		vec3 T = vec3(tang.x, 0.0, tang.y); vec3 Nw = normalize(vec3(wn.x, 0.0, wn.z));
@@ -108,17 +109,18 @@ void fragment() {
 		float near = 1.0 - far;
 		float x0 = 0.5 - wfrac * 0.5, y0 = 0.5 - hfrac * 0.5 + 0.08;
 		float u = (lx - x0) / wfrac, v = (ly - y0) / hfrac;           // 0..1 across the window opening
-		float lit = step(0.7, h2(cell * 1.31 + seed * 13.0)) ;
+		float lit = step(0.7 - 0.3 * night, h2(cell * 1.31 + seed * 13.0));  // more rooms on after dark
 		if (near > 0.01 && win > 0.01 && rd.z < 0.0) {
 			vec3 inside = room(rd, vec2(u * bw * wfrac, v * fh * hfrac), vec2(bw * wfrac, fh * hfrac), mix(3.5, 7.0, r), r * 31.0 + seed, lit, tower);
-			vec3 sky = mix(vec3(0.5, 0.6, 0.72), vec3(0.2, 0.24, 0.3), clamp(-vw.y * 2.0 + 0.3, 0.0, 1.0));
+			vec3 sky = mix(vec3(0.5, 0.6, 0.72), vec3(0.2, 0.24, 0.3), clamp(-vw.y * 2.0 + 0.3, 0.0, 1.0)) * mix(1.0, 0.12, night);
 			float F = 0.06 + 0.94 * pow(1.0 - clamp(dot(Nw, vw), 0.0, 1.0), 5.0) + tower * 0.18;
 			vec3 tint = tower > 0.5 ? mix(vec3(1.0), base * 2.2, 0.5) : vec3(1.0);
 			vec3 g2 = mix(inside * tint, sky * tint, clamp(F, 0.0, 1.0));
 			g2 = mix(g2, vec3(0.45, 0.47, 0.5), step(0.9, r) * (1.0 - tower) * step(0.35, v));  // blinds half down
 			glass = mix(glass, g2, near);
-			EMISSION = inside * lit * 0.18 * win * near;
+			EMISSION = inside * lit * (0.18 + 1.5 * night) * win * near;
 		}
+		EMISSION += vec3(1.0, 0.8, 0.55) * 0.22 * night * win * far;  // far off, a lit window is a warm dot: the average of on and off
 		// Frames, a centre mullion on wide bays, and a stone sill under each window.
 		float fu = fwidth(u), fv = fwidth(v);
 		float frame = (1.0 - band(u, 0.05, 0.95, fu) * band(v, 0.07, 0.93, fv)) + step(2.6, bw) * (1.0 - tower) * band(u, 0.485, 0.515, fu);
@@ -143,7 +145,7 @@ void fragment() {
 		if (sf > 0.01 && near > 0.01 && rd.z < 0.0) {  // shops: deep, bright and always lit
 			vec3 si = room(rd, vec2(sx * bw * 2.0, y - 0.35), vec2(bw * 2.0, 2.65), 7.0, floor(along / (bw * 2.0)) + seed * 7.0, 1.0, 0.0);
 			shopc = mix(shopc, mix(si * 0.8, vec3(0.45, 0.52, 0.6), 0.1 + 0.9 * pow(1.0 - clamp(dot(Nw, vw), 0.0, 1.0), 5.0)), near);
-			EMISSION += si * 0.1 * sf * near;
+			EMISSION += si * (0.1 + 0.6 * night) * sf * near;
 		}
 		vec3 col = mix(wall, sf > 0.5 ? shopc : glass, g);
 		col = mix(col, vec3(0.1, 0.11, 0.12), frame * win * near * 0.9);

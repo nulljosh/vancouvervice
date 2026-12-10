@@ -10,6 +10,7 @@ uniform vec3 cloud_shade : source_color = vec3(0.6, 0.65, 0.72);
 uniform float cover = 0.55;       // 0 clear .. 1 overcast
 uniform vec2 drift = vec2(0.0);   // cloud offset, nudged now and then
 uniform float energy = 1.0;
+uniform float stars = 0.0;      // 0 day .. 1 a clear night
 
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float noise(vec2 p) {
@@ -30,6 +31,10 @@ void sky() {
 	vec3 L = LIGHT0_DIRECTION;
 	float s = max(dot(d, L), 0.0);
 	vec3 sunc = LIGHT0_COLOR;
+	if (stars > 0.0 && up > 0.05) {  // a few stars, faint toward the city glow on the horizon
+		vec2 g = floor(d.xz / (up + 0.25) * 220.0);
+		col += vec3(0.9, 0.93, 1.0) * step(0.9975, hash(g)) * stars * smoothstep(0.05, 0.45, up) * 0.9;
+	}
 	col += sunc * (pow(s, 600.0) * 1.2 + pow(s, 24.0) * 0.18 + pow(s, 4.0) * 0.05) * step(-0.02, up);
 	if (up > 0.0) {
 		vec2 uv = d.xz / (up + 0.12) * 1.3 + drift;

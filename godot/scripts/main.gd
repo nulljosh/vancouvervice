@@ -122,7 +122,81 @@ func _sky() -> void:
 	sun.directional_shadow_max_distance = 120.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_energy = 2.0; sun.shadow_bias = 0.08; sun.shadow_normal_bias = 2.5; add_child(sun)  # bias: bright facades showed shadow acne
 
-## The opening and title sit in a pink Vancouver dusk; the game itself is a clear day.
+## Day and night. `clock` is the hour (0-24); a whole day passes in 24 real minutes. Each key hour sets the sky,
+## clouds, fog, sun (the moon at night), ambient light and `night` (0 day .. 1 night), a global the building
+## shader lights windows with; props light the street lamps from it. Between keys everything blends.
+var clock := 13.0
+const DAY_MIN := 24.0  # real minutes per game day
+const DAY_KEYS := [  # hour, sky top, horizon, cloud light, cloud shade, fog, sun colour, sun energy, ambient, night
+	[0.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.3, 0.42, 1.0],
+	[5.0, "#16233f", "#3d4664", "#4f5670", "#1c2233", "#2a3450", "#b4c0ff", 0.32, 0.48, 0.9],
+	[6.5, "#4a6aa0", "#f2a070", "#ffd0b8", "#6f7a99", "#9fb0cc", "#ffc8a0", 1.2, 0.8, 0.3],
+	[8.5, "#2f62a3", "#c4d4e4", "#fdfcf8", "#9aa6b8", "#c4d4e4", "#fff2e2", 2.0, 1.1, 0.0],
+	[17.0, "#2f62a3", "#c4d4e4", "#fdfcf8", "#9aa6b8", "#c4d4e4", "#fff2e2", 2.0, 1.1, 0.0],
+	[19.0, "#5a6fa8", "#f39a63", "#ffd9c9", "#6f7a99", "#9fb0cc", "#ffe0c4", 1.5, 0.85, 0.3],
+	[20.5, "#1f2c55", "#5a5e86", "#6a6f8a", "#2a3044", "#3a4666", "#b8c4ff", 0.45, 0.52, 0.8],
+	[22.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.3, 0.42, 1.0],
+	[24.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.3, 0.42, 1.0]]
+var night := 0.0
+var _sky_t := 0.0
+## Weather. `rain` 0 dry .. 1 pouring, easing toward `rain_to`; every 3 game hours the forecast changes, and in
+## Vancouver it rains about 40% of the time. Rain greys the sky, closes the clouds, thickens the fog, dims the sun,
+## turns up the rain bed and draws streaks round the camera. `wet` is a global for shaders that want it.
+var rain := 0.0
+var rain_to := 0.0
+var _wx_t := 0.0
+var _rain_fx: Array[MeshInstance3D] = []
+func _weather(dt: float) -> void:
+	_wx_t -= dt * 24.0 / (DAY_MIN * 60.0)
+	if _wx_t <= 0.0:
+		_wx_t = 3.0; rain_to = 1.0 if randf() < 0.4 else 0.0
+		if qa != "" and not "--rain" in OS.get_cmdline_user_args(): rain_to = 0.0  # QA stays dry unless asked: checks compare shots
+	rain = move_toward(rain, rain_to, dt / 45.0)  # it rolls in over 45 s
+	var cam := get_viewport().get_camera_3d()
+	for i in _rain_fx.size():
+		var r: MeshInstance3D = _rain_fx[i]; r.visible = rain > 0.02
+		if r.visible and cam: r.global_position = cam.global_position + Vector3(0, -4, 0)
+		(r.material_override as ShaderMaterial).set_shader_parameter("amount", rain)
+	if audio and audio.bed and state == "play": audio.bed.volume_db = lerpf(-14.0, -3.0, rain)
+
+func _rain_build() -> void:
+	for k in 2:  # a near and a far ring of streaks: parallax sells the depth
+		var m := CylinderMesh.new(); m.top_radius = 4.0 + k * 9.0; m.bottom_radius = m.top_radius; m.height = 22.0
+		m.cap_top = false; m.cap_bottom = false; m.radial_segments = 24; m.rings = 1
+		var mat := ShaderMaterial.new(); mat.shader = preload("res://scripts/rain.gdshader")
+		mat.set_shader_parameter("cols", 160.0 + k * 260.0); mat.set_shader_parameter("speed", 11.0 - k * 2.0)
+		var mi := MeshInstance3D.new(); mi.mesh = m; mi.material_override = mat; mi.visible = false
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; mi.extra_cull_margin = 100.0
+		add_child(mi); _rain_fx.append(mi)
+func _daylight(h: float) -> void:
+	h = fposmod(h, 24.0); var i := 0
+	while i < DAY_KEYS.size() - 2 and h >= float(DAY_KEYS[i + 1][0]): i += 1
+	var a: Array = DAY_KEYS[i]; var b: Array = DAY_KEYS[i + 1]
+	var t := clampf((h - float(a[0])) / maxf(float(b[0]) - float(a[0]), 0.001), 0.0, 1.0)
+	var c := func(k: int) -> Color: return Color(a[k]).lerp(Color(b[k]), t)
+	var f := func(k: int) -> float: return lerpf(float(a[k]), float(b[k]), t)
+	var m: ShaderMaterial = env.sky.sky_material
+	m.set_shader_parameter("top_color", c.call(1)); m.set_shader_parameter("horizon_color", c.call(2))
+	m.set_shader_parameter("cloud_light", c.call(3)); m.set_shader_parameter("cloud_shade", c.call(4))
+	night = f.call(9); m.set_shader_parameter("stars", smoothstep(0.6, 1.0, night))
+	env.fog_light_color = c.call(5); env.fog_density = 1.4 / settings.view
+	env.ambient_light_energy = f.call(8); env.tonemap_exposure = lerpf(0.78, 0.95, night)
+	sun.light_color = c.call(6); sun.light_energy = f.call(7)
+	if h >= 6.0 and h <= 18.5:  # the sun crosses from the east to the west; never quite flat, or shadows run for blocks
+		var day := clampf((h - 6.0) / 12.5, 0.0, 1.0)
+		sun.rotation_degrees = Vector3(-maxf(sin(day * PI) * 62.0, 10.0), lerpf(-110.0, 60.0, day), 0)
+	else: sun.rotation_degrees = Vector3(-48, 30, 0)  # the moon, high and steady
+	if rain > 0.0:  # grey it all down
+		var grey := Color("#6f7884").lerp(Color("#141a24"), night)
+		m.set_shader_parameter("top_color", c.call(1).lerp(grey.darkened(0.15), rain)); m.set_shader_parameter("horizon_color", c.call(2).lerp(grey.lightened(0.15), rain))
+		m.set_shader_parameter("cloud_light", c.call(3).lerp(grey.lightened(0.25), rain)); m.set_shader_parameter("cloud_shade", c.call(4).lerp(grey.darkened(0.3), rain))
+		env.fog_light_color = c.call(5).lerp(grey, rain); env.fog_density = 1.4 / settings.view * (1.0 + 2.5 * rain)
+		sun.light_energy = f.call(7) * (1.0 - 0.65 * rain); env.ambient_light_energy = f.call(8) * (1.0 - 0.15 * rain)
+	m.set_shader_parameter("cover", lerpf(0.55, 0.98, rain))
+	RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", rain)
+	if props: props.set_night(maxf(night, rain * 0.35))  # lamps come on early under a dark sky
+
+## The opening and title sit in a pink Vancouver dusk; the game itself follows the clock.
 func _dusk(on: bool) -> void:
 	var m: ShaderMaterial = env.sky.sky_material
 	var hz := Color("#f39a63") if on else Color("#c4d4e4")  # sunset orange; the fog stays cool so the city never goes pink
@@ -150,7 +224,7 @@ func new_game() -> void:
 	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
-	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
+	who = "Joshua"; played = 0.0; clock = 13.0; cash = 0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
@@ -159,6 +233,7 @@ func continue_game() -> void:
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
+	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = fit_area(s.get("areas", {}).get(h, s.get("area", "downtown")))
@@ -167,6 +242,9 @@ func continue_game() -> void:
 
 func _start() -> void:
 	_dusk(false)
+	if _rain_fx.is_empty(): _rain_build()
+	if "--rain" in OS.get_cmdline_user_args(): rain = 1.0; rain_to = 1.0; _wx_t = 99.0
+	_daylight(clock)
 	if not player:
 		player = preload("res://scripts/player.gd").new(); add_child(player)
 	player.visible = true
@@ -306,7 +384,7 @@ func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done, "areas": hero_areas,
-		"guns": action.owned, "weapon": action.weapon}
+		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -457,6 +535,8 @@ func _process(dt: float) -> void:
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
 	if state == "play":
 		played += dt
+		clock = fposmod(clock + dt * 24.0 / (DAY_MIN * 60.0), 24.0); _sky_t -= dt; _weather(dt)
+		if _sky_t <= 0.0: _sky_t = 1.0; _daylight(clock)  # once a second: the sky's light probe only redraws when it changes
 		var st: String = city.street(action.here())   # the car's street while driving
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
@@ -580,6 +660,16 @@ func _qa(dt: float) -> void:
 		shot.call("_4.png"); player.qa_forward = false
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
+		var c0 := clock; _daylight(23.0)
+		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0
+		check.call(night > 0.95 and sun.light_energy < 0.5 and lamps > 5.0, "at 11 pm it is night: moonlight %.2f, street lamps %.1f, windows lit (night %.2f)" % [sun.light_energy, lamps, night])
+		_daylight(13.0); check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -50.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
+		_daylight(19.0); check.call(night > 0.2 and night < 0.5, "7 pm is dusk, between the two (night %.2f)" % night)
+		var r0 := rain; rain = 1.0; _weather(0.0); _daylight(13.0)
+		var sm: ShaderMaterial = env.sky.sky_material
+		check.call(float(sm.get_shader_parameter("cover")) > 0.95 and _rain_fx.size() == 2 and _rain_fx[0].visible and sun.light_energy < 1.0 and env.fog_density > 2.0 / settings.view, "rain closes the sky, dims the sun, thickens the fog and falls round the camera (sun %.2f)" % sun.light_energy)
+		rain = r0; _weather(0.0)
+		clock = c0; _daylight(clock)
 		check.call(city.street(Vector2(player.global_position.x, player.global_position.z)) != "", "HUD names the street")
 		check.call(next_hero() == "Brian", "Tab goes Joshua to Dad")
 		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face

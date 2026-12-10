@@ -35,3 +35,14 @@ EnginePick="*res://scripts/engine_pick.gd"
 [debug]
 
 file_logging/enable_file_logging=true
+
+[shader_globals]
+
+night={
+"type": "float",
+"value": 0.0
+}
+wet={
+"type": "float",
+"value": 0.0
+}
