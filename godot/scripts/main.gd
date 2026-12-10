@@ -85,14 +85,19 @@ func _ready() -> void:
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
 	props = preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", []); props.towers = city.named
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
+	print("boot action ", Time.get_ticks_msec() - t0, " ms")
 	loot = preload("res://scripts/loot.gd").new(); loot.main = self; loot.action = action; add_child(loot); loot.build(city)
-	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self); props.furniture(map.astar, city)
+	print("boot loot ", Time.get_ticks_msec() - t0, " ms")
+	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self)
+	print("boot map ", Time.get_ticks_msec() - t0, " ms")
+	props.furniture(map.astar, city)
+	print("boot furniture ", Time.get_ticks_msec() - t0, " ms")
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
 	for k in settings: set_setting(k, settings[k], false)
 	get_viewport().size_changed.connect(_render_scale)
 	if not handoff.is_empty(): _from_handoff(); return
-	_dusk(true); state = "intro"
+	_dusk(true); state = "intro"; print("boot intro ", Time.get_ticks_msec() - t0, " ms")
 	await get_tree().process_frame; await get_tree().process_frame  # let the long post-load frame pass, or the opening's tweens jump to the end
 	if state == "intro": ui.intro()
 
