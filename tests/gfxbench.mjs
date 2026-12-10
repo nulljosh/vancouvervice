@@ -1,4 +1,4 @@
-// Graphics benchmark: load time, frame rate and GPU load at fixed camera spots, one row per run in docs/BENCHMARK.md.
+// Graphics benchmark: load time, frame rate and GPU load at fixed camera spots, one row per run in docs/tech/benchmark.md.
 // node tests/gfxbench.mjs [page=play.html] [label]   (server on :8766 from site/)
 import { chromium } from 'playwright';
 import { appendFileSync, existsSync, writeFileSync } from 'node:fs';
@@ -26,7 +26,7 @@ for (const [name, cp, look] of spots) {
 }
 const heap = await p.evaluate(() => performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1e6) : 0);
 await b.close();
-const md = 'docs/BENCHMARK.md';
+const md = 'docs/tech/benchmark.md';
 if (!existsSync(md)) writeFileSync(md, `# Benchmark\n\nGraphics numbers for every visual change, so a better-looking city never quietly costs the frame rate. Run \`node tests/gfxbench.mjs\` with the site served on :8766. Headless Chrome on the Mac mini M4 at 1280 by 720, vsync off, so frame rates read high; compare rows, not absolutes. Each spot shows frames per second, the slowest 5 percent of frames in ms, draw calls and triangles in thousands.\n\n| Date | Build | Ready s | Street fps / p95 / calls / ktris | Park | Skyline | Heap MB |\n|---|---|---|---|---|---|---|\n`);
 const cellOf = r => `${r.fps} / ${r.p95} / ${r.calls} / ${Math.round(r.tris / 1000)}`;
 const line = `| ${new Date().toISOString().slice(0, 16).replace('T', ' ')} | ${label} | ${ready.toFixed(1)} | ${rows.map(cellOf).join(' | ')} | ${heap} |\n`;

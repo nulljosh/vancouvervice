@@ -1,7 +1,7 @@
 """Make Joshua's body read as a lean man, in Blender, deterministically.
 Headless: /Applications/Blender.app/Contents/MacOS/Blender -b --python unreal/body_male.py
 Reads unreal/assets/joshua_body_v3.fbx (the MetaHuman export, which keeps the female base shape whatever the
-sliders say, see docs/METAHUMAN-API.md), writes unreal/assets/joshua_body_v4.fbx plus body_male_front.png and
+sliders say, see docs/tech/metahuman-api.md), writes unreal/assets/joshua_body_v4.fbx plus body_male_front.png and
 body_male_side.png. Every LOD gets the same treatment so the Unreal import stays consistent. UVs and weights are
 untouched, so the baked MetaHuman skin textures still fit.
 Coordinates are body-local cm, -Y is the front (same as polo.py).

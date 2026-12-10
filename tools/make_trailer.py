@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Cut the 90 s trailer from recorded gameplay (see docs/TRAILER.md).
+"""Cut the 90 s trailer from recorded gameplay (see docs/design/trailer.md).
 
   python3 tools/make_trailer.py <footage dir> [out.mp4]
 

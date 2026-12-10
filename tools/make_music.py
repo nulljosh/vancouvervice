@@ -2,7 +2,7 @@
 """Original music loops for Vancouver Vice, synthesized from scratch (CC0). Standard library only, needs ffmpeg.
 
 Every progression, bass line and lead here was written for this game; nothing is taken from GTA or any real song.
-Cues (see docs/MUSIC.md for when each plays):
+Cues (see docs/design/music.md for when each plays):
   music_cruise.ogg         90 bpm, F minor, laid-back west-coast drive, 16 bars
   music_chase_1/2/3.ogg    120 bpm, A minor/Phrygian police-chase stems on one grid, 16 bars each:
                            1 pulse bass + ticking hats, 2 drums, 3 lead + stabs. Play all three together, fade by stars.

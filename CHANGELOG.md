@@ -124,7 +124,7 @@ Shop signs carry the real names of the businesses around you.
 New pedestrians made for the game: a woman in a yellow rain jacket and a guy in a toque and hoodie, walking and falling like the heroes.
 Kitsilano houses in West Coast heritage colours instead of white boxes; darker streets and more contrast all round.
 Dad gets his own loading-screen art, and the comic panels are softer: less saturated, lighter shadows.
-New story doc (docs/STORY.md): ten missions across three acts for Joshua and Dad.
+New story doc (docs/design/story.md): ten missions across three acts for Joshua and Dad.
 
 ## 2.1.0
 Dad (Brian) is playable, with his own model and his first mission, Dad's Hard Drive: steal a car, hit the pawn shop on Granville, deal with the thieves and drive the drive home. Pedestrians, parked cars, shooting, wanted stars, a new icon and one download that picks the engine your computer can run.
