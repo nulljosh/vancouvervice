@@ -980,7 +980,12 @@ func _pick_area() -> void:
 
 ## Phone browsers (iPhone/Android Safari, Chrome) get the small towns and the low preset: the full downtown loses the WebGL context mid-load.
 const PHONE_HEAVY := ["downtown", "corridor"]
-static func phone_web() -> bool: return OS.has_feature("web_ios") or OS.has_feature("web_android")
+static var _phone := -1
+static func phone_web() -> bool:
+	if _phone < 0: _phone = 1 if OS.has_feature("web_ios") or OS.has_feature("web_android") or ipad_web() else 0
+	return _phone == 1
+## iPadOS Safari reports a Mac, so the web_ios tag misses it; a Mac never has a touch screen.
+static func ipad_web() -> bool: return OS.has_feature("web") and bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)", true))
 static func home_area() -> String: return "lonsdale" if phone_web() else "downtown"
 static func fit_area(a: String) -> String: return home_area() if phone_web() and a in PHONE_HEAVY else a
 
@@ -1481,7 +1486,9 @@ func _demo(dt: float) -> void:
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at[last.at]; var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
-		check.call(get_meta("seen", []) == range(steps.size() + 1), "the runner took every step in order (%s)" % str(get_meta("seen", [])))
+		var instant := func(i: int) -> bool: return i < steps.size() and steps[i].type == "stars"  # a stars step passes the frame it starts: the bot may never see it
+		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = get_meta("seen", []).filter(func(i): return not instant.call(i))
+		check.call(got == want, "the runner took every step in order (%s)" % str(get_meta("seen", [])))
 		check.call(cash >= pay, "mission pays %s (cash %s)" % [ui.dollars(pay), ui.dollars(cash)])
 		check.call(w.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
