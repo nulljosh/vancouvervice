@@ -640,6 +640,7 @@ func _qa(dt: float) -> void:
 		_qa_loot(check)
 		_qa_runner(check)
 		_qa_traffic(check)
+		_qa_solid(check)
 		_qa_damage(check)
 		_qa_police(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
@@ -759,6 +760,60 @@ func _qa_traffic(check: Callable) -> void:
 		check.call(A.car == c.node and not c in T.cars and A.peds.size() == peds_before + 1, "E pulls the driver out of a traffic car and he runs")
 		if A.car: A.use()
 	T.clear()
+
+## Cars are solid: the hero walks straight at a parked car and at a traffic car (real physics steps, no push-out
+## helper) and stops at the box on his own side; getting out with a car parked tight on the kerb side puts him clear of
+## both; a walker heading into a car turns round.
+func _qa_solid(check: Callable) -> void:
+	var A: Node3D = action; var T: Node3D = A.traffic; var D: Node3D = A.D; var h: CharacterBody3D = player
+	if A.car: A.use(true)
+	var others: Array = A.cars.duplicate() + T.cars.map(func(c): return c.node) + A.cops.map(func(k): return k.node)
+	var spot := Vector2.INF
+	for q in city.road_points_near(A.here(), 90.0):
+		var qv: Vector2 = q; var free := true
+		for k in 24:
+			var r := Vector2.from_angle(k * TAU / 24.0)
+			if city.blocked(qv + r * 3.5) or city.blocked(qv + r * 7.0): free = false; break
+		for o in others:
+			if is_instance_valid(o) and Vector2(o.global_position.x, o.global_position.z).distance_to(qv) < 14.0: free = false
+		if free: spot = qv; break
+	if spot == Vector2.INF: check.call(false, "open street for the car collision test"); return
+	var dir: Vector2 = A.street_dir(spot)
+	var place := func(n: Node3D, at: Vector2) -> void:  # and push the new spot to physics now: this test steps it by hand inside one frame
+		n.global_position = Vector3(at.x, 0, at.y); n.rotation.y = atan2(-dir.x, -dir.y); (n.get_node("Solid") as Node3D).force_update_transform()
+	var local := func(n: Node3D, p: Vector3) -> Vector3: return n.global_transform.affine_inverse() * p
+	var inside := func(n: Node3D, p: Vector3, pad: float) -> bool:
+		var e: Vector3 = D.half(n); var l: Vector3 = local.call(n, p)
+		return absf(l.x) < e.x + pad and absf(l.z) < e.z + pad
+	var walk_at := func(n: Node3D) -> Vector3:  # from 2.5 m off its left flank, 2 s straight at its middle: 4.8 m, through it if it weren't solid
+		var start: Vector3 = n.global_position - n.global_transform.basis.x * (D.half(n).x + 2.5)
+		h.global_position = start + Vector3(0, 0.1, 0); h.velocity = Vector3.ZERO
+		var to: Vector3 = n.global_position - start; h.yaw = atan2(-to.x, -to.z); h.qa_forward = true
+		for i in 120: h._physics_process(1.0 / 60.0)
+		h.qa_forward = false; h.velocity = Vector3.ZERO
+		return local.call(n, h.global_position)
+	var pc: Node3D = A.add_car(spot, dir); place.call(pc, spot)
+	var l: Vector3 = walk_at.call(pc); var ex: float = D.half(pc).x
+	check.call(l.x < -ex - 0.25 and l.x > -ex - 0.6 and not inside.call(pc, h.global_position, 0.25), "walking into a parked car stops at its side (%.2f m from the door, not inside)" % (-l.x - ex))
+	A.cars.erase(pc); pc.free()
+	var tc: Dictionary = T.spawn(map.nearest(spot))
+	if tc.is_empty(): check.call(false, "a traffic car for the collision test"); return
+	var tn: Node3D = tc.node; place.call(tn, spot)
+	l = walk_at.call(tn); ex = D.half(tn).x
+	check.call(l.x < -ex - 0.25 and l.x > -ex - 0.6 and not inside.call(tn, h.global_position, 0.25), "walking into a traffic car stops at its side (%.2f m from the door, not inside)" % (-l.x - ex))
+	var bc: Node3D = A.add_car(spot, dir); place.call(bc, spot + Vector2(tn.global_transform.basis.x.x, tn.global_transform.basis.x.z) * (D.half(tn).x + D.half(bc).x + 0.3))
+	A.drive_now(tn, 0.0); A.use(true)
+	var hp: Vector3 = h.global_position
+	check.call(A.car == null and not inside.call(tn, hp, 0.3) and not inside.call(bc, hp, 0.3) and not city.blocked(Vector2(hp.x, hp.z)), "a car parked tight on the kerb side: you step out the other side, clear of both (%.1f m from the car)" % Vector2(hp.x - tn.global_position.x, hp.z - tn.global_position.z).length())
+	var fw: Vector3 = -tn.global_transform.basis.z; var front: Vector3 = tn.global_position + fw * (D.half(tn).z + 1.6)
+	var pd: Dictionary = A.add_ped(Vector2(front.x, front.z)); pd.dir = Vector2(-fw.x, -fw.z); pd.speed = 1.4
+	var walked_in := false
+	for i in 150:
+		A._walk(1.0 / 60.0)
+		if inside.call(tn, pd.node.global_position, 0.0): walked_in = true
+	check.call(not walked_in, "a walker heading into a car turns round, never through it")
+	pd.dead = true; pd.node.visible = false
+	A.cars.erase(bc); bc.free(); T.clear()
 
 ## Guns and crashes: rounds stop at walls and hit cars, crashes dent both cars, a burning car blows up, wrecks stay put.
 func _qa_damage(check: Callable) -> void:

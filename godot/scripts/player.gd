@@ -77,6 +77,7 @@ class ArmFix extends SkeletonModifier3D:
 func _ready() -> void:
 	var cs := CollisionShape3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.35; cap.height = 1.8
 	cs.shape = cap; cs.position.y = 0.9; add_child(cs)
+	collision_mask = 3  # layer 1 the world, layer 2 car boxes (action.solid): he bumps into cars, never through
 	floor_snap_length = 0.3; floor_max_angle = deg_to_rad(50)
 	cam_pivot = Node3D.new(); cam_pivot.top_level = true; add_child(cam_pivot)
 	arm = SpringArm3D.new(); arm.spring_length = ARM; arm.margin = 0.2

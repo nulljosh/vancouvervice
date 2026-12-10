@@ -227,8 +227,33 @@ func add_car(at: Vector2, dir: Vector2, kind := "sedan") -> Node3D:
 	var p := at + side
 	if city.blocked(p): p = at - side
 	c.global_position = Vector3(p.x, 0.0, p.y); c.rotation.y = atan2(-dir.x, -dir.y)
-	cars.append(c)
+	solid(c); cars.append(c)
 	return c
+
+## Cars are solid on foot: one box per car (its D.half extents) on physics layer 2. The hero's capsule collides with
+## layers 1 and 2, so he bumps into and slides along every car, parked, traffic, cruiser, mission car or wreck; the
+## only way in is E. Shots, cop sight lines and the camera arm stay on layer 1. The body rides along with the car node
+## (driven, on its traffic rail, knocked). A StaticBody3D, not an AnimatableBody3D: a kinematic body only takes its new
+## spot at the next physics step, a static one at once, so exit and walker checks see where the car is now.
+const CAR_LAYER := 2
+func solid(n: Node3D) -> void:
+	var e: Vector3 = D.half(n)
+	var b := StaticBody3D.new(); b.name = "Solid"; b.collision_layer = CAR_LAYER; b.collision_mask = 0
+	var s := CollisionShape3D.new(); var box := BoxShape3D.new(); box.size = e * 2.0; s.shape = box; s.position.y = e.y
+	b.add_child(s); n.add_child(b)
+
+## True if p (map coords) is inside a car's box: walkers turn round here instead of walking through.
+var _pt := PhysicsPointQueryParameters3D.new()
+func in_car(p: Vector2) -> bool:
+	_pt.position = Vector3(p.x, 0.8, p.y); _pt.collision_mask = CAR_LAYER
+	return not get_world_3d().direct_space_state.intersect_point(_pt, 1).is_empty()
+
+## True if the hero's capsule fits standing at p: no building and no car box. Where getting out of a car puts him.
+func hero_fits(p: Vector3) -> bool:
+	if city.blocked(Vector2(p.x, p.z)): return false
+	var q := PhysicsShapeQueryParameters3D.new(); var cap := CapsuleShape3D.new(); cap.radius = 0.4; cap.height = 1.6
+	q.shape = cap; q.transform = Transform3D(Basis(), Vector3(p.x, 1.0, p.z)); q.collision_mask = CAR_LAYER
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
 
 func _walk(dt: float) -> void:
 	for p in peds:
@@ -259,7 +284,7 @@ func _walk(dt: float) -> void:
 		if p.speed <= 0.0: continue
 		var cur := Vector2(n.global_position.x, n.global_position.z)
 		var nxt: Vector2 = cur + p.dir * p.speed * dt
-		if city.blocked(nxt + p.dir * 0.6) or randf() < 0.002: p.dir = -p.dir; continue
+		if city.blocked(nxt + p.dir * 0.6) or randf() < 0.002 or (in_car(nxt + p.dir * 0.6) and not in_car(cur)): p.dir = -p.dir; continue
 		n.global_position = Vector3(nxt.x, 0.0, nxt.y); n.rotation.y = atan2(p.dir.x, p.dir.y)
 
 ## On foot you can't walk through people: you shoulder past, they stagger and stop a second; run into them and they
@@ -323,7 +348,7 @@ func _eject(sp: float, at: Vector3) -> bool:
 	if auto.has("throttle") or D.own_scale <= 0.0 or car == null: return false
 	var fwd := Vector3(-sin(car_h), 0.0, -cos(car_h)) * signf(car_v if car_v != 0.0 else 1.0)
 	var h := hero(); var c := car
-	use(true); h.global_position = c.global_position + Vector3(0, 1.3, 0) + fwd * 1.6
+	use(true); h.global_position = c.global_position + Vector3(0, D.half(c).y * 2.0 + 0.1, 0) + fwd * 1.6  # over the roof, clear of its box
 	h.fling(fwd * sp * 0.55 + Vector3(0, 5.5, 0))
 	D.burst(at + Vector3(0, 1.0, 0), Color(0.82, 0.9, 1.0), 40, 7.0, 1.2, 0.06)
 	h.shake = 1.0; hurt(20.0 + (sp - 24.0) * 2.0)
@@ -474,7 +499,7 @@ func shoot() -> void:
 ## world (buildings, ground). Returns {kind: ped|car|world|none, at, normal, ped, car}.
 func shot_ray(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 	var out := {"kind": "none", "at": from + dir * reach, "normal": -dir}; var best := reach
-	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach); q.exclude = [hero().get_rid()]
+	var q := PhysicsRayQueryParameters3D.create(from, from + dir * reach); q.exclude = [hero().get_rid()]; q.collision_mask = 1  # cars: D.ray_car below
 	var w := get_world_3d().direct_space_state.intersect_ray(q)
 	if not w.is_empty(): best = from.distance_to(w.position); out = {"kind": "world", "at": w.position, "normal": w.normal}
 	for p in peds:
@@ -497,7 +522,7 @@ func shot_ray(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 func fire_at_hero(from: Vector3, acc: float, dmg: float) -> bool:
 	var to := hero().global_position + Vector3(0, 1.1, 0)
 	if car: to = car.global_position + Vector3(0, 0.9, 0)
-	var q := PhysicsRayQueryParameters3D.create(from, to); q.exclude = [hero().get_rid()]
+	var q := PhysicsRayQueryParameters3D.create(from, to); q.exclude = [hero().get_rid()]; q.collision_mask = 1  # walls, not car boxes
 	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): return false
 	var hit := randf() < acc
 	var end := to if hit else to + Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 1.2), randf_range(-1.6, 1.6))
@@ -560,10 +585,13 @@ func _tracer(a: Vector3, b: Vector3) -> void:
 func use(quick := false) -> void:
 	var h := hero()
 	if car:  # get out on the kerb side
-		var side := Vector3(cos(car_h), 0, -sin(car_h)) * 2.4
-		var out := car.global_position + side
-		if city.blocked(Vector2(out.x, out.z)): out = car.global_position - side
-		var seat: Vector3 = car.global_position + (side / 2.4) * (D.half(car).x + 0.4)  # the open door, just clear of the body: never inside the car
+		var e: Vector3 = D.half(car); var fw := Vector3(-sin(car_h), 0, -cos(car_h))
+		var side := Vector3(cos(car_h), 0, -sin(car_h)) * (e.x + 1.4)
+		var step := side  # kerb side, then the other side, then behind and in front: never into a wall or another car
+		for o in [side, -side, -fw * (e.z + 0.9), fw * (e.z + 0.9)]:
+			if hero_fits(car.global_position + o): step = o; break
+		var out: Vector3 = car.global_position + step
+		var seat: Vector3 = car.global_position + step.normalized() * (step.length() - 1.0)  # the open door, just clear of the body
 		car = null; car_v = 0.0; _car_audio_off()
 		h.driving = false; h.speed_kick = 0.0
 		if not quick and (main.qa == "" or Engine.get_write_movie_path() != ""):  # getting out: the door goes, he steps out of the seat and clear of the car
@@ -575,7 +603,7 @@ func use(quick := false) -> void:
 			var tw := create_tween(); tw.tween_property(h, "global_position", out + Vector3(0, 0.2, 0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			await tw.finished
 			entering = false
-		h.global_position = out + Vector3(0, 0.2, 0); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 1
+		h.global_position = out + Vector3(0, 0.2, 0); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3  # world and cars
 		return
 	if entering: return
 	var best: Node3D = null; var bd := 4.5
@@ -590,7 +618,7 @@ func use(quick := false) -> void:
 		best = traffic.take(tc); cars.append(best)
 	if best == null: return
 	await _get_in(h, best)
-	if not is_instance_valid(best) or D.wrecked(best): return
+	if not is_instance_valid(best) or D.wrecked(best): h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3; return  # it blew up as he got in: he's still on foot
 	car = best; car_h = best.rotation.y; car_v = 0.0
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	h.driving = true
@@ -824,7 +852,7 @@ func _roadblocks(dt: float) -> void:
 		cars.append(b.node); blocks.append(b)
 
 func _cruiser(q: Vector2) -> Dictionary:
-	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y)
+	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y); solid(n)
 	var m: Node3D = (load(CAR) as PackedScene).instantiate(); m.scale = Vector3.ONE * CAR_SCALE; m.position.y = CAR_LIFT; m.rotation.y = CAR_TURN; n.add_child(m)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):  # black-and-white paint
 		for i in mi.mesh.get_surface_count():
@@ -1157,10 +1185,10 @@ func _physics_process(dt: float) -> void:
 	_police(dt)
 	_mission(dt)
 
-## Cars have no physics bodies (they're driven by hand), so the hero on foot is pushed out of their boxes here: out
-## through the nearest side, the way a capsule slides off a real car. Covers parked, traffic, police and mission cars.
+## The safety net under the car bodies (solid()): the capsule (0.35 m) stops at a car's box on its own, but a car
+## moved onto him (knocked, sliding, a teleport) can leave him deep inside. Then he goes out through the nearest side.
 func _keep_out_of_cars() -> void:
-	var h := hero(); var p := h.global_position; const R := 0.38
+	var h := hero(); var p := h.global_position; const R := 0.25
 	var near: Array = cars.duplicate() + traffic.cars.map(func(c): return c.node) + cops.map(func(k): return k.node)
 	var mc = mission.get("car")
 	if mc != null and is_instance_valid(mc) and not near.has(mc): near.append(mc)

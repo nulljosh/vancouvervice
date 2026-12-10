@@ -62,6 +62,7 @@ func spawn(at_id: int) -> Dictionary:
 	var n := Node3D.new(); add_child(n)
 	var roll := randf(); var kind := "taxi" if roll < 0.14 else ("van" if roll < 0.26 else "sedan")
 	var m: Node3D = action.car_body(kind); n.add_child(m); n.set_meta("kind", kind)
+	action.solid(n)  # solid on foot: its box rides the rail with it
 	var tint := Color(PAINT[randi() % PAINT.size()])
 	for mi in (m.find_children("*", "MeshInstance3D", true, false) if kind == "sedan" else []):
 		for i in mi.mesh.get_surface_count():

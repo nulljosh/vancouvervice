@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## 2.17.0 (in progress)
+Fixed: cars are solid on foot. You bump into and slide along every car, parked, traffic, police, mission car or wreck, and E is the only way in. Getting out never puts you inside another car or a wall, and walkers turn round at cars instead of walking through them.
 Fixed: the game no longer freezes when you grab the MacBook, Dad's hard drive or Harlan's remote. The spinning pickup kept a looping animation running after it was gone, which locks up release builds.
 
 ## 2.16.0
