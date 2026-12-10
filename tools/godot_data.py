@@ -31,4 +31,5 @@ for a in AREAS:
                 "bounds": [min(xs), min(zs), max(xs), max(zs)], "name": NAMES[a]}
     shutil.copyfile(os.path.join(SRC, a + ".json"), os.path.join(DST, a + ".json"))
 json.dump(index, open(os.path.join(DST, "areas.json"), "w"), indent=1)
+json.dump(index, open(os.path.join(SRC, "areas.json"), "w"), indent=1)  # the browser build fetches its maps from the site
 print("godot/data:", ", ".join(f"{a} {index[a]['bounds'][2] - index[a]['bounds'][0]:.0f}x{index[a]['bounds'][3] - index[a]['bounds'][1]:.0f} m" for a in AREAS))

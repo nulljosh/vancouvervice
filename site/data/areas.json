@@ -1,0 +1,352 @@
+{
+ "downtown": {
+  "origin": [
+   49.2833,
+   -123.1187
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -3383.5,
+   -3659.9,
+   3237.2,
+   3200.2
+  ],
+  "name": "Downtown Vancouver"
+ },
+ "corridor": {
+  "origin": [
+   49.0757,
+   -122.6688
+  ],
+  "scale": 0.5,
+  "bounds": [
+   -22648.0,
+   -58955.2,
+   35750.8,
+   5524.0
+  ],
+  "name": "Highway 1"
+ },
+ "brookswood": {
+  "origin": [
+   49.0757,
+   -122.6688
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1361.1,
+   -1832.4,
+   2126.5,
+   1952.6
+  ],
+  "name": "Brookswood"
+ },
+ "langley": {
+  "origin": [
+   49.1044,
+   -122.6604
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1149.2,
+   -912.8,
+   1176.8,
+   1057.7
+  ],
+  "name": "Langley City"
+ },
+ "fortlangley": {
+  "origin": [
+   49.168,
+   -122.579
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1203.8,
+   -899.1,
+   1112.3,
+   872.3
+  ],
+  "name": "Fort Langley"
+ },
+ "walnutgrove": {
+  "origin": [
+   49.164,
+   -122.64
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1193.4,
+   -909.4,
+   1148.5,
+   907.4
+  ],
+  "name": "Walnut Grove"
+ },
+ "surrey": {
+  "origin": [
+   49.189,
+   -122.849
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1034.4,
+   -914.8,
+   1063.5,
+   994.4
+  ],
+  "name": "Surrey City Centre"
+ },
+ "cloverdale": {
+  "origin": [
+   49.106,
+   -122.733
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1035.9,
+   -945.6,
+   1038.2,
+   911.6
+  ],
+  "name": "Cloverdale"
+ },
+ "whiterock": {
+  "origin": [
+   49.02,
+   -122.802
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1032.2,
+   -978.1,
+   1045.0,
+   417.5
+  ],
+  "name": "White Rock"
+ },
+ "metrotown": {
+  "origin": [
+   49.226,
+   -123.003
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1037.0,
+   -907.3,
+   1095.0,
+   897.6
+  ],
+  "name": "Metrotown"
+ },
+ "newwest": {
+  "origin": [
+   49.201,
+   -122.912
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1103.2,
+   -927.5,
+   1031.4,
+   957.6
+  ],
+  "name": "New Westminster"
+ },
+ "steveston": {
+  "origin": [
+   49.1255,
+   -123.184
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -991.0,
+   -899.8,
+   1178.2,
+   648.8
+  ],
+  "name": "Steveston"
+ },
+ "lonsdale": {
+  "origin": [
+   49.314,
+   -123.08
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1055.7,
+   -908.7,
+   1044.9,
+   943.8
+  ],
+  "name": "Lonsdale"
+ },
+ "ambleside": {
+  "origin": [
+   49.329,
+   -123.156
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1079.3,
+   -881.9,
+   1068.3,
+   616.5
+  ],
+  "name": "Ambleside"
+ },
+ "portmoody": {
+  "origin": [
+   49.279,
+   -122.845
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1051.1,
+   -902.9,
+   1050.6,
+   896.1
+  ],
+  "name": "Port Moody"
+ },
+ "ladner": {
+  "origin": [
+   49.089,
+   -123.082
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1036.8,
+   -905.1,
+   1036.2,
+   900.1
+  ],
+  "name": "Ladner"
+ },
+ "mapleridge": {
+  "origin": [
+   49.219,
+   -122.601
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1037.5,
+   -916.7,
+   1056.0,
+   919.9
+  ],
+  "name": "Maple Ridge"
+ },
+ "abbotsford": {
+  "origin": [
+   49.05,
+   -122.304
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1147.1,
+   -929.7,
+   1067.3,
+   893.8
+  ],
+  "name": "Abbotsford"
+ },
+ "mission": {
+  "origin": [
+   49.133,
+   -122.309
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1112.8,
+   -921.0,
+   1033.9,
+   916.3
+  ],
+  "name": "Mission"
+ },
+ "chilliwack": {
+  "origin": [
+   49.158,
+   -121.951
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1063.7,
+   -930.1,
+   1032.7,
+   942.2
+  ],
+  "name": "Chilliwack"
+ },
+ "harrison": {
+  "origin": [
+   49.2972,
+   -121.785
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -883.8,
+   -1209.8,
+   977.5,
+   425.6
+  ],
+  "name": "Harrison Hot Springs"
+ },
+ "blaine": {
+  "origin": [
+   48.999,
+   -122.752
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -949.3,
+   -614.8,
+   1191.1,
+   1138.3
+  ],
+  "name": "Blaine, Washington"
+ },
+ "horseshoebay": {
+  "origin": [
+   49.3755,
+   -123.273
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1025.6,
+   -565.3,
+   128.9,
+   775.6
+  ],
+  "name": "Horseshoe Bay"
+ },
+ "squamish": {
+  "origin": [
+   49.7016,
+   -123.1558
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -384.6,
+   -920.2,
+   1032.8,
+   904.8
+  ],
+  "name": "Squamish"
+ },
+ "whistler": {
+  "origin": [
+   50.1163,
+   -122.9574
+  ],
+  "scale": 1.0,
+  "bounds": [
+   -1017.2,
+   -915.5,
+   1028.9,
+   904.5
+  ],
+  "name": "Whistler"
+ }
+}

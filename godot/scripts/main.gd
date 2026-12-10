@@ -74,12 +74,15 @@ func _ready() -> void:
 	await get_tree().process_frame; await get_tree().process_frame
 	if qa != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(qa + "_0.png")
+	if OS.has_feature("web") and not FileAccess.file_exists("res://data/areas.json"): _web_areas = await _web_text("/data/areas.json")
 	_pick_area()
 	var path := "res://data/%s.json" % area
 	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/%s.json" % area)
+	var text := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	if text == "" and OS.has_feature("web"): text = await _web_text("/data/%s.json" % area)
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
-	var map_data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+	var map_data: Dictionary = JSON.parse_string(text)
 	city.build(map_data)
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
@@ -961,10 +964,20 @@ var handoff := {}
 var area_t := 0.0
 var HANDOFF := "user://handoff.json"  # QA runs use their own file
 
+## The browser build leaves the town maps out of its download (27 MB of the 63): it fetches the one it needs from the site.
+var _web_areas := ""
+func _web_text(path: String) -> String:
+	var h := HTTPRequest.new(); add_child(h)
+	if h.request(str(JavaScriptBridge.eval("location.origin", true)) + path) != OK: h.queue_free(); return ""
+	var r: Array = await h.request_completed
+	h.queue_free()
+	return (r[3] as PackedByteArray).get_string_from_utf8() if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else ""
+
 func _pick_area() -> void:
 	var af := "res://data/areas.json"
 	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("data/areas.json")
 	if FileAccess.file_exists(af): areas = JSON.parse_string(FileAccess.get_file_as_string(af))
+	elif _web_areas != "": areas = JSON.parse_string(_web_areas)
 	var args := OS.get_cmdline_user_args(); var ai := args.find("--area")
 	if not Engine.has_meta("vv_booted"):  # a fresh launch never resumes a stale handoff (a crash mid-reload)
 		Engine.set_meta("vv_booted", true); DirAccess.remove_absolute(HANDOFF)
