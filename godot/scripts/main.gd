@@ -369,7 +369,7 @@ func _dyn_res(dt: float) -> void:
 	if sharpen: sharpen.visible = dyn_s < 0.99 or settings.get("aa", 2) == 1
 
 func _render_scale() -> void:
-	if sharpen == null:
+	if sharpen == null and RenderingServer.get_current_rendering_method() != "gl_compatibility":  # WebGL can't read back the screen it's drawing (glBlitFramebuffer errors on phones), so the browser and old-GPU build skip the pass
 		var cl := CanvasLayer.new(); cl.layer = -10; add_child(cl)
 		sharpen = ColorRect.new(); sharpen.set_anchors_preset(Control.PRESET_FULL_RECT); sharpen.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/sharpen.gdshader"); sharpen.material = sm; cl.add_child(sharpen)

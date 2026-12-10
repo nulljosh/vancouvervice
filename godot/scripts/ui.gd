@@ -359,7 +359,7 @@ func intro() -> void:
 	cc.pivot_offset = s / 2; root.add_child(cc)
 	var card := _loading_card(); root.add_child(card)
 	var bar: Control = card.get_meta("bar"); var fill: ColorRect = bar.get_meta("fill")
-	var skip := _label("Press any key to skip", 13, FOG, HORIZONTAL_ALIGNMENT_RIGHT); skip.position = Vector2(s.x - 240, 14); skip.size.x = 220; root.add_child(skip)
+	var skip := _label("Tap to skip" if DisplayServer.is_touchscreen_available() else "Press any key to skip", 13, FOG, HORIZONTAL_ALIGNMENT_RIGHT); skip.position = Vector2(s.x - 240, 14); skip.size.x = 220; root.add_child(skip)
 	_intro = create_tween()
 	_intro.tween_property(fill, "size:x", s.x, 0.8).set_trans(Tween.TRANS_CUBIC)
 	_intro.tween_callback(func(): (bar.get_meta("word") as Label).text = "READY")
@@ -560,7 +560,7 @@ func settings_tab(tab: String) -> void:
 				var ld := _button("Load", func(): main.load_from(i)); ld.custom_minimum_size = Vector2(110, 36); ld.disabled = info.is_empty(); g.add_child(ld)
 
 func _unhandled_input(e: InputEvent) -> void:
-	var key: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed)
+	var key: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed)
 	if mode == "intro" and key:
 		if _intro: _intro.kill()
 		main.show_title(); get_viewport().set_input_as_handled()
