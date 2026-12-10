@@ -841,6 +841,14 @@ func _qa_police(check: Callable) -> void:
 		var mi = p.node.find_children("*", "MeshInstance3D", true, false)
 		if mi.size() > 0 and mi[0].get_surface_override_material(0) is ShaderMaterial: dressed += 1
 	check.call(A.peds.size() > 0 and dressed == A.peds.size(), "every walker gets their own top colour (%d of %d)" % [dressed, A.peds.size()])
+	var near: Array = A.peds.filter(func(p): return not p.dead and p.role == "")
+	if near.size() > 0:  # a scare near walkers: each one runs, films or freezes, and stops moving normally for a few seconds
+		var at: Vector3 = near[0].node.global_position
+		A.react(at, 30.0, 1.0)
+		var reacted: int = near.filter(func(p): return p.node.global_position.distance_to(at) < 30.0 and p.get("react_t", 0.0) > 0.0).size()
+		var inside: int = near.filter(func(p): return p.node.global_position.distance_to(at) < 30.0).size()
+		check.call(reacted > 0 and reacted <= inside, "walkers react to trouble: %d of %d nearby run, film or freeze" % [reacted, inside])
+		for p in near: p.react_t = 0.0; p.speed = 1.3
 	A.wanted = 4; A.cop_t = 0.0
 	for k in 120: A.book_t = 0.0; A._police(0.1)  # (no booking: the cruisers park right next to you)
 	check.call(A.cops.size() == 4, "4 stars: 4 cruisers (%d)" % A.cops.size())

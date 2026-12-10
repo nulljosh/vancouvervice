@@ -114,7 +114,7 @@ func _populate(dt: float) -> void:
 		if c != car and c != mission.get("car") and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	for q in near:
-		if peds.size() >= MAX_PEDS: break
+		if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
 		if q.distance_to(me) < 15.0: continue
 		var s: Vector2 = preload("res://scripts/player.gd").curb(city, q)
 		if s != q: add_ped(s)
@@ -247,6 +247,13 @@ func _walk(dt: float) -> void:
 					if p.anim and p.anim.has_animation("Walk_Forward_While_Shooting_inplace") and p.anim.current_animation != "Walk_Forward_While_Shooting_inplace": p.anim.play("Walk_Forward_While_Shooting_inplace")
 					fire_at_hero(n.global_position + Vector3(0, 1.35, 0) + d.normalized() * 0.5, 0.3, 6.0)
 			continue
+		if p.get("react_t", 0.0) > 0.0:
+			p.react_t -= dt
+			if p.react_t <= 0.0:  # done filming or running: walk on
+				var ph = n.get_node_or_null("Phone")
+				if ph: ph.visible = false
+				p.speed = 1.2 + randf() * 0.4
+				if p.anim and p.anim.has_animation("Casual_Walk"): p.anim.play("Casual_Walk")
 		if not car and not entering: _bump(p, n)
 		if p.get("bump_t", 0.0) > 0.0: p.bump_t -= dt; continue
 		if p.speed <= 0.0: continue
@@ -292,10 +299,7 @@ func kill(p: Dictionary, from: Vector3, fling := Vector3.ZERO) -> void:
 		heat += 1  # bodies add up: 1 star, 2 at 3 down, 3 at 6, 4 at 10, 5 at 15
 		var lvl := 1 if heat < 3 else (2 if heat < 6 else (3 if heat < 10 else (4 if heat < 15 else 5)))
 		crime(maxi(0, lvl - wanted)); wanted_t = 0.0
-	for o in peds:  # everyone nearby panics and runs
-		if not o.dead and o.role == "" and o.node.global_position.distance_to(n.global_position) < 25.0:
-			var d: Vector3 = o.node.global_position - n.global_position; o.dir = Vector2(d.x, d.z).normalized(); o.speed = 4.5
-			if o.anim and o.anim.has_animation("Run_02"): o.anim.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; o.anim.play("Run_02")
+	react(n.global_position, 25.0, 1.0)
 
 ## A body thrown by a car or a blast: a ballistic arc with a tumble, stopped short of walls, then it lands flat.
 func _fly(n: Node3D, v: Vector3) -> void:
@@ -403,11 +407,35 @@ func crime(stars: int) -> void:
 
 # --- guns -------------------------------------------------------------------------------
 
+## Walkers near something bad react like people do: most run, some stop and film it on their phone (then walk
+## on), a few freeze. `scare` 0..1: a death sends everyone, a fender bender only turns a few heads.
+func react(at: Vector3, radius: float, scare: float) -> void:
+	for o in peds:
+		if o.dead or o.role != "" or o.get("react_t", 0.0) > 0.0: continue
+		var d: Vector3 = o.node.global_position - at; d.y = 0.0
+		if d.length() > radius: continue
+		var r := randf()
+		if r < 0.55 * scare:  # run away
+			o.dir = Vector2(d.x, d.z).normalized(); o.speed = 4.5; o.react_t = 6.0
+			if o.anim and o.anim.has_animation("Run_02"): o.anim.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; o.anim.play("Run_02")
+		elif r < 0.55 * scare + 0.35:  # stop, turn, film it
+			o.speed = 0.0; o.react_t = randf_range(4.0, 7.0); o.node.rotation.y = atan2(-d.x, -d.z)
+			if o.anim and o.anim.has_animation("Idle"): o.anim.play("Idle")
+			if o.node.get_node_or_null("Phone") == null:
+				var ph := MeshInstance3D.new(); ph.name = "Phone"; var pb := BoxMesh.new(); pb.size = Vector3(0.075, 0.15, 0.01)
+				var pm := StandardMaterial3D.new(); pm.albedo_color = Color("#111318"); pm.emission_enabled = true; pm.emission = Color("#9cc8ff"); pm.emission_energy_multiplier = 0.6; pb.material = pm
+				ph.mesh = pb; ph.position = Vector3(0.0, 1.48, 0.32); o.node.add_child(ph)
+			o.node.get_node("Phone").visible = true
+		elif r < 0.55 * scare + 0.45:  # freeze
+			o.speed = 0.0; o.react_t = randf_range(2.0, 4.0)
+			if o.anim and o.anim.has_animation("Idle"): o.anim.play("Idle")
+
 func shoot() -> void:
 	if cool > 0.0 or reload_t > 0.0: return
 	if ammo <= 0: reload(); return
 	var W: Dictionary = WEAPONS[weapon]
 	cool = W.cool; ammo -= 1; owned[weapon] = ammo
+	react(hero().global_position, 35.0, 0.9)  # gunfire: people scatter
 	var h := hero()
 	var from: Vector3 = h.cam.global_position
 	var fwd: Vector3 = -h.cam.global_transform.basis.z
@@ -693,6 +721,7 @@ func _crash(other: Node3D, at: Vector3, dir3: Vector3, sp: float) -> void:
 	var dmg := maxf(3.0, (sp - 8.0) * 1.7)   # 20 m/s: about 20; three hard ones set it smoking, five burn it
 	D.hit(car, at, -dir3, dmg * 0.8); D.hit(other, at, dir3, dmg); D.crunch(at, sp)
 	if sp > 8.0: crime(0)
+	if sp > 6.0: react(at, 30.0, clampf((sp - 6.0) / 14.0, 0.0, 0.6))  # a fender bender draws phones; a big one sends people running
 
 ## A parked or knocked car (not yours) your bumper is moving into, or null. Backing out of an overlap is always allowed.
 func _parked_hit(from: Vector2, p: Vector2):
