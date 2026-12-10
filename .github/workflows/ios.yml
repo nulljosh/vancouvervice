@@ -27,7 +27,7 @@ jobs:
         working-directory: godot/export/ios
         run: |
           xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO -quiet
+            -sdk iphonesimulator ARCHS=x86_64 ONLY_ACTIVE_ARCH=NO -derivedDataPath build CODE_SIGNING_ALLOWED=NO ENABLE_DEBUG_DYLIB=NO -quiet
           ls build/Build/Products/Debug-iphonesimulator/VancouverVice.app
       - name: QA in the simulator (video + screenshots)
         working-directory: godot/export/ios
