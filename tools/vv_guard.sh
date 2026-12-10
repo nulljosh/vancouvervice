@@ -8,6 +8,8 @@
 #   always gets GPU time. Movie mode (--write-movie) renders on a fixed clock, so pauses never show in the video.
 R=0; MAX=900
 while [ $# -gt 0 ]; do case "$1" in --render) R=1; shift;; --max) MAX=$2; shift 2;; --) shift; break;; *) break;; esac; done
+if [ $R = 1 ] && [ "$(sysctl -n hw.memsize)" -le 8589934592 ] && [ -z "$VV_ALLOW_RENDER" ]; then
+  echo "vv_guard: no renders on an 8 GB Mac (a guarded render still glitched the iMac on 2026-12-10). Record in CI."; exit 2; fi
 L=/tmp/vv-godot.lock
 until mkdir "$L" 2>/dev/null; do
   o=$(cat "$L/pid" 2>/dev/null); if [ -n "$o" ] && ! kill -0 "$o" 2>/dev/null; then rm -rf "${L:?}"; continue; fi
