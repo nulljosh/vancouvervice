@@ -2,6 +2,14 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.15.0
+Guns of every kind: pistol, SMG, shotgun, rifle, sniper and a launcher that blows up cars. They lie on sidewalks all over the map, blue rings you walk or drive over. 1 to 6 pick a gun, X cycles, and each keeps its own rounds.
+Food heals: hot dogs, poutine, sushi, Nanaimo bars and salmon burgers on green rings, +40 health when you're hurt. Eat one and it comes back a minute and a half later.
+Stamina: sprinting runs it down in about nine seconds and it comes back slowly. Run it dry and you can only walk until it's back to a third. A yellow bar under your health.
+The radar is smaller and scales with the window.
+Settings has four tabs. Graphics: a Low, Medium and High preset, render scale (Auto draws the 3D at about 1200 lines and sharpens it with FSR, so a 5K iMac stops drawing 15 million pixels a frame), anti-aliasing, frame rate cap, VSync, show FPS. Controls: aim assist and the key list. Sound: an engine volume and mute when the game is in the background. Game: HUD, minimap, key hints and camera shake.
+Picking up a gun no longer swaps it into your hand mid-fight; press its number when you want it.
+
 ## 2.14.0
 Each of the crew stays in their own town. Drive Dad out to Brookswood, Tab to Joshua downtown, and Dad is still in Brookswood when you Tab back: the camera lifts off, the other town loads, and it drops down onto him. The save remembers where everyone is, and New Game always starts downtown.
 Walkers pinned against a wall no longer stop you dead: you slide round them.

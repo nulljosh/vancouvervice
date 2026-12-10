@@ -2,8 +2,8 @@
 
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 (Mac, Windows, Linux); the browser game and the Unreal build for strong Macs are side tracks (see `UNREAL.md`).
 
-## Where we are (2.14.0, 2026-12-09)
-Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, run, shoot, steal and drive cars that dent, burn and blow up. Traffic on the road graph, parked cars, pedestrians that bump and panic. Wanted stars, cruisers that scale with stars, roadblocks, cops that shoot. Three story missions on one step runner. An original score that builds with the stars. The whole Lower Mainland: 20 towns joined by a half-scale Highway 1 map, each town loading as you drive in.
+## Where we are (2.15.0, 2026-12-09)
+Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint (with stamina), shoot six kinds of gun found on the street, eat to heal, steal and drive cars that dent, burn and blow up. Traffic on the road graph, parked cars, pedestrians that bump and panic. Wanted stars, cruisers that scale with stars, roadblocks, cops that shoot. Three story missions on one step runner. An original score that builds with the stars. The whole Lower Mainland: 20 towns joined by a half-scale Highway 1 map, each town loading as you drive in.
 
 Honest grade: GTA 3 B, Vice City C+, GTA 4 C-, GTA V D, GTA VI F.
 
@@ -22,18 +22,23 @@ One theme per major version. A major ships when a player would notice the leap i
 | 10.0 | Ship it | Steam page, controller support, accessibility, a performance pass, a trailer |
 
 ## Next, in order (the loop takes the top item)
-1. Building detail: roof clutter (AC units, water tanks, penthouses), balconies on residential towers, awnings and lit signs on shopfronts.
-2. More walker models (8 or more, free CC0 rigged characters retargeted to the hero rig, or Higgsfield if credits allow).
-3. Scenery on the Highway 1 map: trees, farm fields, barns and strip malls so it isn't bare grass.
-4. Day and night with lit windows and pooled street lights; rain with wet roads.
-5. Traffic lights at junctions that traffic stops for.
-6. The trailer: re-record with marks (fixed in 2.13.0), cut with `tools/make_trailer.py`, put it on the site.
-7. Shops: gun store, clothes, car upgrades (4.0 starts here).
-8. Gas station and corner store robberies.
-9. Missions outside downtown (Brookswood and Langley first).
-10. Godot QA in CI on Linux, and a smoke launch of the Windows and Linux builds.
+From the two gap reports of 2026-12-09 (`docs/research-gameplay.md`, `docs/research-visuals.md`), merged with what was already queued.
+1. Autopilot while driving (a hotkey): follow the waypoint, else the mission goal, else cruise.
+2. Three save slots and a short first-run tutorial (save v2: version field, atomic write, guns, health, time of day).
+3. Witnesses and police sight cones: stars land only when someone calls it in or a cop sees it; cones on the radar. 3.0 starts here.
+4. Traffic lights that cars obey, and traffic that panics at gunfire.
+5. Walker states and scenario spots (sit, phone, smoke, wait at the bus stop), plus 8 or more walker models (Quaternius CC0, Rocketbox MIT).
+6. Day and night (the facade shader already picks lit windows), rain with wet roads and lower grip.
+7. Road surface shader with crosswalks and kerbs; pitched house roofs, rooftop clutter, balconies and shop signs.
+8. Handling v2: slide, handbrake, body roll, spinning wheels, skid marks.
+9. Mission checkpoints and new steps (tail, escort, defend, switch); missions outside downtown.
+10. Shops (gun store, respray) and corner store and gas station robberies. 4.0 starts here.
+11. Scenery on the Highway 1 map, a regional skyline mesh so downtown shows from everywhere, a real elevation mesh for the mountains.
+12. The real trailer (marks work), and Godot QA in CI on Linux.
+Proposed order of majors from the research: 3.0 a city that notices, 4.0 money, 5.0 fights and chases, 6.0 story, 7.0 getting around, 8.0 heists, 9.0 online, 10.0 ship it.
 
 ## Known issues
+- Joshua's Genius Bar demo bot sometimes circles in the chase until it reaches 4 stars and gets booked (the mission itself is fine by hand). Fix the bot's chase steering.
 - Joshua's Genius Bar chase is flaky in the scripted demo (the target sometimes gets away).
 - One police QA check is flaky on random spawn spots (about 1 in 4 runs).
 - The scripted driver rear-ends traffic and sometimes wedges on corners (it unsticks itself).

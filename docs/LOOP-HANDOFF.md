@@ -1,11 +1,17 @@
-# Vancouver Vice loop handoff (2026-12-09)
+# Vancouver Vice loop handoff (2026-12-09, evening)
 
 ## What the loop is
 The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and opens the Unreal build on Apple Silicon Macs with 16 GB or more (`godot/scripts/engine_pick.gd`). Phones get the three.js browser game (`site/play.html`). Each pass closes one gap between the Godot game and GTA V, proves it headless, records a video, and ships a release.
 
-## Where things stand (v2.14.0)
-- v2.14.0: heroes keep their own town; Tab across towns reloads (`hero_areas`, `_reload_to`). v2.13.0: the whole Lower Mainland in the native game: 20 towns plus the half-scale Highway 1 corridor, handed off at map edges (`main._edge`, `_handoff`, `_from_handoff`; `tools/godot_data.py`, `tools/corridor_links.py`). Car entry and exit animated, Tab switch flies the camera, pedestrians bump. Long-drive QA: `--demo --as Joshua --drive-to brookswood`.
-- Next: more walker models (only ped_f and ped_m), shops (clothes, car upgrades, guns), robbable gas stations, missions outside downtown, Godot QA in CI, play-test the Windows and Linux builds.
+## Where things stand (2.16.0 in progress, 2026-12-09 evening)
+- Shipped today: 2.13 the Lower Mainland (20 towns plus the half-scale Highway 1 corridor), 2.14 heroes keep their own town, 2.15 guns on the street (6 kinds), food pickups, stamina, smaller radar.
+- In the working tree, not yet released (2.16.0): settings in five tabs (Graphics with quality presets and FSR render scale for the 5K iMac, Controls, Sound, Game, Saves), three save slots with Save and Load in Settings and the pause menu, a six-card first-run tutorial (`main.TUTORIAL`, `tutorial_start`), car radio with twelve original stations (`tools/make_radio.py`, `audio.RADIO`, `,` and `.`), engine health apart from the body (`damage.engine`, stalls at 0, the second HUD bar in a car), a smaller HUD (money only on the map, key hints off by default), aim assist, guns no longer auto-swap on pickup.
+- Map work in flight: Blaine (through the Peace Arch crossing), Horseshoe Bay, Squamish and Whistler (`tools/osm.py` AREAS, `tools/corridor_links.py` LINKS and the Sea-to-Sky TRUNK box). Run `python3 tools/godot_data.py` after.
+- Release CI now also builds a Mac DMG, Linux ARM64 (for Joshua Tree on the Pi) and a Web export (`VancouverVice-web.zip`). The web build still has to go on the site (watch the 25 MiB Workers asset limit; R2 if the wasm or pck is bigger).
+- Landing page: house layout (lp- classes), trailer, facts, play in page, FAQ, Keyrate-style footer with a glyph band (`site/footer-band.js`). Graded A-: needs a trailer cut from new footage, and download links for DMG, ARM64 and the web build.
+- Known: Joshua's Genius Bar demo bot sometimes circles in the chase and gets booked (bot steering, not the mission).
+- Order after 2.16: web build on the site, then iOS (touch controls shared with web), robberies (corner stores, pharmacies, banks from `pois`), autopilot hotkey, then the 3.0 items in roadmap.md (witnesses, traffic lights, walker states, day and night).
+- Recording: `--write-movie` runs minimize their window (main.gd `_ready`), so nothing pops up. Record at `--fixed-fps 8` and play back at 40 fps for 5x drives.
 
 ## Earlier (v2.7.0)
 - Two heroes on Tab: Joshua (downtown) and Dad (Brian, Kitsilano). Walk, run, jump, shoot, steal and drive cars, wanted stars, VPD cruisers that chase.
@@ -51,7 +57,7 @@ The ordered list lives in roadmap.md now. Older notes:
 
 ## Restart prompt
 ```
-/loop to version 5-10. Vancouver Vice Godot loop: read docs/LOOP-HANDOFF.md and roadmap.md, do the top "Next" item in godot/, prove it with headless QA (--qa, --demo, --fixed-fps 60) and a GodotQA video (send it with what improved), ship (CHANGELOG, roadmap, version bump, tag, wrangler deploy), repeat. Stop at 85% five-hour usage.
+/loop to version 3. Vancouver Vice Godot loop: read docs/LOOP-HANDOFF.md and roadmap.md, finish and release 2.16.0 (headless QA --qa and the three --demo runs, then tag), put the web build on the site, then take the top roadmap item. Prove each with headless QA and an off-screen GodotQA video, update CHANGELOG, roadmap, landing page and this file, commit, push, tag, deploy. Stop at 85% five-hour usage.
 ```
 
 ## Gaps from the video review (2026-12-09, 8 videos, 2.5.0 to 2.9.2)
