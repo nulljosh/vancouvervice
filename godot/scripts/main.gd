@@ -1559,6 +1559,9 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 	match phase:
 		0:
 			move.call(ta > 3.0)
+			if A.car and int(ta) != int(ta - get_physics_process_delta_time()) and int(ta) in [1, 4]:  # why a car might not move: what's at each bumper
+				var c0 := Vector2(A.car.global_position.x, A.car.global_position.z); var f0 := Vector2(-sin(A.car_h), -cos(A.car_h))
+				print("  after %ds: auto %s v %.2f entering %s, wall front %s back %s inside %s, parked front %s back %s" % [int(ta), str(A.auto), A.car_v, A.entering, A.city.blocked(c0 + f0 * 2.6), A.city.blocked(c0 - f0 * 2.6), A.city.blocked(c0), A._parked_hit(c0, c0 + f0 * 0.6), A._parked_hit(c0, c0 - f0 * 0.6)])
 			if ta < 6.0: return
 			stop.call(); A.auto.throttle = 0.0
 			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
