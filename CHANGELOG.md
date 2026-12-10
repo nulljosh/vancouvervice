@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.14.0
+Each of the crew stays in their own town. Drive Dad out to Brookswood, Tab to Joshua downtown, and Dad is still in Brookswood when you Tab back: the camera lifts off, the other town loads, and it drops down onto him. The save remembers where everyone is, and New Game always starts downtown.
+Walkers pinned against a wall no longer stop you dead: you slide round them.
+Dying or getting booked outside downtown puts you back in the middle of that town, not at a downtown address.
+The car door is a low thunk now, not a squeak.
+
 ## 2.13.0
 Drive out of downtown and keep going: the whole Lower Mainland is in the game. Leave the edge of the map and you're on Highway 1 and the big roads at half scale, from the North Shore to Chilliwack; drive into a town and it loads around you, same car, same speed. Twenty towns: Brookswood, Langley City, Fort Langley, Walnut Grove, Surrey, Cloverdale, White Rock, Metrotown, New Westminster, Richmond and Steveston, Lonsdale, Ambleside, Port Moody, Ladner, Maple Ridge, Abbotsford, Mission, Chilliwack and Harrison Hot Springs. The game remembers which town you saved in.
 Getting in and out of a car is animated: he walks to the door, gets in, and steps back out when you leave.

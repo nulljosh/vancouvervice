@@ -23,6 +23,7 @@ Deeper reference: `docs/GODOT-ARCHITECTURE.md`. Look and feel: `docs/STYLE.md`. 
 - Every town is its own map in `data/` (`python3 tools/godot_data.py` copies them from `site/data/` and writes `data/areas.json`: origin, scale and road bounds of each). `corridor` is Highway 1 and the big roads from the North Shore to Chilliwack at half scale; `tools/corridor_links.py` adds the roads into White Rock, Richmond, Abbotsford and Harrison.
 - `main._edge()`: drive past a town's road bounds and `_handoff()` writes `user://handoff.json` (area, lat, lon, heading, speed, car kind, hero, cash, stars) and reloads the scene; the corridor hands you into any town whose box (150 m inset) you drive into. `_from_handoff()` puts you back in the same car on the nearest road. A mission keeps you in town. The save remembers the area. Story missions run downtown only for now.
 - Downtown landmarks (Harbour Centre, Canada Place...) only build when the origin is downtown's.
+- Each hero has a town (`main.hero_areas`, saved as `areas`); `spots` are in that town's coordinates. Tab to a hero in another town reloads into it (`_reload_to` with `switch`, the drone drops onto him in `_from_handoff`). `_carry`/`_uncarry` move the crew's spots and towns across every reload; `x_*` metas carry QA state. QA: `--demo --as Joshua --cross`.
 - Each map's coordinates are local to its own `origin` (and `scale`); convert between maps with `main.to_latlon()` and `main.from_latlon()`, never the downtown formula below.
 
 ## Conventions

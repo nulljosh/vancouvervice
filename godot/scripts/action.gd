@@ -57,7 +57,7 @@ func _ready() -> void:
 	flash = OmniLight3D.new(); flash.light_color = Color("#ffd27a"); flash.omni_range = 6.0; flash.light_energy = 0.0; add_child(flash)
 	traffic = preload("res://scripts/traffic.gd").new(); add_child(traffic); traffic.setup(self)
 	D = preload("res://scripts/damage.gd").new(); D.action = self; add_child(D)
-	door_snd = AudioStreamPlayer3D.new(); door_snd.stream = load("res://assets/audio/crash.ogg"); door_snd.bus = "SFX"; door_snd.volume_db = -20.0; door_snd.pitch_scale = 2.4; door_snd.unit_size = 4.0; add_child(door_snd)  # a door thunk: the crunch, short and high
+	door_snd = AudioStreamPlayer3D.new(); door_snd.stream = load("res://assets/audio/crash.ogg"); door_snd.bus = "SFX"; door_snd.volume_db = -15.0; door_snd.pitch_scale = 0.55; door_snd.unit_size = 4.0; add_child(door_snd)  # a door thunk: the crunch, short and high
 	enemy_snd = AudioStreamPlayer3D.new(); enemy_snd.stream = load("res://assets/audio/gunshot.ogg"); enemy_snd.bus = "SFX"; enemy_snd.unit_size = 14.0; enemy_snd.volume_db = -3.0; enemy_snd.pitch_scale = 0.85; enemy_snd.max_polyphony = 4; add_child(enemy_snd)
 	for a in [["shoot", KEY_F], ["use", KEY_E], ["reload", KEY_R]]:
 		if not InputMap.has_action(a[0]):
@@ -410,7 +410,7 @@ func use(quick := false) -> void:
 		car = null; car_v = 0.0; engine.stop()
 		h.driving = false; h.speed_kick = 0.0
 		if not quick and (main.qa == "" or Engine.get_write_movie_path() != ""):  # getting out: the door goes, he steps out of the seat and clear of the car
-			entering = true; door_snd.global_position = seat; door_snd.play()
+			entering = true; _door(seat)
 			h.global_position = Vector3(seat.x, out.y + 0.2, seat.z); h.visible = true
 			var away := out - seat; away.y = 0.0
 			if h.model and away.length() > 0.01: h.model.rotation.y = atan2(away.x, away.z) + h.turn
@@ -440,6 +440,11 @@ func use(quick := false) -> void:
 	engine.play()
 	if wanted == 0 and car != mission.get("car"): crime(1)  # it's not your car (a star at most: jacking doesn't stack)
 
+## The door: a short low thunk (the crash sample pitched down and cut off), not a squeak.
+func _door(at: Vector3) -> void:
+	door_snd.global_position = at; door_snd.play()
+	get_tree().create_timer(0.3).timeout.connect(func(): if is_instance_valid(door_snd): door_snd.stop())
+
 ## Straight into the driver's seat, rolling at v (an area handoff, QA).
 func drive_now(c: Node3D, v: float) -> void:
 	var h := hero(); car = c; car_h = c.rotation.y; car_v = v
@@ -463,7 +468,7 @@ func _get_in(h: Node3D, c: Node3D) -> void:
 	tw.tween_callback(func(): if h.model: h.model.rotation.y = atan2(-left.x, -left.z) + h.turn)  # face the seat
 	tw.tween_property(h, "global_position", seat, 0.3).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	await tw.finished
-	door_snd.global_position = door; door_snd.play()
+	_door(door)
 	entering = false
 
 func _drive(dt: float) -> void:

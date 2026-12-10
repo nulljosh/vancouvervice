@@ -3,8 +3,8 @@
 ## What the loop is
 The native game is Godot 4.7 (`godot/`). It runs on Mac, Windows and Linux, and opens the Unreal build on Apple Silicon Macs with 16 GB or more (`godot/scripts/engine_pick.gd`). Phones get the three.js browser game (`site/play.html`). Each pass closes one gap between the Godot game and GTA V, proves it headless, records a video, and ships a release.
 
-## Where things stand (v2.13.0)
-- v2.13.0: the whole Lower Mainland in the native game: 20 towns plus the half-scale Highway 1 corridor, handed off at map edges (`main._edge`, `_handoff`, `_from_handoff`; `tools/godot_data.py`, `tools/corridor_links.py`). Car entry and exit animated, Tab switch flies the camera, pedestrians bump. Long-drive QA: `--demo --as Joshua --drive-to brookswood`.
+## Where things stand (v2.14.0)
+- v2.14.0: heroes keep their own town; Tab across towns reloads (`hero_areas`, `_reload_to`). v2.13.0: the whole Lower Mainland in the native game: 20 towns plus the half-scale Highway 1 corridor, handed off at map edges (`main._edge`, `_handoff`, `_from_handoff`; `tools/godot_data.py`, `tools/corridor_links.py`). Car entry and exit animated, Tab switch flies the camera, pedestrians bump. Long-drive QA: `--demo --as Joshua --drive-to brookswood`.
 - Next: more walker models (only ped_f and ped_m), shops (clothes, car upgrades, guns), robbable gas stations, missions outside downtown, Godot QA in CI, play-test the Windows and Linux builds.
 
 ## Earlier (v2.7.0)

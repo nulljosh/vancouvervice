@@ -27,6 +27,7 @@ var drone: Camera3D
 var state := "boot"
 var who := "Joshua"
 var spots := {}
+var hero_areas := {}  # which town each hero is in (their spot is in that town's coordinates)
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true}
 var map: Control   # radar + big map (minimap.gd)
 var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
@@ -112,6 +113,8 @@ func show_title() -> void:
 	ui.title(_save_summary())
 
 func new_game() -> void:
+	if area != "downtown" and not areas.is_empty() and qa == "": _reload_to({"area": "downtown", "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
+	hero_areas.clear(); for h in HEROES: hero_areas[h] = "downtown"
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
 	who = "Joshua"; played = 0.0; cash = 0; health = 100.0; action.done = []; _start()
 
@@ -120,6 +123,8 @@ func continue_game() -> void:
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
+	hero_areas.clear(); for h in HEROES: hero_areas[h] = s.get("areas", {}).get(h, s.get("area", "downtown"))
+	if hero_areas.get(who, area) != area: _reload_to({"area": hero_areas[who], "resume": true}, false); return
 	_start()
 
 func _start() -> void:
@@ -170,7 +175,9 @@ func next_hero() -> String:
 var switching := false
 func switch_to(name: String) -> void:
 	if switching or state != "play": return
-	if qa != "" and Engine.get_write_movie_path() == "": _become(name); return
+	if qa != "" and Engine.get_write_movie_path() == "":
+		if hero_areas.get(name, area) != area: _reload_to({"area": hero_areas[name], "switch": name}); return
+		_become(name); return
 	switching = true; _freeze(true)
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var from: Transform3D = cam.global_transform if cam else drone.global_transform
@@ -179,6 +186,8 @@ func switch_to(name: String) -> void:
 	var up := Transform3D(Basis.from_euler(Vector3(-PI / 2 + 0.05, player.yaw, 0)), Vector3(from.origin.x, high, from.origin.z))
 	var tw := create_tween(); tw.tween_property(drone, "global_transform", up, 0.7).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 	await tw.finished
+	if hero_areas.get(name, area) != area:  # he's in another town: load it under the camera
+		_reload_to({"area": hero_areas[name], "switch": name}); return
 	_become(name); drone.current = true; _freeze(true)
 	var p := player.global_position
 	var over := Transform3D(Basis.from_euler(Vector3(-PI / 2 + 0.05, player.yaw, 0)), Vector3(p.x, high, p.z))
@@ -206,7 +215,7 @@ func _become(name: String, keep := true) -> void:
 func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
-	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done}
+	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done, "areas": hero_areas}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -642,17 +651,59 @@ func _handoff(to: String, ll: Vector2) -> void:
 	var out := {"area": to, "lat": ll.x, "lon": ll.y, "heading": action.car_h, "speed": action.car_v, "kind": action.car.get_meta("kind", "sedan"),
 		"who": who, "cash": cash, "played": played, "health": health, "done": action.done, "wanted": action.wanted,
 		"qa_t": float(handoff.get("qa_t", 0.0)) + demo_t, "qa_failed": has_meta("failed") or handoff.get("qa_failed", false), "from": area}
+	_carry(out); out.areas[who] = to
+	for k in get_meta_list(): if String(k).begins_with("x_"): out[k] = get_meta(k)  # QA state rides along
 	mark("handoff_" + to); print("area handoff ", area, " -> ", to, " at ", ll)
+	var f := FileAccess.open(HANDOFF, FileAccess.WRITE); f.store_string(JSON.stringify(out)); f = null
+	set_process(false); get_tree().reload_current_scene.call_deferred()
+
+## The crew's state rides along on every reload: spots and towns of all three heroes.
+func _carry(out: Dictionary, live := true) -> void:
+	if live:  # mid-game: where the hero stands now (not when resuming a save from the title)
+		if player: spots[who] = Vector2(player.global_position.x, player.global_position.z)
+		hero_areas[who] = area
+	out["spots"] = {}; for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
+	out["areas"] = hero_areas.duplicate()
+
+func _uncarry() -> void:
+	spots.clear(); hero_areas.clear()
+	for h in HEROES:
+		hero_areas[h] = handoff.get("areas", {}).get(h, area)
+		var s = handoff.get("spots", {}).get(h)
+		spots[h] = city.open_spot(Vector2(s[0], s[1]) if s != null and hero_areas[h] == area else Vector2.ZERO)
+
+func _reload_to(out: Dictionary, live := true) -> void:
+	for k in ["who", "cash", "played", "health"]: if not out.has(k): out[k] = get(k)
+	if not out.has("done"): out["done"] = action.done if action else []
+	if not out.has("from"): out["from"] = area
+	_carry(out, live)
+	for k in get_meta_list(): if String(k).begins_with("x_"): out[k] = get_meta(k)  # QA state rides along
+	out["qa_failed"] = has_meta("failed")
 	var f := FileAccess.open(HANDOFF, FileAccess.WRITE); f.store_string(JSON.stringify(out)); f = null
 	set_process(false); get_tree().reload_current_scene.call_deferred()
 
 ## Arriving from another map: same hero, money and stars, in the same kind of car, on the nearest road, same heading.
 func _from_handoff() -> void:
+	for k in handoff: if String(k).begins_with("x_"): set_meta(k, handoff[k])
+	if handoff.get("qa_failed", false): set_meta("failed", true)
+	if handoff.get("fresh", false): new_game(); return
+	if handoff.has("switch") or handoff.get("resume", false):
+		who = handoff.get("switch", handoff.who); cash = int(handoff.cash); played = handoff.played; health = handoff.health; action.done = handoff.done
+		_uncarry(); _start()
+		if handoff.has("switch"):  # the second half of the switch: high over the new town, dropping down behind him
+			var p := player.global_position; var behind: Camera3D = player.arm.get_child(0)
+			drone.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2 + 0.05, player.yaw, 0)), Vector3(p.x, 160.0, p.z)); drone.current = true; _freeze(true); switching = true
+			action._say(areas[area].name.to_upper(), "")
+			await get_tree().process_frame
+			var tw := create_tween(); tw.tween_property(drone, "global_transform", behind.global_transform, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+			await tw.finished
+			behind.current = true; _freeze(false); switching = false; mark("switch_" + who)
+		demo_t = 0.0; return
 	who = handoff.who; cash = int(handoff.cash); played = handoff.played; health = handoff.health; action.done = handoff.done
 	var at := from_latlon(Vector2(handoff.lat, handoff.lon), area); var q := at; var bd := INF
 	for r in city.road_points_near(at, 400.0):
 		if r.distance_to(at) < bd: bd = r.distance_to(at); q = r
-	spots.clear(); for h in HEROES: spots[h] = city.open_spot(q)
+	_uncarry(); spots[who] = city.open_spot(q)
 	_start(); action.end_mission()
 	var hd: float = handoff.heading; var c: Node3D = action.add_car(q, Vector2(-sin(hd), -cos(hd)), handoff.kind)
 	c.global_position = Vector3(q.x, 0, q.y); c.rotation.y = hd
@@ -706,6 +757,21 @@ func _demo(dt: float) -> void:
 		if settings.music > 0.0: set_setting("music", 0.0, false)
 	if "--police" in OS.get_cmdline_user_args() and action.car and not has_meta("heat_on"): set_meta("heat_on", true); action.wanted = 4; mark("police")  # trailer: a 4-star chase
 	if has_meta("crash"): _crash_demo(dt, check); return
+	if "--cross" in OS.get_cmdline_user_args():  # heroes in different towns: Tab loads the other town and back
+		if demo_t < 1.0 or switching: return
+		match int(get_meta("x_step", 0)):
+			0:
+				set_meta("x_j0", [player.global_position.x, player.global_position.z]); hero_areas["Brian"] = "brookswood"; spots["Brian"] = Vector2.ZERO
+				set_meta("x_step", 1); switch_to("Brian")
+			1:
+				check.call(area == "brookswood" and who == "Brian", "Tab to Dad in Brookswood loads Brookswood (%s, %s)" % [area, who])
+				set_meta("x_step", 2); switch_to("Joshua")
+			2:
+				var j0: Array = get_meta("x_j0"); var dj := Vector2(player.global_position.x, player.global_position.z).distance_to(Vector2(j0[0], j0[1]))
+				check.call(area == "downtown" and who == "Joshua" and dj < 30.0, "Tab back to Joshua: downtown, where he stood (%.0f m off)" % dj)
+				check.call(hero_areas.get("Brian") == "brookswood", "Dad stays in Brookswood")
+				print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
+		return
 	var A: Node3D = action; var m: Dictionary = A.mission; var t := demo_t
 	var aim_at := func(p: Dictionary):
 		var c: Vector3 = p.node.global_position + Vector3(0, 1.1, 0); var d := c - player.global_position
@@ -813,7 +879,8 @@ func _demo(dt: float) -> void:
 		return
 	var di := OS.get_cmdline_user_args().find("--drive-to")
 	if di >= 0:  # drive across the Lower Mainland: follow the GPS toward the destination, off the map's edge if need be
-		var dest: String = OS.get_cmdline_user_args()[di + 1]
+		var legs: PackedStringArray = OS.get_cmdline_user_args()[di + 1].split(",")  # --drive-to downtown,brookswood: there and back
+		var leg: int = int(get_meta("x_leg", 0)); var dest: String = legs[mini(leg, legs.size() - 1)]
 		A.D.own_scale = 0.0; A.wanted = 0; health = 100.0  # the route is under test, not the bodywork or the cops (each map's damage model starts fresh)
 		if not A.car or not areas.has(dest):
 			check.call(false, "lost the car in %s at %s" % [area, A.here().round()]); print("QA FAILED"); get_tree().quit(1); return
@@ -823,6 +890,9 @@ func _demo(dt: float) -> void:
 		if area != dest and path.size() > 0 and me.distance_to(path[path.size() - 1]) < 30.0: steer_to.call(goal, 100.0, 14.0)  # the roads end: drive on, off the edge
 		else: follow.call(goal)
 		if int(t / 10.0) != int((t - dt) / 10.0): print("drive %s %.0fs at %s %.0f m to go, v %.1f" % [area, t, me.round(), me.distance_to(goal), A.car_v])
+		if area == dest and me.distance_to(goal) < 150.0 and leg < legs.size() - 1:
+			check.call(true, "leg %d: reached %s (%.0f s of game time so far)" % [leg + 1, areas[dest].name, float(handoff.get("qa_t", 0.0)) + t])
+			set_meta("x_leg", leg + 1); mark("arrived_" + dest); remove_meta("path_to"); return
 		if area == dest and me.distance_to(goal) < 150.0:
 			var total: float = float(handoff.get("qa_t", 0.0)) + t
 			check.call(handoff.get("from", "") != "" and handoff.get("from", "") != dest, "arrived in %s from %s by road" % [areas[dest].name, handoff.get("from", "?")])
