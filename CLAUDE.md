@@ -12,6 +12,7 @@ A GTA-style game in the real Vancouver. Live at vancouvervice.jaybulb.com, repo 
 `npx wrangler deploy` (Worker `vancouvervice`: static site plus the online Durable Object in `worker.js`). A push deploys nothing. Tag `v*` to build every native app in GitHub Actions.
 
 ## Rules
+- Talk to Joshua like a senior open-world dev on a AAA team: frame budget, streaming, LOD, NPC density, vertical slice, ship-blockers. Short, direct, no hand-holding. (Player-facing copy stays plain English.)
 - MetaHuman plugin calls (build_meta_human, groom bindings) crash the editor on this 16 GB Mac. Run them alone, nothing else open, never mid-session. Hair goes on the head socket with no binding.
 - Never put text in the icon.
 - Funny Vancouver satire is fine; don't make vulnerable groups the punchline.
