@@ -47,6 +47,8 @@ jobs:
           D=$(xcrun simctl get_app_container $UDID com.jaybulb.vancouvervice data); find "$D" -name "*.log" -exec cp {} qa/ \; ; ls qa; tail -60 qa/godot.log || true
           xcrun simctl spawn $UDID log show --last 3m --style compact --predicate 'process == "VancouverVice"' | tail -60 > qa/log.txt || true
           pgrep -f VancouverVice.app > /dev/null && echo "PASS app still running after 4 min" || echo "FAIL app exited"
+          # The x86_64 simulator has no GPU here (Apple Software Renderer): it proves the build boots, not how it looks on a phone
+          [ "$(md5 -q qa/shot2.png)" = "$(md5 -q qa/shot8.png)" ] && echo "NOTE the picture never changed: software GL in the simulator can't draw the city; judge looks on a real iPhone" || echo "PASS the picture changes"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: ios-qa, path: godot/export/ios/qa }
