@@ -32,7 +32,7 @@ W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to
 | 2.13 | The whole Lower Mainland: 20 towns joined by Highway 1 |
 | 2.14 | Each hero stays in their own town; the camera flies between them |
 | 2.15 | Six guns on the street, food that heals, stamina, Settings tabs |
-| 2.16 | Car radio, engine and body damage, windshield ejection, save slots, tutorial, grass, forests and freeways, Blaine to Whistler |
+| 2.16 | Car radio, engine and body damage, windshield ejection, save slots, tutorial, grass, forests and freeways, Blaine to Whistler, walkers who run and film, planes, smooth 5K full screen |
 | 3.0 next | A living city: more people, day and night, rain, traffic lights, walk-in landmarks |
 
 The full plan to 10.0 is in the [roadmap](roadmap.md); every release is in the [changelog](CHANGELOG.md).

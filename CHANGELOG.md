@@ -14,6 +14,11 @@ New towns on the map data: Blaine across the Peace Arch border, Horseshoe Bay, S
 Sharper on big screens: Auto render scale targets about 1440 lines with full FSR sharpening, an exact 2x on a 5K iMac.
 The autopilot that drives the QA tours brakes for corners, the car ahead, cars crossing, walkers and walls, and keeps score.
 Fixed: you could stand inside a car or step out through its side; the camera could drop through a roof and flicker inside a building; a damaged engine never lost power; loading a save in another town lost its guns; the tutorial card followed you into a loaded game.
+Walkers react to trouble: gunfire, crashes and bodies send them running, some stop to film on their phones. More people on the street, with umbrellas, backpacks, totes and coffee.
+Planes and helicopters in the sky over YVR and the harbour. Science World is a real geodesic dome. Waterfront Station has a walk-in hall.
+Smooth full screen: dynamic resolution holds about 53 fps on a 5K iMac, with a sharpen pass. Traffic no longer drives through other cars, and yields at crossings.
+Brookswood and Ambleside buildings use real footprints and heights. Grass far from downtown no longer streaks.
+iOS: the game exports as an Xcode project for iPhone and iPad.
 Builds: Mac (zip and DMG), Windows, Linux, Linux ARM64 for Joshua Tree, and the web.
 
 ## 2.15.0
