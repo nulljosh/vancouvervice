@@ -1,0 +1,22 @@
+name: Web smoke
+# Quick check of the live browser game on Linux runners (no Mac queue): desktop Chromium and WebKit as an iPhone.
+# Logs which town map each one fetches. Software rendering, so the video is choppy; webproof.yml films it on a Mac.
+on:
+  workflow_dispatch:
+  push:
+    branches: [web-fetch-maps]
+    paths: ['.github/workflows/websmoke.yml', 'tests/native_web.mjs']
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy: { fail-fast: false, matrix: { engine: [chromium, webkit] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install --with-deps ${{ matrix.engine }}
+      - run: WEB_ENGINE=${{ matrix.engine }} node tests/native_web.mjs out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "smoke-${{ matrix.engine }}", path: out/, retention-days: 7 }
