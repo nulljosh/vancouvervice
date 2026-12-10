@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## 2.17.0 (in progress)
+Fixed: the game no longer freezes when you grab the MacBook, Dad's hard drive or Harlan's remote. The spinning pickup kept a looping animation running after it was gone, which locks up release builds.
+
 ## 2.16.0
 A car radio: twelve original stations, from RAIN FM to Gastown Jazz to North Shore Rock. Comma and period change station in a car, and the radio takes over from the driving music. Pick a station or turn it off in Settings > Sound.
 Cars wear out: the engine and the body each take damage. A beat-up engine coughs and loses its top speed; a dead one leaves you on foot.

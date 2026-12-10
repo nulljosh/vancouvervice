@@ -1096,6 +1096,7 @@ func _mission(dt: float) -> void:
 	if mission.left >= 0.0:
 		mission.left -= dt
 		if mission.left <= 0.0: _fail("Out of time"); return
+	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.rotation.y = fmod(mission.prop.rotation.y + dt * PI, TAU)
 	var at: Vector2 = mission.at.get(st.get("at", ""), Vector2.INF)
 	var ok := false
 	match st.type:
@@ -1120,12 +1121,13 @@ func _mission(dt: float) -> void:
 			ok = mission.held >= float(st.s)
 	if ok: _complete(st)
 
-## A prop to pick up: a small black box with a blue light, spinning where the last target fell.
+## A prop to pick up: a small black box with a blue light, spinning where the last target fell. `_mission` turns it
+## each tick. (Never a looping tween on it: freeing the prop under one spins a release build's tween loop forever,
+## the freeze on grabbing the MacBook, the drive or the remote.)
 func _prop(at: Vector3, glow := Color("#3aa0ff")) -> void:
 	var m := MeshInstance3D.new(); var bx := BoxMesh.new(); bx.size = Vector3(0.42, 0.1, 0.3)
 	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#15161a"); mat.emission_enabled = true; mat.emission = glow; mat.emission_energy_multiplier = 1.5
 	bx.material = mat; m.mesh = bx; add_child(m); m.global_position = at + Vector3(0, 0.9, 0); mission.prop = m
-	var tw := create_tween().set_loops(); tw.tween_property(m, "rotation:y", TAU, 2.0).from(0.0)
 
 # --- per frame ------------------------------------------------------------------------------------
 

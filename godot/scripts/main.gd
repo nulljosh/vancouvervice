@@ -722,6 +722,14 @@ func _qa_runner(check: Callable) -> void:
 	A.wanted = 0; A._mission(0.1); check.call(A.mission.step == 3 and A.objective() == "Run   0:01", "lose_stars passes at zero stars, timer shows (%s)" % A.objective())
 	A._mission(0.3); A._mission(0.3); check.call(A.mission.fails == 1 and A.mission.step == 0 and A.banner.begins_with("MISSION FAILED"), "timer runs out: MISSION FAILED, back to step one")
 	A.end_mission(); check.call(A.mission.is_empty(), "end_mission clears it")
+	# a pickup prop, freed by the pickup: no looping tween may outlive it (a release build spins on one forever)
+	var tw0: int = get_tree().get_processed_tweens().size()
+	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "pickup", "at": "spot"}, {"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
+	var prop: Node3D = A.mission.get("prop"); var r0: float = prop.rotation.y if prop else 0.0
+	A.hero().global_position = Vector3(A.mission.at.spot.x, A.hero().global_position.y, A.mission.at.spot.y)
+	check.call(prop != null and get_tree().get_processed_tweens().size() == tw0, "the pickup prop spins without a looping tween (%d tweens, %d before)" % [get_tree().get_processed_tweens().size(), tw0])
+	A._mission(0.1); check.call(prop != null and not is_equal_approx(prop.rotation.y, r0) and A.mission.step == 1 and not A.mission.has("prop"), "the prop turns, and walking onto it picks it up (step %d)" % A.mission.step)
+	A.end_mission()
 
 ## Traffic, simulated 10 s in fixed steps: cars spawn, drive, stay out of buildings and off each other; E pulls a driver out.
 func _qa_traffic(check: Callable) -> void:
