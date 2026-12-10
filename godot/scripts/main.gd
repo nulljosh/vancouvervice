@@ -94,7 +94,7 @@ func _ready() -> void:
 	print("boot furniture ", Time.get_ticks_msec() - t0, " ms")
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
 	drone = Camera3D.new(); drone.far = 4000; drone.fov = 55; add_child(drone); drone.current = true
-	if phone_web(): settings.merge(QUALITY[0], true); settings.view = 800.0
+	if phone_web(): settings.merge(QUALITY[0], true); settings["view"] = 800.0
 	for k in settings: set_setting(k, settings[k], false)
 	get_viewport().size_changed.connect(_render_scale)
 	if not handoff.is_empty(): _from_handoff(); return
@@ -157,7 +157,7 @@ func continue_game() -> void:
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
-	hero_areas.clear(); for h in HEROES: hero_areas[h] = s.get("areas", {}).get(h, s.get("area", "downtown"))
+	hero_areas.clear(); for h in HEROES: hero_areas[h] = fit_area(s.get("areas", {}).get(h, s.get("area", "downtown")))
 	if hero_areas.get(who, area) != area: _reload_to({"area": hero_areas[who], "resume": true}, false); return
 	_start()
 
@@ -976,12 +976,13 @@ func _pick_area() -> void:
 		var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
 		if typeof(s) == TYPE_DICTIONARY: area = s.get("area", "downtown")
 	if not areas.has(area): area = "downtown"
-	if phone_web() and area in PHONE_HEAVY: area = home_area()  # downtown and the corridor run a phone browser out of WebGL memory
+	area = fit_area(area)  # downtown and the corridor run a phone browser out of WebGL memory
 
 ## Phone browsers (iPhone/Android Safari, Chrome) get the small towns and the low preset: the full downtown loses the WebGL context mid-load.
 const PHONE_HEAVY := ["downtown", "corridor"]
 static func phone_web() -> bool: return OS.has_feature("web_ios") or OS.has_feature("web_android")
 static func home_area() -> String: return "lonsdale" if phone_web() else "downtown"
+static func fit_area(a: String) -> String: return home_area() if phone_web() and a in PHONE_HEAVY else a
 
 func _proj(name: String) -> Array:  # [origin lat, lon, metres per degree east, per degree south, scale]
 	var a: Dictionary = areas[name]; var o: Array = a.origin; var sc: float = a.get("scale", 1.0)
@@ -1019,6 +1020,8 @@ func _edge(dt: float) -> void:
 			var deep := 400.0 if a == handoff.get("from", "") and arrived_t < 40.0 else 150.0  # just left it: only go back in if you really drive in
 			if _inside(from_latlon(ll, a), a, deep): _handoff(a, ll); return
 	elif areas.has("corridor") and not _inside(p, area, 40.0):
+		if phone_web():  # no corridor in a phone browser: the town's edge is the end of the map
+			action.car_v = -action.car_v * 0.3; action._say("END OF THE MAP", "Get the app for the whole Lower Mainland."); return
 		if not action.step().is_empty():  # a mission keeps you in town
 			action.car_v = -action.car_v * 0.3; action._say("STAY IN TOWN", "You're on a job."); return
 		_handoff("corridor", ll)

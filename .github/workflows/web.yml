@@ -26,5 +26,8 @@ jobs:
           ../godot-bin --headless --import . 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && exit 1 || true
           ../godot-bin --headless --export-release "Web" export/web/index.html
           ls -la export/web
+      - name: Headless QA (gates the deploy)
+        working-directory: godot
+        run: timeout 150 ../godot-bin --headless --path . -- --qa /tmp/qa | tee qa.log; grep -q "QA ALL PASS" qa.log
       - uses: actions/upload-artifact@v4
         with: { name: web-build, path: godot/export/web/, retention-days: 7 }
