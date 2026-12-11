@@ -42,7 +42,8 @@ W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to
 | 2.14 | Each hero stays in their own town; the camera flies between them |
 | 2.15 | Six guns on the street, food that heals, stamina, Settings tabs |
 | 2.16 | Car radio, engine and body damage, windshield ejection, save slots, tutorial, grass, forests and freeways, Blaine to Whistler, walkers who run and film, planes, smooth 5K full screen |
-| 3.0, about Dec 13 | A living city: more people, day and night, rain, traffic lights, walk-in landmarks |
+| 2.17 | Solid cars on foot, no freeze on mission pickups, Play now in the browser |
+| 3.0 | A living city: day and night, rain, traffic lights, 8 walker looks, awnings and balconies, highway lights and signs |
 | 4.0, about Dec 24 | Money and shops: gun store, clothes, car upgrades, robberies, safehouses |
 | 10.0, about May 2027 | Ship it: Steam, controllers, a trailer |
 

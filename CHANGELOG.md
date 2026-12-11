@@ -2,7 +2,7 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
-## Unreleased
+## 3.0.0: A living city
 New: 6 more kinds of people on the street, 8 in all: a businessman in a suit, a guy in a bomber jacket, an older woman in a long puffer coat, a jogger, a construction worker in a hi-vis vest and a teenager in a cream sweater.
 New: day and night. A full day passes in 24 minutes: the sun crosses the sky, evening turns orange and then dark, stars come out, street lamps light up and windows glow across the city.
 New: Highway 1 has tall light standards that glow at night and green signs to the next town with the distance.

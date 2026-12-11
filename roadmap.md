@@ -2,8 +2,8 @@
 
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 and ships from one branch to every screen: Mac, Windows, Linux, iPhone and iPad, and the browser on desktop and phones. The three.js browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
 
-## Where we are (2.17.0, 2026-12-10)
-Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score.
+## Where we are (3.0.0, 2026-12-10)
+Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score. 3.0 made it a living city: day and night, rain, traffic lights that cars stop at, eight kinds of walkers, awnings and balconies downtown, and light standards and town signs along Highway 1.
 
 Honest grade: GTA 3 B, Vice City C+, GTA 4 C-, GTA V D, GTA VI F.
 
@@ -12,7 +12,7 @@ One theme per major version. Targets assume the loop runs most days at the pace 
 
 | Version | Target | Theme | Done when |
 |---|---|---|---|
-| 3.0 | Dec 13, 2026 | A living city | 10+ walker looks, buildings with roofs, balconies and awnings, scenery along the highway, day and night, rain, traffic lights that cars obey |
+| 3.0 | Shipped Dec 10, 2026 | A living city | 10+ walker looks, buildings with roofs, balconies and awnings, scenery along the highway, day and night, rain, traffic lights that cars obey |
 | 4.0 | Dec 24, 2026 | Money and shops | Gun store, clothes, car upgrades and a respray, gas stations and corner stores you can rob, safehouses to save at |
 | 5.0 | Jan 2027 | The story | 15+ missions across the Lower Mainland for all three heroes, mission givers on a phone, short cutscenes, voiced one-liners |
 | 6.0 | Feb 2027 | Fights and chases | Weapon wheel, melee, cover, ragdolls, a police helicopter at 4 stars, cops on foot that flank |
