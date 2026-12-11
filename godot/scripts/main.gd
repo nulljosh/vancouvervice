@@ -1533,8 +1533,17 @@ func _demo(dt: float) -> void:
 		new_game(); _become(as_who); demo_t = 0.0; mark("start_" + as_who)
 		if "--moves" in OS.get_cmdline_user_args(): action.end_mission(); set_meta("moves", 0); print("demo moves"); return
 		if "--drive-to" in OS.get_cmdline_user_args():  # the long drive: straight into a car, no mission
-			action.end_mission(); var me0: Vector2 = action.here(); var c0: Node3D = action.add_car(me0, action.street_dir(me0))
-			c0.global_position = Vector3(me0.x, 0, me0.y); c0.rotation.y = atan2(-action.street_dir(me0).x, -action.street_dir(me0).y); action.drive_now(c0, 0.0)
+			action.end_mission(); var me0: Vector2 = action.here(); var d0: Vector2 = action.street_dir(me0)
+			if "--highway" in OS.get_cmdline_user_args() and area == "corridor" and not city.fwy_lights.is_empty():  # the reel: start on Highway 1 east of Langley, under its lights
+				var want := from_latlon(Vector2(49.105, -122.52), "corridor"); var bd := INF
+				for l in city.fwy_lights:
+					var q: Vector2 = l[0]; var ld: Vector2 = l[1]
+					if q.distance_to(want) < bd and ld.x > 0.3: bd = q.distance_to(want); me0 = q - ld.orthogonal() * -2.6; d0 = ld
+				me0 += d0.orthogonal() * 4.5  # from the shoulder light into the slow lane
+				player.global_position = Vector3(me0.x, 0.3, me0.y)
+				check.call(bd < 3000.0, "the highway reel starts on Highway 1 (%.0f m from the mark)" % bd)
+			var c0: Node3D = action.add_car(me0, d0)
+			c0.global_position = Vector3(me0.x, 0, me0.y); c0.rotation.y = atan2(-d0.x, -d0.y); action.drive_now(c0, 0.0)
 			print("demo drive from ", area); return
 		if not "--crash" in OS.get_cmdline_user_args(): action.D.own_scale = 0.0  # mission flow only: the damage model has its own checks
 		var mi := OS.get_cmdline_user_args().find("--mission")

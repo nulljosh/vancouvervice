@@ -3,6 +3,8 @@ name: Reel
 # Renders never run on Dad's 8 GB iMac (a guarded off-screen render still glitched it on 2026-12-10).
 on:
   workflow_dispatch:
+    inputs:
+      only: { description: "clips to film, space separated (blank: all)", required: false, default: "" }
   push:
     branches: [main]
     paths: ['godot/**', '.github/workflows/reel.yml']
@@ -25,16 +27,19 @@ jobs:
           - { name: 5-crash-gunfire, args: "--demo --crash --hour 21 --rain" }  # night and rain
           - { name: 6-tab-towns, args: "--demo --as Joshua --cross --hour 18.5" }  # sunset into dusk
           - { name: 8-shops-holdup-respray, args: "--demo --shops --hour 17" }  # 4.0: gun store, a 24/7 hold-up, the respray
+          - { name: 9-highway-night, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 20.5", engine: "--quit-after 3600" }  # 2 min east on Highway 1 at dusk: lights and town signs
           - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.name))
         run: |
           curl -sSLO https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_macos.universal.zip
           unzip -q Godot_v$GV-stable_macos.universal.zip
           command -v ffmpeg || brew install ffmpeg
       - name: Record
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.name))
         working-directory: godot
         run: |
           G=../Godot.app/Contents/MacOS/Godot; mkdir -p ../out
@@ -45,4 +50,5 @@ jobs:
           { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(PASS|FAIL)|QA ALL|QA FAILED|BENCH|SCRIPT ERROR|SHADER ERROR|boot ' ${{ matrix.name }}.log | head -150; echo '```'; } >> $GITHUB_STEP_SUMMARY
           grep -E '^FAIL|SCRIPT ERROR|SHADER ERROR' ${{ matrix.name }}.log || true
       - uses: actions/upload-artifact@v4
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.name))
         with: { name: "${{ matrix.name }}", path: out/, retention-days: 14 }
