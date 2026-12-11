@@ -1049,6 +1049,9 @@ func goal() -> Vector2:
 
 func _enter(i: int) -> void:
 	mission.step = i; mission.held = 0.0
+	if main.demo:  # the demo's runner check sees every step, even one that passes inside a single filmed frame
+		var seen: Array = main.get_meta("seen", [])
+		if seen.is_empty() or seen.back() != i: seen.append(i); main.set_meta("seen", seen)
 	var steps: Array = mission.def.steps
 	if i >= steps.size():
 		mission.passed = true; mission.left = -1.0

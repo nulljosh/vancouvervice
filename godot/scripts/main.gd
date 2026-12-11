@@ -1892,13 +1892,14 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 			set_meta("after", 1)
 		1:
 			if ta < 7.0: return
-			var nx := next_hero(); switch_to(nx)
+			if not has_meta("after_nx"): set_meta("after_nx", next_hero()); switch_to(get_meta("after_nx"))
+			if switching: return  # a filmed run flies the camera across: check once it lands
+			var nx: String = get_meta("after_nx")
 			check.call(who == nx and state == "play" and A.mission.get("id", "") == A.next_for(nx), "Tab to %s after the pass starts his job (%s)" % [nx, A.mission.get("id", "none")])
 			set_meta("after", 2)
 		2:
-			if ta < 9.0: return
-			for k in HEROES.size():
-				if who != hero0: switch_to(next_hero())
+			if ta < 9.0 or switching: return
+			if who != hero0: switch_to(next_hero()); return  # one Tab at a time, each landing before the next
 			check.call(A.mission.is_empty() and id in A.done, "Tab back to %s: the other job drops, the pass sticks" % who)
 			A.booked()
 			check.call(state == "play" and A.mission.is_empty() and A.wanted == 0, "BOOKED after the pass: back on the street, no mission")
