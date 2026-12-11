@@ -56,6 +56,13 @@ var _t := 0.0
 var gas := []                  # {at: Vector2 (kerb), out: Vector2, store: Dictionary, pumps: [{node, at: Vector3, back: float}]}
 const PUMP_BACK := 120.0
 var pumps_blown := 0
+## Clothes stores (RAIN CITY THREADS, fictional): up to 4 per town at real clothes POIs. Buy a snapback, or go bare.
+## A new look with 1 or 2 stars and no cruiser within 60 m loses the cops.
+const HATS := [["Navy snapback", "#00205b", 60], ["Green snapback", "#00843d", 60], ["Black snapback", "#1b1c1f", 60], ["Red snapback", "#b3122e", 60], ["White snapback", "#e8e8ea", 60], ["Bare head", "", 0]]
+var threads := []              # door rings (Vector2)
+var wear_open := false
+var dressed := 0
+var _cbtns: Array[Button] = []
 
 func build(pois: Array) -> void:
 	var best = null; var rank := 9; var bd := INF
@@ -84,6 +91,15 @@ func build(pois: Array) -> void:
 		for st in stores: if st.at.distance_to(at) < 150.0: ok = false
 		if ok: stores.append({"at": at, "cool": 0.0, "take": 150 + absi(hash(Vector2i(at.round()))) % 450}); _store(at)
 		if stores.size() >= 10: break
+	var cl := []
+	for p in pois: if p[2] == "clothes": cl.append(Vector2(p[0], p[1]))
+	cl.sort_custom(func(x: Vector2, y: Vector2): return x.length() < y.length())
+	for q: Vector2 in cl:  # nearest the middle first, 250 m apart, clear of the gun store and the 24/7s
+		if threads.size() >= 4: break
+		var at := _kerb(q); var ok := at.distance_to(q) < 40.0 and at.distance_to(gun_at) > 60.0
+		for t in threads: if t.distance_to(at) < 250.0: ok = false
+		for st in stores: if st.at.distance_to(at) < 30.0: ok = false
+		if ok: threads.append(at); _store(at, "THREADS", Color("#c9a0ff"))
 	for e in city.big_kerb:  # gas: a clear 11 x 12 m lot behind the kerb, 500 m apart, clear of the other shops
 		if gas.size() >= 3: break
 		var kp: Vector2 = e[0]; var out: Vector2 = e[1]; var along := out.orthogonal(); var ok := true
@@ -213,12 +229,12 @@ func blast(at: Vector3) -> void:
 		for p in g.pumps:
 			if p.back <= 0.0 and p.at.distance_to(at) < 6.0: _blow(p)
 
-func _store(at: Vector2, word := "24/7") -> void:
+func _store(at: Vector2, word := "24/7", col := Color("#5fd35a")) -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.15
 	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 1, 1, 0.8); tm.material = rm
 	ring.mesh = tm; ring.position = Vector3(at.x, 0.12, at.y); ring.visibility_range_end = 160.0; add_child(ring)
 	var sign := Label3D.new(); sign.font = load("res://assets/Anton.woff2"); sign.font_size = 96; sign.pixel_size = 0.012; sign.text = word
-	sign.modulate = Color("#5fd35a"); sign.outline_size = 18; sign.outline_modulate = Color(0, 0, 0, 0.9); sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.modulate = col; sign.outline_size = 18; sign.outline_modulate = Color(0, 0, 0, 0.9); sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sign.position = Vector3(at.x, 3.6, at.y); sign.visibility_range_end = 200.0; add_child(sign)
 
 ## E in a corner store's doorway: true when it was a store (a hold-up starts, or it says it's cleaned out).
@@ -299,12 +315,19 @@ func _counter() -> void:
 		b.add_theme_font_override("font", main.ui.body); b.add_theme_font_size_override("font_size", 20)
 		for st in ["normal", "pressed", "focus"]: b.add_theme_stylebox_override(st, empty)
 		b.add_theme_stylebox_override("hover", hover); b.pressed.connect(upgrade.bind(i)); b.visible = false; box.add_child(b); _ubtns.append(b)
+	for i in HATS.size():  # the clothes store's rows
+		var b := Button.new(); b.flat = true; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = Control.FOCUS_NONE
+		b.text = "%d    %s    %s" % [i + 1, HATS[i][0], main.ui.dollars(HATS[i][2]) if int(HATS[i][2]) > 0 else "free"]
+		b.add_theme_font_override("font", main.ui.body); b.add_theme_font_size_override("font_size", 20)
+		for st in ["normal", "pressed", "focus"]: b.add_theme_stylebox_override(st, empty)
+		b.add_theme_stylebox_override("hover", hover); b.pressed.connect(dress.bind(i)); b.visible = false; box.add_child(b); _cbtns.append(b)
 	_foot = main.ui._label("", 16, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT); box.add_child(_foot)
 
 ## The panel: the gun counter while open, the hold-up while robbing.
 func _show() -> void:
-	_panel.visible = open or bay_open or not robbing.is_empty()
-	for b in _btns: b.visible = robbing.is_empty() and not bay_open
+	_panel.visible = open or bay_open or wear_open or not robbing.is_empty()
+	for b in _btns: b.visible = robbing.is_empty() and open and not bay_open
+	for b in _cbtns: b.visible = robbing.is_empty() and wear_open and not open
 	for i in _ubtns.size():
 		_ubtns[i].visible = bay_open and robbing.is_empty()
 		if bay_open and action.car:
@@ -312,6 +335,8 @@ func _show() -> void:
 			_ubtns[i].text = "%d    %s%s    %s" % [i + 1, u[3], (" %d" % (lvl + 1)) if int(u[2]) > 1 else "", "fitted" if lvl >= int(u[2]) else main.ui.dollars(int(u[1]) * (lvl + 1))]
 	if bay_open and robbing.is_empty():
 		_title.text = "RESPRAY"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to fit, drive out to leave." if Engine.has_meta("touch") else "1 or 2 fits, drive out to leave."]
+	elif wear_open and not open and robbing.is_empty():
+		_title.text = "RAIN CITY THREADS"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to try one on." if Engine.has_meta("touch") else "1 to 6 to try one on, walk out to leave."]
 	elif not robbing.is_empty():
 		_title.text = "HOLD-UP"; _foot.text = "%s of %s. Stay in the doorway." % [main.ui.dollars(int(rob_cash)), main.ui.dollars(int(robbing.take))]
 	else:
@@ -324,6 +349,8 @@ func tap(p: Vector2) -> bool:
 		if _btns[i].visible and _btns[i].get_global_rect().has_point(p): buy(i); return true
 	for i in _ubtns.size():
 		if _ubtns[i].visible and _ubtns[i].get_global_rect().has_point(p): upgrade(i); return true
+	for i in _cbtns.size():
+		if _cbtns[i].visible and _cbtns[i].get_global_rect().has_point(p): dress(i); return true
 	return _panel.get_global_rect().has_point(p)
 
 ## Buy GOODS[i]: a gun goes in the bag full, armour fills to 100. False when the cash isn't there.
@@ -339,6 +366,21 @@ func buy(i: int) -> bool:
 	main.mark("buy_" + g)
 	if _panel: _show()
 	return true
+
+## Put on HATS[i] at a clothes store. A new look loses 1 or 2 stars when no cruiser is in sight.
+func dress(i: int) -> bool:
+	var h: Array = HATS[i]; var price: int = h[2]
+	if main.cash < price: action._say("THREADS", "%s. You have %s." % [main.ui.dollars(price), main.ui.dollars(main.cash)]); return false
+	main.cash -= price; dressed += 1
+	main.outfits[main.who] = h[1]; main.player.set_hat(h[1])
+	var lost := false
+	if action.wanted > 0 and action.wanted <= 2:
+		lost = true
+		for c in action.cops:
+			if is_instance_valid(c.node) and c.node.global_position.distance_to(main.player.global_position) < 60.0: lost = false
+		if lost: action.wanted = 0; action.wanted_t = 0.0; action.heat = 0
+	action._say(String(h[0]).to_upper(), "New look. The cops lost you." if lost else ("Looking sharp." if price > 0 else "Hat off."))
+	main.mark("clothes"); _show(); return true
 
 ## A fresh coat for car n: fixed, new paint, stars gone. False when broke or a cruiser is watching.
 func respray(n: Node3D) -> bool:
@@ -390,6 +432,9 @@ func _process(dt: float) -> void:
 			action._say("+%s" % main.ui.dollars(d.cash), "Cash"); main.mark("cash")
 	var was := open
 	open = action.car == null and me.distance_to(gun_at) < 1.6
+	var wear_was := wear_open; wear_open = false
+	for t in threads: if action.car == null and me.distance_to(t) < 1.6: wear_open = true
+	if wear_open != wear_was: _show()
 	if open and not was: main.mark("gun_store")
 	if not robbing.is_empty():
 		var at: Vector2 = robbing.at
@@ -425,7 +470,8 @@ func _process(dt: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if main == null or main.state != "play": return
 	if e.is_action_pressed("use") and not e.is_echo() and try_rob(): get_viewport().set_input_as_handled(); return
-	if not (open or bay_open) or not e is InputEventKey or not e.pressed or e.echo: return
+	if not (open or bay_open or wear_open) or not e is InputEventKey or not e.pressed or e.echo: return
 	var k: int = e.physical_keycode - KEY_1
 	if bay_open and k >= 0 and k < UPGRADES.size(): upgrade(k); get_viewport().set_input_as_handled()
 	elif open and k >= 0 and k < GOODS.size(): buy(k); get_viewport().set_input_as_handled()
+	elif wear_open and k >= 0 and k < HATS.size(): dress(k); get_viewport().set_input_as_handled()

@@ -44,6 +44,7 @@ var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
 var cash := 0      # dollars: mission rewards, saved with the game
 var armour := 0.0  # body armour from the gun store: soaks damage before health
 var shops: Node3D  # shops.gd: gun store, respray, cash drops (town maps only)
+var outfits := {}  # hero -> cap colour bought at a clothes store ("" = bare head)
 var garage := {}   # the car kept at a safehouse: {area, kind, paint, engine_lvl, plate, x, z, h}
 var health := 100.0
 var played := 0.0
@@ -241,7 +242,7 @@ func new_game() -> void:
 	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
-	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; armour = 0.0; garage = {}; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
+	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; armour = 0.0; garage = {}; outfits = {}; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
@@ -250,7 +251,7 @@ func continue_game() -> void:
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
-	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0)); garage = s.get("garage", {})
+	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0)); garage = s.get("garage", {}); outfits = s.get("outfits", {})
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = fit_area(s.get("areas", {}).get(h, s.get("area", "downtown")))
@@ -349,6 +350,7 @@ func _become(name: String, keep := true) -> void:
 	who = name
 	var h: Dictionary = HEROES[name]
 	player.wear(load(h.scene), h.anims)
+	if outfits.has(name): player.set_hat(str(outfits[name]))
 	var p: Vector2 = spots[name]
 	player.global_position = Vector3(p.x, 0.2, p.y); player.velocity = Vector3.ZERO; player.stop_fling(); player.face_open(city)
 	player.cam_pivot.global_position = player.global_position + Vector3(0, 1.6, 0)
@@ -404,7 +406,7 @@ func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done, "areas": hero_areas,
-		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to, "armour": armour, "garage": garage}
+		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to, "armour": armour, "garage": garage, "outfits": outfits}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -947,6 +949,23 @@ func _qa_shops(check: Callable) -> void:
 		for i in 130: S._process(1.0)
 		check.call(pa.node.visible and pb.node.visible and pa.back <= 0.0, "the pumps are back after 2 minutes")
 		A.wanted = 0; A.heat = 0; A.wanted_t = 0.0
+	# clothes: a cap per hero, saved; a new look loses 2 stars with no cruiser near
+	check.call(S.threads.size() >= 2, "RAIN CITY THREADS clothes stores: %d" % S.threads.size())
+	if not S.threads.is_empty():
+		var ct: Vector2 = S.threads[0]
+		player.global_position = Vector3(ct.x, p0.y, ct.y); cash = 100; A.wanted = 2; S._process(0.05)
+		check.call(S.wear_open and S._cbtns[0].visible and not S._btns[0].visible, "in a THREADS doorway the cap rows show")
+		var cops0: Array = A.cops.duplicate(); A.cops.clear()
+		S.dress(3)
+		var hats: Array = player.model.find_children("Hat", "", true, false)
+		check.call(cash == 40 and A.wanted == 0 and str(outfits.get(who, "")) == "#b3122e" and hats.size() == 1, "buy the red snapback: $60, it's on, the cops lost you")
+		A.cops = cops0; S.dress(5)
+		check.call(player.model.find_children("Hat", "", true, false).is_empty() and str(outfits.get(who, "x")) == "", "bare head: the cap comes off")
+		cash = 60; S.dress(0); save_game()
+		var sv2 = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+		check.call(typeof(sv2) == TYPE_DICTIONARY and str(sv2.get("outfits", {}).get(who, "")) == "#00205b", "the cap is in the save")
+		outfits.erase(who); A.wanted = 0; A.heat = 0
+		player.set_hat(String(HEROES[who].anims.get("hat", "")))
 	player.global_position = Vector3(S.gun_at.x, p0.y, S.gun_at.y); cash = 500; S._process(0.05)
 	S._btns[1].pressed.emit()
 	check.call(cash == 0 and A.owned.has("shotgun"), "the counter's rows are buttons: a tap buys the shotgun")
@@ -1195,7 +1214,14 @@ func _shops_demo(dt: float, check: Callable) -> void:
 	if not g.is_empty() and t > ts + 8.5 and beat.call(12):
 		A.auto.erase("shoot"); A.auto.erase("aim")
 		check.call(S.pumps_blown >= int(get_meta("pb0", 0)) + 2, "shot a gas pump: both pumps went up")
-	if t > 60.0 or (has_meta("sprayed") and t > ts + (13.0 if not g.is_empty() else 4.0)):
+	if not S.threads.is_empty() and t > ts + 10.0 and beat.call(13):  # then a new cap at RAIN CITY THREADS
+		var ct: Vector2 = S.threads[0]; var from: Vector2 = ct + (city.open_spot(ct) - ct).normalized() * 3.0
+		player.global_position = Vector3(from.x, 0.3, from.y); face.call(ct, from); mark("threads")
+	if not S.threads.is_empty() and t > ts + 11.5 and beat.call(14): player.global_position = Vector3(S.threads[0].x, 0.3, S.threads[0].y)
+	if not S.threads.is_empty() and t > ts + 13.0 and beat.call(15):
+		cash = maxi(cash, 60); S.dress(3)
+		check.call(str(outfits.get(who, "")) == "#b3122e" and not player.model.find_children("Hat", "", true, false).is_empty(), "bought a red snapback at THREADS")
+	if t > 70.0 or (has_meta("sprayed") and t > ts + (17.0 if not g.is_empty() else 4.0)):
 		check.call(has_meta("sprayed"), "the respray happened")
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 
@@ -1390,13 +1416,13 @@ func _carry(out: Dictionary, live := true) -> void:
 		hero_areas[who] = area
 	out["spots"] = {}; for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	out["areas"] = hero_areas.duplicate()
-	out["clock"] = clock; out["rain"] = rain; out["rain_to"] = rain_to; out["wx_t"] = _wx_t; out["hour_set"] = has_meta("hour_set"); out["garage"] = garage
+	out["clock"] = clock; out["rain"] = rain; out["rain_to"] = rain_to; out["wx_t"] = _wx_t; out["hour_set"] = has_meta("hour_set"); out["garage"] = garage; out["outfits"] = outfits
 	if out.get("fresh", false): return  # a new game starts with nothing
 	if not live: out["guns"] = carry_guns.duplicate(); out["weapon"] = carry_weapon  # resuming a save: its guns (maybe none), never the title screen's
 	elif action: out["guns"] = action.owned.duplicate(); out["weapon"] = action.weapon
 
 func _uncarry() -> void:
-	spots.clear(); hero_areas.clear(); garage = handoff.get("garage", {})
+	spots.clear(); hero_areas.clear(); garage = handoff.get("garage", {}); outfits = handoff.get("outfits", {})
 	for h in HEROES:
 		hero_areas[h] = handoff.get("areas", {}).get(h, area)
 		var s = handoff.get("spots", {}).get(h)

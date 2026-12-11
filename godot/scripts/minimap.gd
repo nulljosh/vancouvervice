@@ -285,6 +285,8 @@ func _draw() -> void:
 		_icon(_to_screen(main.shops.gun_at, here), Color("#ff8a3b"), "G")
 		_icon(_to_screen(main.shops.spray_at, here), Color("#5ab4ff"), "R")
 		for h in main.shops.homes: _icon(_to_screen(h.at, here), Color.WHITE, "H")
+		for t in main.shops.threads:
+			if full or t.distance_to(here) < 600.0: _icon(_to_screen(t, here), Color("#c9a0ff"), "C")
 		for st in main.shops.stores:
 			if full or st.at.distance_to(here) < 600.0: _icon(_to_screen(st.at, here), (Color("#ffd23f") if st.get("gas", false) else Color("#5fd35a")) if st.cool <= A.clock else Color("#6b7075"), "$")
 	for c in A.cops:

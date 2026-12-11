@@ -124,6 +124,11 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 	if map.has("hat"): _hat(Color(map.hat))
 	lift = 0.0; _ground_feet(1.0)
 
+## Swap the cap: a colour string puts that snapback on, "" takes it off (the clothes store, main.outfits).
+func set_hat(col: String) -> void:
+	for h in model.find_children("Hat", "", true, false): h.get_parent().queue_free(); h.name = "Old"
+	if col != "": _hat(Color(col))
+
 ## A pistol in the right hand: a dark slide and grip on a bone attachment.
 func _gun() -> void:
 	if not skel: return
