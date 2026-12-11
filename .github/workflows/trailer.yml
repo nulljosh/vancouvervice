@@ -3,6 +3,8 @@ name: Trailer footage
 # Run by hand (gh workflow run trailer.yml), then: gh run download <id> -D footage && python3 tools/make_trailer.py footage
 on:
   workflow_dispatch:
+    inputs:
+      only: { description: "takes to film, space separated (blank: all)", required: false, default: "" }
 concurrency: { group: trailer, cancel-in-progress: false }
 jobs:
   take:
@@ -18,16 +20,18 @@ jobs:
           - { name: Brian, args: "--demo --as Brian --nohud --cine --rain" }              # Dad's job in the rain
           - { name: Ben, args: "--demo --as Ben --nohud --cine --hour 18.8" }             # sunset into dusk
           - { name: crash, args: "--demo --crash --nohud --cine --hour 21 --rain" }       # night and rain
-          - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 22" } # a 4-star chase at night
+          - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 19.6" } # a 4-star chase at dusk (22:00 read too dark)
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
       - name: Install Godot
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.name))
         run: |
           curl -sSLO https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_macos.universal.zip
           unzip -q Godot_v$GV-stable_macos.universal.zip
           command -v ffmpeg || brew install ffmpeg
       - name: Record
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.name))
         working-directory: godot
         run: |
           G=../Godot.app/Contents/MacOS/Godot; mkdir -p ../out
@@ -37,4 +41,5 @@ jobs:
           ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 16 -c:a aac -b:a 192k -movflags +faststart ${{ matrix.name }}.mp4 && rm -f ${{ matrix.name }}.avi
           grep -E '^MARK|^FAIL|SCRIPT ERROR|SHADER ERROR' ${{ matrix.name }}.log | head -40 || true
       - uses: actions/upload-artifact@v4
+        if: inputs.only == '' || contains(format(' {0} ', inputs.only), format(' {0} ', matrix.name))
         with: { name: "${{ matrix.name }}", path: "out/${{ matrix.name }}.*", retention-days: 14 }

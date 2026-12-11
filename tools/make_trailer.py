@@ -32,7 +32,7 @@ ACT3 = [("police", "police", 0, 2.0, 1, ""), ("police", "shot_at", 0, -0.5, 1, "
         ("Joshua", "step_chase", 0, 1.0, 1, ""), ("Joshua", "ram", 0, -0.8, 1, ""), ("Brian", "ram", 0, -0.8, 1, ""),
         ("crash", "crash", 0, -0.8, 1, ""), ("crash", "boom", 0, -0.4, 1.5, ""), ("Joshua", "kill_thief", 0, -1.2, 1, ""),
         ("police", "shot_at", 3, -0.5, 1, ""), ("Brian", "kill_thief", 0, -1.2, 1, ""), ("police", "canucked", 0, -0.6, 1.5, ""),
-        ("crash", "boom", 1, -0.4, 1, ""), ("police", "crash", 0, -0.6, 1, ""), ("Joshua", "passed", 0, 0.3, 1.5, ""),
+        ("crash", "boom", 1, -0.4, 1, ""), ("police", "crash", 0, -0.6, 1, ""), ("Joshua", "passed", 0, -3.0, 1.5, ""),
         ("Ben", "passed", 0, 0.3, 1, ""), ("Brian", "passed", 0, 0.3, 1, "")]
 
 def sh(*a): subprocess.run(a, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)

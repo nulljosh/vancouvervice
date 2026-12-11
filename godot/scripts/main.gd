@@ -128,17 +128,17 @@ func _sky() -> void:
 var clock := 13.0
 const DAY_MIN := 24.0  # real minutes per game day
 const DAY_KEYS := [  # hour, sky top, horizon, cloud light, cloud shade, fog, sun colour, sun energy, ambient, night
-	[0.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.38, 0.58, 1.0],
-	[5.0, "#16233f", "#3d4664", "#4f5670", "#1c2233", "#2a3450", "#b4c0ff", 0.38, 0.6, 0.9],
+	[0.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.45, 0.72, 1.0],
+	[5.0, "#16233f", "#3d4664", "#4f5670", "#1c2233", "#2a3450", "#b4c0ff", 0.45, 0.74, 0.9],
 	[5.9, "#2c3f6c", "#8a6f78", "#97858e", "#3a4058", "#5d6a8c", "#ffc8a0", 0.06, 0.68, 0.6],  # sun takes over from the moon
 	[6.5, "#4a6aa0", "#f2a070", "#ffd0b8", "#6f7a99", "#9fb0cc", "#ffc8a0", 1.2, 0.8, 0.3],
 	[8.5, "#2f62a3", "#c4d4e4", "#fdfcf8", "#9aa6b8", "#c4d4e4", "#fff2e2", 2.0, 1.1, 0.0],
 	[17.0, "#2f62a3", "#c4d4e4", "#fdfcf8", "#9aa6b8", "#c4d4e4", "#fff2e2", 2.0, 1.1, 0.0],
 	[19.0, "#5a6fa8", "#f39a63", "#ffd9c9", "#6f7a99", "#9fb0cc", "#ffe0c4", 1.5, 0.85, 0.3],
 	[20.0, "#2f3d6e", "#a0707a", "#a8889a", "#3c4260", "#59668a", "#ffc8a8", 0.06, 0.66, 0.65],  # the moon takes over from the sun
-	[20.5, "#1f2c55", "#5a5e86", "#6a6f8a", "#2a3044", "#3a4666", "#b8c4ff", 0.38, 0.62, 0.8],
-	[22.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.38, 0.58, 1.0],
-	[24.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.38, 0.58, 1.0]]
+	[20.5, "#1f2c55", "#5a5e86", "#6a6f8a", "#2a3044", "#3a4666", "#b8c4ff", 0.45, 0.74, 0.8],
+	[22.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.45, 0.72, 1.0],
+	[24.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.45, 0.72, 1.0]]
 var night := 0.0
 var _sky_t := 0.0
 ## Weather. `rain` 0 dry .. 1 pouring, easing toward `rain_to`; every 3 game hours the forecast changes, and in
@@ -182,7 +182,7 @@ func _daylight(h: float) -> void:
 	m.set_shader_parameter("cloud_light", c.call(3)); m.set_shader_parameter("cloud_shade", c.call(4))
 	night = f.call(9); m.set_shader_parameter("stars", smoothstep(0.6, 1.0, night))
 	env.fog_light_color = c.call(5); env.fog_density = 1.4 / settings.view
-	env.ambient_light_energy = f.call(8); env.tonemap_exposure = lerpf(0.78, 0.95, night)
+	env.ambient_light_energy = f.call(8); env.tonemap_exposure = lerpf(0.78, 1.02, night)
 	env.ambient_light_color = Color("#c9ccd0").lerp(Color("#8796bb"), night)  # moonlit streets read blue, not black
 	sun.light_color = c.call(6); sun.light_energy = f.call(7)
 	# The sun crosses east to west, never quite flat (or shadows run for blocks); the moon does the same at night.
