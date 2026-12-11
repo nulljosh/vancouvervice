@@ -281,6 +281,9 @@ func _draw() -> void:
 	for t in A.mission.get("thieves", []):
 		if t is Dictionary and not t.get("dead", false) and is_instance_valid(t.get("node")):
 			_dot(_to_screen(Vector2(t.node.global_position.x, t.node.global_position.z), here), Color("#ff3b30"), 5.0)
+	if main.shops:  # the gun store (orange G) and the respray (blue R)
+		_icon(_to_screen(main.shops.gun_at, here), Color("#ff8a3b"), "G")
+		_icon(_to_screen(main.shops.spray_at, here), Color("#5ab4ff"), "R")
 	for c in A.cops:
 		var on := fmod(_blink, 0.5) < 0.25
 		_dot(_to_screen(Vector2(c.node.global_position.x, c.node.global_position.z), here), Color("#ff3b30") if on else Color("#2a6bff"), 5.0)
@@ -332,6 +335,11 @@ func _mission_card() -> void:
 func _wrap_h(f: Font, text: String, fs: int, width: float) -> float:
 	if text == "": return float(fs)
 	return f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, width, fs).y
+
+func _icon(p: Vector2, col: Color, letter: String) -> void:
+	draw_rect(Rect2(p - Vector2(9, 9), Vector2(18, 18)), Color(0, 0, 0, 0.85)); draw_rect(Rect2(p - Vector2(7.5, 7.5), Vector2(15, 15)), col)
+	var f: Font = main.ui.display; var w := f.get_string_size(letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	draw_string(f, p + Vector2(-w * 0.5, 5.5), letter, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(0.05, 0.05, 0.06))
 
 func _dot(p: Vector2, col: Color, r: float) -> void:
 	draw_circle(p, r + 1.5, Color(0, 0, 0, 0.85)); draw_circle(p, r, col)

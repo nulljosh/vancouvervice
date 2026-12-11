@@ -72,7 +72,7 @@ func dent(n: Node3D, at: Vector3, push: Vector3, depth: float) -> float:
 	for node in n.find_children("*", "MeshInstance3D", true, false):
 		var m := node as MeshInstance3D
 		if m.mesh == null or not m.mesh is ArrayMesh: continue
-		if not m.has_meta("own"): m.mesh = m.mesh.duplicate(); m.set_meta("own", true)
+		if not m.has_meta("own"): m.set_meta("orig", m.mesh); m.mesh = m.mesh.duplicate(); m.set_meta("own", true)  # orig: the respray puts it back
 		var mesh: ArrayMesh = m.mesh
 		var sc: float = m.global_transform.basis.get_scale().x
 		var inv := m.global_transform.affine_inverse()

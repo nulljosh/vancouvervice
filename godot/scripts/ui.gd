@@ -85,6 +85,7 @@ var cross: Label
 var money: Label
 var ammo: Label  # gun and rounds, small, under the money
 var hp_bg: ColorRect
+var ar: ColorRect  # body armour, a thin blue bar over health
 var hp: ColorRect
 var st_bg: ColorRect
 var st: ColorRect  # stamina, under health
@@ -118,6 +119,7 @@ func _ready() -> void:
 	hp_bg = ColorRect.new(); hp_bg.color = Color(0, 0, 0, 0.6); hp_bg.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
 	hp_bg.offset_left = 22; hp_bg.offset_right = 242; hp_bg.offset_top = -27; hp_bg.offset_bottom = -19; hp_bg.visible = false; add_child(hp_bg)
 	hp = ColorRect.new(); hp.color = Color("#5fd35a"); hp.position = Vector2(1, 1); hp.size = Vector2(218, 6); hp_bg.add_child(hp)
+	ar = ColorRect.new(); ar.color = Color("#5ab4ff"); ar.position = Vector2(0, -6); ar.size = Vector2(0, 4); hp_bg.add_child(ar)
 	st_bg = ColorRect.new(); st_bg.color = Color(0, 0, 0, 0.6); st_bg.position = Vector2(0, 10); st_bg.size = Vector2(220, 5); hp_bg.add_child(st_bg)
 	st = ColorRect.new(); st.color = Color("#f2c94c"); st.position = Vector2(1, 1); st.size = Vector2(218, 3); st_bg.add_child(st)
 	goal = _label("", 21, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
@@ -155,6 +157,9 @@ func set_car(body: float, eng: float) -> void:
 ## Health bar under the radar: green, red when low.
 func set_health(f: float) -> void:
 	hp.size.x = 218.0 * clampf(f, 0.0, 1.0); hp.color = Color("#5fd35a") if f > 0.3 else Color("#ff3b30")
+
+func set_armour(f: float) -> void:
+	ar.size.x = 220.0 * clampf(f, 0.0, 1.0); ar.visible = f > 0.0
 
 ## Money the way the HUD shows it: $1,234.
 func dollars(n: int) -> String:

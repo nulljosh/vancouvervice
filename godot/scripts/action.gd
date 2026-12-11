@@ -332,6 +332,7 @@ func kill(p: Dictionary, from: Vector3, fling := Vector3.ZERO) -> void:
 	if p.dead: return
 	p.dead = true; p.t = 0.0; kills += 1; main.mark("kill_" + p.role if p.role != "" else "kill")
 	var n: Node3D = p.node
+	if main.shops: main.shops.drop(Vector2(n.global_position.x, n.global_position.z) + Vector2(randf_range(-0.6, 0.6), randf_range(-0.6, 0.6)), randi_range(10, 60))
 	if fling.length() > 4.0: _fly(n, fling)
 	var ap: AnimationPlayer = p.anim
 	var away := (n.global_position - from); away.y = 0
@@ -378,6 +379,7 @@ func _eject(sp: float, at: Vector3) -> bool:
 ## Health: cruisers that ram you hurt; at zero you're CANUCKED and wake up at VGH, $100 lighter, no stars.
 const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -123.1233
 func hurt(n: float) -> void:
+	var soak := minf(main.armour, n); main.armour -= soak; n -= soak  # body armour takes it first
 	main.health = maxf(0.0, main.health - n)
 	if main.health > 0.0 or dying: return
 	_die()
@@ -440,7 +442,7 @@ func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	if car: use()
 	var h := hero(); var spot: Vector2 = city.open_spot(where)
 	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO; h.stop_fling()
-	main.health = 100.0; main.cash = maxi(0, main.cash - fee); wanted = 0
+	main.health = 100.0; main.armour = 0.0; main.cash = maxi(0, main.cash - fee); wanted = 0
 	for c in cops: c.node.queue_free()
 	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
 	_say(title, sub)

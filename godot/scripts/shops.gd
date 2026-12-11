@@ -1,0 +1,177 @@
+extends Node3D
+## Money and shops (4.0). Every town map has a gun store and a respray, and bodies drop a little cash.
+## The gun store (a made-up chain) stands where the map has a real one, else a pawn shop, else a shopfront near the middle of town;
+## its door ring sits on the sidewalk in front. Stand in the ring on foot and the counter opens: 1 to 6 buy,
+## step out and it closes. The respray is a paint bay on a street nearby: sit in it in a car for a second and
+## $100 buys new paint, a fixed car and no stars, unless a cruiser is close enough to watch you go in.
+
+const GOODS := [["smg", 300], ["shotgun", 500], ["rifle", 1000], ["sniper", 1500], ["launcher", 3000], ["armour", 250]]
+const SPRAY := 100
+const PAINTS := ["#b3122e", "#0f3d8c", "#e8e8ea", "#1b1c1f", "#2f6f4e", "#c9a227", "#5b2a6e", "#7f8c99"]
+
+var main: Node
+var action: Node
+var city: Node
+var gun_at := Vector2.INF      # the gun store's door ring, on the sidewalk
+var gun_name := ""
+var spray_at := Vector2.INF    # the middle of the respray bay, on the road
+var spray_dir := Vector2.RIGHT
+var open := false              # the gun counter is open
+var drops := []                # cash on the ground: {at: Vector2, cash: int, node: Label3D, t: float}
+var sprays := 0
+var bought := 0
+var picked := 0
+var _bay_t := 0.0              # seconds the car has sat in the bay
+var _bay_done := false         # one respray per visit: drive out to use it again
+var _panel: PanelContainer
+var _list: Label
+var _t := 0.0
+
+func build(pois: Array) -> void:
+	var best = null; var rank := 9; var bd := INF
+	for p in pois:  # a real gun store, then a pawn shop, then any shop; the one nearest the middle of town
+		var r: int = {"guns": 0, "pawn": 1, "shop": 2}.get(p[2], 9)
+		var d := Vector2(p[0], p[1]).length()
+		if r < rank or (r == rank and d < bd): rank = r; bd = d; best = p
+	var c0: Vector2 = Vector2(best[0], best[1]) if best != null and rank < 9 else city.open_spot(Vector2.ZERO)
+	gun_name = "HOLLOW POINT ARMS"  # at a real gun or pawn shop's spot, never under a real business's name
+	gun_at = _kerb(c0)
+	var pick := Vector2.INF; var pd := INF
+	for q: Vector2 in city.road_points_near(gun_at, 450.0):  # the respray: a street spot 120 to 450 m off, closest to 220 m
+		var d := absf(q.distance_to(gun_at) - 220.0)
+		if q.distance_to(gun_at) > 120.0 and d < pd and not city.blocked(q): pd = d; pick = q
+	if pick == Vector2.INF: pick = city.open_spot(gun_at + Vector2(200, 0))
+	spray_at = pick; spray_dir = city.drive_dir(pick)
+	if spray_dir == Vector2.ZERO: spray_dir = Vector2.RIGHT
+	_gun_store(); _bay(); _counter()
+	print("shops: ", gun_name, " at ", gun_at.round(), ", respray at ", spray_at.round())
+
+func _kerb(p: Vector2) -> Vector2:
+	var best := p; var bd := INF
+	for q in city.kerb_pts:
+		var d: float = q.distance_squared_to(p)
+		if d < bd and not city.blocked(q): bd = d; best = q
+	return best
+
+func _gun_store() -> void:
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.05; tm.outer_radius = 1.25
+	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color("#ff8a3b"); tm.material = rm
+	ring.mesh = tm; ring.position = Vector3(gun_at.x, 0.12, gun_at.y); add_child(ring)
+	var font: Font = load("res://assets/Anton.woff2")
+	var sign := Label3D.new(); sign.font = font; sign.font_size = 120; sign.pixel_size = 0.012; sign.text = "GUNS"
+	sign.modulate = Color("#ff3b30"); sign.outline_size = 22; sign.outline_modulate = Color(0, 0, 0, 0.9)
+	sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y; sign.position = Vector3(gun_at.x, 4.2, gun_at.y); add_child(sign)
+	var sub := Label3D.new(); sub.font = font; sub.font_size = 56; sub.pixel_size = 0.012; sub.text = gun_name
+	sub.outline_size = 14; sub.outline_modulate = Color(0, 0, 0, 0.9); sub.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sub.position = Vector3(gun_at.x, 3.3, gun_at.y); add_child(sub)
+	for l in [sign, sub]: l.visibility_range_end = 220.0
+
+## The respray bay: two pillars and a beam across the lane, a sign on the beam, a blue pad on the road.
+func _bay() -> void:
+	var root := Node3D.new(); root.position = Vector3(spray_at.x, 0, spray_at.y); root.rotation.y = atan2(-spray_dir.x, -spray_dir.y); add_child(root)
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color("#2b3a4a"); steel.metallic = 0.5; steel.roughness = 0.4
+	for x in [-3.6, 3.6]:
+		var p := MeshInstance3D.new(); var b := BoxMesh.new(); b.size = Vector3(0.35, 4.6, 0.35); b.material = steel; p.mesh = b; p.position = Vector3(x, 2.3, 0); root.add_child(p)
+	var beam := MeshInstance3D.new(); var bb := BoxMesh.new(); bb.size = Vector3(7.6, 0.9, 0.4); bb.material = steel; beam.mesh = bb; beam.position = Vector3(0, 4.6, 0); root.add_child(beam)
+	var pad := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(6.8, 7.0)
+	var padm := StandardMaterial3D.new(); padm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; padm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	padm.albedo_color = Color(0.35, 0.7, 1.0, 0.28); pm.material = padm; pad.mesh = pm; pad.position = Vector3(0, 0.06, 0); root.add_child(pad)
+	for side in [1.0, -1.0]:  # the sign reads from both ways down the street
+		var l := Label3D.new(); l.font = load("res://assets/Anton.woff2"); l.font_size = 72; l.pixel_size = 0.012; l.text = "RESPRAY  $%d" % SPRAY
+		l.modulate = Color("#5ab4ff"); l.outline_size = 12; l.outline_modulate = Color(0, 0, 0, 0.9); l.position = Vector3(0, 4.6, 0.22 * side)
+		l.rotation.y = 0.0 if side > 0 else PI; l.visibility_range_end = 260.0; root.add_child(l)
+
+func _counter() -> void:
+	var layer := CanvasLayer.new(); layer.layer = 4; add_child(layer)
+	_panel = PanelContainer.new(); _panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); _panel.offset_top = -330; _panel.offset_bottom = -120
+	_panel.offset_left = -230; _panel.offset_right = 230; _panel.visible = false
+	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.045, 0.06, 0.9); sb.border_color = Color("#ff3b30"); sb.border_width_left = 4; sb.content_margin_left = 22; sb.content_margin_right = 18; sb.content_margin_top = 14; sb.content_margin_bottom = 14
+	_panel.add_theme_stylebox_override("panel", sb); layer.add_child(_panel)
+	_list = main.ui._label("", 19, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _panel.add_child(_list)
+
+func _menu() -> String:
+	var s := "%s\n" % gun_name
+	for i in GOODS.size():
+		var g: String = GOODS[i][0]
+		s += "\n%d   %s   %s" % [i + 1, ("Body armour" if g == "armour" else action.WEAPONS[g].name), main.ui.dollars(GOODS[i][1])]
+	return s + "\n\nYou have %s. Walk out to leave." % main.ui.dollars(main.cash)
+
+## Buy GOODS[i]: a gun goes in the bag full, armour fills to 100. False when the cash isn't there.
+func buy(i: int) -> bool:
+	var g: String = GOODS[i][0]; var price: int = GOODS[i][1]
+	var what: String = "BODY ARMOUR" if g == "armour" else String(action.WEAPONS[g].name).to_upper()
+	if main.cash < price: action._say(what, "%s. You have %s." % [main.ui.dollars(price), main.ui.dollars(main.cash)]); return false
+	main.cash -= price; bought += 1
+	if g == "armour": main.armour = 100.0
+	else: action.give_weapon(g)
+	action._say(what, "Yours. -%s" % main.ui.dollars(price))
+	action.pick_snd.global_position = Vector3(gun_at.x, 1, gun_at.y); action.pick_snd.play()
+	main.mark("buy_" + g)
+	if _list: _list.text = _menu()
+	return true
+
+## A fresh coat for car n: fixed, new paint, stars gone. False when broke or a cruiser is watching.
+func respray(n: Node3D) -> bool:
+	if main.cash < SPRAY: action._say("RESPRAY", "%s. You have %s." % [main.ui.dollars(SPRAY), main.ui.dollars(main.cash)]); return false
+	for c in action.cops:
+		if is_instance_valid(c.node) and c.node.global_position.distance_to(n.global_position) < 60.0:
+			action._say("RESPRAY", "Not with a cruiser watching."); return false
+	main.cash -= SPRAY; sprays += 1
+	action.wanted = 0; action.wanted_t = 0.0; action.heat = 0
+	n.set_meta("hp", 100.0); n.set_meta("engine", 100.0); action.D.burning.erase(n)
+	for k in ["smoke", "fire", "fuse"]:
+		if n.has_meta(k):
+			var v = n.get_meta(k)
+			if v is Node and is_instance_valid(v): (v as Node).queue_free()
+			n.remove_meta(k)
+	for m in n.find_children("*", "MeshInstance3D", true, false):  # dents out, scuffs off
+		if m.has_meta("orig"): m.mesh = m.get_meta("orig"); m.remove_meta("orig"); m.remove_meta("own")
+		for s in m.mesh.get_surface_count():
+			if m.has_meta("paint_%d" % s): m.remove_meta("paint_%d" % s)
+			if s < m.get_surface_override_material_count(): m.set_surface_override_material(s, null)
+	if n.get_meta("kind", "sedan") == "sedan":
+		var col := Color(PAINTS[(sprays * 3 + int(main.played)) % PAINTS.size()])
+		action.paint(n, col); n.set_meta("paint", col.to_html(false))
+	action._say("RESPRAY", "New paint, no stars. -%s" % main.ui.dollars(SPRAY))
+	action.pick_snd.global_position = n.global_position; action.pick_snd.play()
+	main.mark("respray")
+	return true
+
+## Cash where a body fell. It sits there for 90 s.
+func drop(at: Vector2, amount: int) -> void:
+	var l := Label3D.new(); l.font = load("res://assets/Anton.woff2"); l.font_size = 64; l.pixel_size = 0.01; l.text = "$"
+	l.modulate = Color("#5fd35a"); l.outline_size = 12; l.outline_modulate = Color(0, 0, 0, 0.8); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	l.position = Vector3(at.x, 0.6, at.y); add_child(l)
+	drops.append({"at": at, "cash": amount, "node": l, "t": 0.0})
+
+func _process(dt: float) -> void:
+	_t += dt
+	for d in drops.duplicate():
+		d.t += dt; d.node.position.y = 0.6 + sin(_t * 3.0 + d.at.x) * 0.08
+		if d.t > 90.0: d.node.queue_free(); drops.erase(d)
+	if main == null or main.state != "play" or main.player == null:
+		if _panel: _panel.visible = false
+		open = false; return
+	var me: Vector2 = action.here()
+	var reach := 2.6 if action.car else 1.5
+	for d in drops.duplicate():
+		if me.distance_to(d.at) < reach:
+			main.cash += d.cash; picked += 1; d.node.queue_free(); drops.erase(d)
+			action._say("+%s" % main.ui.dollars(d.cash), "Cash"); main.mark("cash")
+	var was := open
+	open = action.car == null and me.distance_to(gun_at) < 1.6
+	if open and not was: main.mark("gun_store"); _list.text = _menu()
+	_panel.visible = open
+	var c: Node3D = action.car
+	var in_bay := c != null and Vector2(c.global_position.x, c.global_position.z).distance_to(spray_at) < 3.4
+	if not in_bay:
+		_bay_t = 0.0
+		if c == null or Vector2(c.global_position.x, c.global_position.z).distance_to(spray_at) > 9.0: _bay_done = false
+	elif not _bay_done and absf(action.car_v) < 3.0:
+		_bay_t += dt
+		if _bay_t > 1.0: _bay_done = true; respray(c)
+
+func _unhandled_input(e: InputEvent) -> void:
+	if not open or not e is InputEventKey or not e.pressed or e.echo: return
+	var k: int = e.physical_keycode - KEY_1
+	if k >= 0 and k < GOODS.size(): buy(k); get_viewport().set_input_as_handled()

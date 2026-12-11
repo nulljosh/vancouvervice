@@ -2,6 +2,12 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## Unreleased
+New: Hollow Point Arms, a gun store in every town (orange G on the map). Stand in its doorway: 1 to 6 buy an SMG, shotgun, rifle, sniper, launcher or body armour.
+New: body armour. A blue bar over your health soaks hits until it runs out.
+New: a respray in every town (blue R). Sit in its bay for a second: $100 fixes the car, repaints it and clears your stars, unless a cruiser is watching.
+New: people drop a little cash when they go down. Walk over it.
+
 ## 3.0.0: A living city
 New: 6 more kinds of people on the street, 8 in all: a businessman in a suit, a guy in a bomber jacket, an older woman in a long puffer coat, a jogger, a construction worker in a hi-vis vest and a teenager in a cream sweater.
 New: day and night. A full day passes in 24 minutes: the sun crosses the sky, evening turns orange and then dark, stars come out, street lamps light up and windows glow across the city.

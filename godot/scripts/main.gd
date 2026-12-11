@@ -42,6 +42,8 @@ const QUALITY := [{"scale": 0.67, "aa": 1, "shadows": false, "view": 1000.0}, {"
 var map: Control   # radar + big map (minimap.gd)
 var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
 var cash := 0      # dollars: mission rewards, saved with the game
+var armour := 0.0  # body armour from the gun store: soaks damage before health
+var shops: Node3D  # shops.gd: gun store, respray, cash drops (town maps only)
 var health := 100.0
 var played := 0.0
 var drone_t := 0.0
@@ -98,6 +100,8 @@ func _ready() -> void:
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
 	print("boot action ", Time.get_ticks_msec() - t0, " ms")
 	loot = preload("res://scripts/loot.gd").new(); loot.main = self; loot.action = action; add_child(loot); loot.build(city)
+	if area != "corridor":
+		shops = preload("res://scripts/shops.gd").new(); shops.main = self; shops.action = action; shops.city = city; add_child(shops); shops.build(map_data.get("pois", []))
 	print("boot loot ", Time.get_ticks_msec() - t0, " ms")
 	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self)
 	print("boot map ", Time.get_ticks_msec() - t0, " ms")
@@ -236,7 +240,7 @@ func new_game() -> void:
 	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
-	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
+	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; armour = 0.0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
@@ -245,7 +249,7 @@ func continue_game() -> void:
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
-	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0
+	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0))
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = fit_area(s.get("areas", {}).get(h, s.get("area", "downtown")))
@@ -399,7 +403,7 @@ func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done, "areas": hero_areas,
-		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to}
+		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to, "armour": armour}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -558,7 +562,7 @@ func _process(dt: float) -> void:
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
 		ui.money.text = ui.dollars(cash)
-		ui.ammo.text = "" if action.car else ("%s  RELOADING" % action.WEAPONS[action.weapon].name.to_upper() if action.reload_t > 0.0 else "%s  %d / %d" % [action.WEAPONS[action.weapon].name.to_upper(), action.ammo, action.mag()]); ui.set_health(health / 100.0)
+		ui.ammo.text = "" if action.car else ("%s  RELOADING" % action.WEAPONS[action.weapon].name.to_upper() if action.reload_t > 0.0 else "%s  %d / %d" % [action.WEAPONS[action.weapon].name.to_upper(), action.ammo, action.mag()]); ui.set_health(health / 100.0); ui.set_armour(armour / 100.0)
 		if action.car: ui.set_car(action.D.hp(action.car) / 100.0, action.D.engine(action.car) / 100.0)
 		else: ui.set_stamina(player.stamina / 100.0, player.winded)
 		if ui.fps.visible: ui.fps.text = "%d FPS" % Engine.get_frames_per_second()
@@ -756,6 +760,7 @@ func _qa(dt: float) -> void:
 		_qa_runner(check)
 		_qa_traffic(check)
 		_qa_signals(check)
+		_qa_shops(check)
 		_qa_solid(check)
 		_qa_damage(check)
 		_qa_police(check)
@@ -872,6 +877,42 @@ func _qa_signals(check: Callable) -> void:
 	for i in 300: T._step(c, 1.0 / 30.0)
 	check.call(not (c.a == pick[0] and c.b == pick[1]), "and drives on when it turns green")
 	A.clock = c0; T.clear()
+
+## 4.0: the gun store sells guns and armour for cash, armour soaks hits, the respray fixes and repaints a car and
+## clears stars for $100 (not when broke), and a body's cash goes in your pocket when you walk over it.
+func _qa_shops(check: Callable) -> void:
+	var A: Node3D = action; var S: Node3D = shops
+	check.call(S != null and S.gun_at.is_finite() and S.spray_at.is_finite() and not city.blocked(S.gun_at) and S.gun_at.distance_to(S.spray_at) > 100.0,
+		"a gun store (%s) on the sidewalk and a respray %.0f m away" % [S.gun_name, S.gun_at.distance_to(S.spray_at)])
+	var c0 := cash; var p0 := player.global_position; var w0: Dictionary = A.owned.duplicate()
+	cash = 100
+	check.call(not S.buy(0) and cash == 100 and not A.owned.has("smg"), "the counter wants cash: no SMG for $100")
+	cash = 2000; armour = 0.0
+	var ok: bool = S.buy(0) and S.buy(5)
+	check.call(ok and A.owned.has("smg") and armour == 100.0 and cash == 1450, "$300 buys an SMG and $250 body armour ($%d left)" % cash)
+	health = 100.0; A.hurt(30.0)
+	check.call(health == 100.0 and armour == 70.0, "armour takes the hit first (health %.0f, armour %.0f)" % [health, armour])
+	A.hurt(90.0)
+	check.call(armour == 0.0 and health == 80.0, "then health (%.0f)" % health)
+	health = 100.0
+	player.global_position = Vector3(S.gun_at.x, p0.y, S.gun_at.y); S._process(0.05)
+	check.call(S.open and S._panel.visible, "walk into the gun store's door and the counter opens")
+	player.global_position = Vector3(S.gun_at.x + 5.0, p0.y, S.gun_at.y); S._process(0.05)
+	check.call(not S.open and not S._panel.visible, "step out and it closes")
+	var c: Node3D = A.add_car(S.spray_at, S.spray_dir)
+	A.D.hit(c, c.global_position + Vector3(0.8, 0.8, 0), Vector3(-1, 0, 0), 50.0)
+	var dented: bool = false
+	for m in c.find_children("*", "MeshInstance3D", true, false): dented = dented or m.has_meta("orig")
+	A.wanted = 2; cash = 50
+	check.call(not S.respray(c) and A.wanted == 2, "no respray when you're broke")
+	cash = 500
+	var fixed: bool = S.respray(c) and A.wanted == 0 and cash == 400 and A.D.hp(c) == 100.0 and A.D.engine(c) == 100.0 and not c.has_meta("smoke")
+	for m in c.find_children("*", "MeshInstance3D", true, false): fixed = fixed and not m.has_meta("orig")
+	check.call(dented and fixed and c.has_meta("paint"), "the respray: dents out, smoke gone, new paint (%s), no stars, -$100" % c.get_meta("paint", "?"))
+	A.cars.erase(c); c.queue_free()
+	cash = 0; S.drop(A.here() + Vector2(0.3, 0), 25); S._process(0.05)
+	check.call(cash == 25 and S.drops.is_empty(), "walk over a body's cash and it's yours ($%d)" % cash)
+	cash = c0; armour = 0.0; A.owned = w0; player.global_position = p0
 
 func _qa_traffic(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; T.clear()
@@ -1217,7 +1258,7 @@ func _uncarry() -> void:
 		spots[h] = city.open_spot(Vector2(s[0], s[1]) if s != null and hero_areas[h] == area else Vector2.ZERO)
 
 func _reload_to(out: Dictionary, live := true) -> void:
-	for k in ["who", "cash", "played", "health"]: if not out.has(k): out[k] = get(k)
+	for k in ["who", "cash", "played", "health", "armour"]: if not out.has(k): out[k] = get(k)
 	if not out.has("done"): out["done"] = action.done if action else []
 	if not out.has("from"): out["from"] = area
 	_carry(out, live)
@@ -1235,7 +1276,7 @@ func _from_handoff() -> void:
 	if handoff.get("qa_failed", false): set_meta("failed", true)
 	if handoff.get("fresh", false): new_game(); return
 	if handoff.has("switch") or handoff.get("resume", false):
-		who = handoff.get("switch", handoff.who); cash = int(handoff.cash); played = handoff.played; health = handoff.health; action.done = handoff.done
+		who = handoff.get("switch", handoff.who); cash = int(handoff.cash); played = handoff.played; health = handoff.health; armour = float(handoff.get("armour", 0.0)); action.done = handoff.done
 		_uncarry(); _start()
 		if handoff.has("switch"):  # the second half of the switch: high over the new town, dropping down behind him
 			var p := player.global_position; var behind: Camera3D = player.arm.get_child(0)
@@ -1246,7 +1287,7 @@ func _from_handoff() -> void:
 			await tw.finished
 			behind.current = true; _freeze(false); switching = false; mark("switch_" + who)
 		demo_t = 0.0; return
-	who = handoff.who; cash = int(handoff.cash); played = handoff.played; health = handoff.health; action.done = handoff.done
+	who = handoff.who; cash = int(handoff.cash); played = handoff.played; health = handoff.health; armour = float(handoff.get("armour", 0.0)); action.done = handoff.done
 	var at := from_latlon(Vector2(handoff.lat, handoff.lon), area); var q := at; var bd := INF
 	for reach in [400.0, 1500.0]:  # the nearest road that won't hand you straight back (no ping-pong at a town's edge)
 		for r in city.road_points_near(at, reach):
