@@ -59,15 +59,39 @@ def card(text, big=False):
             f":x=(w-tw)/2:y=h*0.68-th/2:alpha='min(1,t*4)'")
 
 clips = []
+USED = {}  # source -> [(t0, t1)] windows already cut, so no angle shows twice
+
+def frame_ok(path, t):
+    """Mean and spread of a 32x18 grey frame at t: a wall or a black screen has little spread, night mush is dark."""
+    r = subprocess.run(["ffmpeg", "-v", "error", "-ss", f"{t:.2f}", "-i", path, "-frames:v", "1", "-vf", "scale=32:18,format=gray",
+                        "-f", "rawvideo", "-"], capture_output=True)
+    px = r.stdout
+    if len(px) < 32 * 18: return 0.0
+    mean = sum(px) / len(px); sd = (sum((v - mean) ** 2 for v in px) / len(px)) ** 0.5
+    return min(mean / 45.0, sd / 22.0)  # 1.0 and up reads fine on a phone; under that it's dark or flat
+
+def pick(path, src, t0, dur):
+    """Nudge a shot off dark frames, walls, camera changes and windows already used; best of a few nearby starts."""
+    best, score = t0, -1.0
+    for d in [0.0, -1.5, 1.5, -3.0, 3.0, -5.0, 5.0, -8.0, 8.0]:
+        t = max(0.0, min(t0 + d, length(path) - dur - 0.1))
+        for c in M.get(src, {}).get("cam", []):  # --cine takes change angle every 7 s: never cut across a change
+            if t < c < t + dur: t = c + 0.05 if c - t < dur / 2 else c - dur - 0.05
+        if any(a < t + dur and t < b for a, b in USED.get(src, [])): continue
+        sc = min(frame_ok(path, t + 0.1), frame_ok(path, t + dur / 2), frame_ok(path, t + dur - 0.1)) - abs(d) * 0.02
+        if sc > score: best, score = t, sc
+        if sc >= 1.0: break
+    USED.setdefault(src, []).append((best - 1.0, best + dur + 1.0))
+    return best, score
+
 def shot(i, src, ev, nth, off, dur, text):
     avi = os.path.join(F, src + ".avi")
     if not os.path.exists(avi): avi = os.path.join(F, src + ".mp4")  # the Trailer footage workflow uploads mp4
     if not os.path.exists(avi): avi = os.path.join(F, "Joshua.mp4" if os.path.exists(os.path.join(F, "Joshua.mp4")) else "Joshua.avi"); ev = None
     times = M.get(src, {}).get(ev, []) if ev else [0.0]
     t0 = (times[min(nth, len(times) - 1)] if times else 20.0) + off
-    t0 = max(0.0, min(t0, length(avi) - dur - 0.1))
-    for c in M.get(src, {}).get("cam", []):  # --cine takes change angle every 7 s: never cut across a change
-        if t0 < c < t0 + dur: t0 = c + 0.05 if c - t0 < dur / 2 else c - dur - 0.05
+    t0, sc = pick(avi, src, t0, dur)
+    print(f"shot {i:02d} {src} {ev} at {t0:.1f}s, look {sc:.2f}")
     out = os.path.join(TMP, f"{i:02d}.mp4")
     vol = "0" if src == "flyover" else "1"
     sh("ffmpeg", "-y", "-ss", f"{t0:.3f}", "-t", f"{dur:.3f}", "-i", avi,

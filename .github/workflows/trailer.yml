@@ -19,7 +19,7 @@ jobs:
           - { name: Joshua, args: "--demo --as Joshua --nohud --cine" }
           - { name: Brian, args: "--demo --as Brian --nohud --cine --rain" }              # Dad's job in the rain
           - { name: Ben, args: "--demo --as Ben --nohud --cine --hour 18.8" }             # sunset into dusk
-          - { name: crash, args: "--demo --crash --nohud --cine --hour 21 --rain" }       # night and rain
+          - { name: crash, args: "--demo --crash --nohud --cine --hour 20.3 --rain" }     # blue hour in the rain (21:00 read too dark on film)
           - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 19.6" } # a 4-star chase at dusk (22:00 read too dark)
     env: { GV: "4.7.2" }
     steps:
