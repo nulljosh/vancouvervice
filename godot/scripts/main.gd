@@ -1170,7 +1170,7 @@ func _shops_demo(dt: float, check: Callable) -> void:
 		if int(get_meta("sb", 0)) >= n: return false
 		set_meta("sb", n); return true
 	var face := func(at: Vector2, frm: Vector2):
-		var d := at - frm; player.yaw = atan2(d.x, d.y); player.pitch = -0.2  # the camera behind him, looking at the spot
+		var d := at - frm; player.yaw = atan2(-d.x, -d.y); player.pitch = -0.2  # the camera behind him, looking at the spot (yaw 0 faces north, -z)
 	if beat.call(1):
 		cash = 2600; var dir: Vector2 = (S.gun_at - city.open_spot(S.gun_at + Vector2(0, 8))).normalized()
 		var from: Vector2 = S.gun_at - Vector2(0, 4); player.global_position = Vector3(from.x, 0.3, from.y); face.call(S.gun_at, from); mark("gun_store")
@@ -1221,6 +1221,9 @@ func _shops_demo(dt: float, check: Callable) -> void:
 	if not S.threads.is_empty() and t > ts + 13.0 and beat.call(15):
 		cash = maxi(cash, 60); S.dress(3)
 		check.call(str(outfits.get(who, "")) == "#b3122e" and not player.model.find_children("Hat", "", true, false).is_empty(), "bought a red snapback at THREADS")
+	if not S.threads.is_empty() and t > ts + 14.0 and beat.call(16):  # step out and turn round: the new cap, face on
+		var ct: Vector2 = S.threads[0]; var out2: Vector2 = ct + (city.open_spot(ct) - ct).normalized() * 3.0
+		player.global_position = Vector3(out2.x, 0.3, out2.y); face.call(out2 + (out2 - ct), out2); Input.action_press("look_back"); player.arm_len = 2.2; player.pitch = -0.1
 	if t > 70.0 or (has_meta("sprayed") and t > ts + (17.0 if not g.is_empty() else 4.0)):
 		check.call(has_meta("sprayed"), "the respray happened")
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
