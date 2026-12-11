@@ -912,6 +912,24 @@ func _qa_shops(check: Callable) -> void:
 	A.cars.erase(c); c.queue_free()
 	cash = 0; S.drop(A.here() + Vector2(0.3, 0), 25); S._process(0.05)
 	check.call(cash == 25 and S.drops.is_empty(), "walk over a body's cash and it's yours ($%d)" % cash)
+	check.call(S.stores.size() >= 3, "corner stores to hold up: %d" % S.stores.size())
+	if S.stores.size() >= 2:
+		var st: Dictionary = S.stores[0]; var at: Vector2 = st.at
+		player.global_position = Vector3(at.x, p0.y, at.y); cash = 0; A.wanted = 0
+		var go: bool = S.try_rob()
+		check.call(go and A.wanted == 1 and S._panel.visible and not S._btns[0].visible, "E in a 24/7's doorway: a hold-up, the alarm is a star")
+		for i in 100: S._process(0.1)
+		check.call(S.robbing.is_empty() and cash == int(st.take) and A.wanted >= 2, "stay 8 s and the till is yours ($%d), 2 stars" % cash)
+		check.call(S.try_rob() and cash == int(st.take), "the same store is cleaned out for a while")
+		var st2: Dictionary = S.stores[1]; var at2: Vector2 = st2.at
+		player.global_position = Vector3(at2.x, p0.y, at2.y); cash = 0; S.try_rob()
+		for i in 30: S._process(0.1)
+		player.global_position = Vector3(at2.x + 6.0, p0.y, at2.y); S._process(0.1)
+		check.call(S.robbing.is_empty() and cash > 0 and cash < int(st2.take) * 0.5, "walk off early and keep what you have ($%d of $%d)" % [cash, st2.take])
+		st.cool = 0.0; st2.cool = 0.0; A.wanted = 0; A.heat = 0
+	player.global_position = Vector3(S.gun_at.x, p0.y, S.gun_at.y); cash = 500; S._process(0.05)
+	S._btns[1].pressed.emit()
+	check.call(cash == 0 and A.owned.has("shotgun"), "the counter's rows are buttons: a tap buys the shotgun")
 	cash = c0; armour = 0.0; A.owned = w0; player.global_position = p0
 
 func _qa_traffic(check: Callable) -> void:

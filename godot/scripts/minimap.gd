@@ -284,6 +284,8 @@ func _draw() -> void:
 	if main.shops:  # the gun store (orange G) and the respray (blue R)
 		_icon(_to_screen(main.shops.gun_at, here), Color("#ff8a3b"), "G")
 		_icon(_to_screen(main.shops.spray_at, here), Color("#5ab4ff"), "R")
+		for st in main.shops.stores:
+			if full or st.at.distance_to(here) < 600.0: _icon(_to_screen(st.at, here), Color("#5fd35a") if st.cool <= A.clock else Color("#6b7075"), "$")
 	for c in A.cops:
 		var on := fmod(_blink, 0.5) < 0.25
 		_dot(_to_screen(Vector2(c.node.global_position.x, c.node.global_position.z), here), Color("#ff3b30") if on else Color("#2a6bff"), 5.0)

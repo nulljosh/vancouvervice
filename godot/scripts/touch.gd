@@ -35,6 +35,8 @@ func _input(e: InputEvent) -> void:
 		if stick_id >= 0 or not held.is_empty(): _reset()
 		return
 	if e is InputEventScreenTouch:
+		var sh = main.get("shops")
+		if e.pressed and sh != null and sh.tap(e.position): get_viewport().set_input_as_handled(); return  # the gun counter's rows
 		if e.pressed:
 			for b in BTN:
 				if e.position.distance_to(_btn_pos(b)) < _r() * b[4]:

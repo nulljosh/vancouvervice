@@ -7,6 +7,8 @@ New: Hollow Point Arms, a gun store in every town (orange G on the map). Stand i
 New: body armour. A blue bar over your health soaks hits until it runs out.
 New: a respray in every town (blue R). Sit in its bay for a second: $100 fixes the car, repaints it and clears your stars, unless a cruiser is watching.
 New: people drop a little cash when they go down. Walk over it.
+New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
+On a phone, tap the gun counter's rows to buy.
 
 ## 3.0.0: A living city
 New: 6 more kinds of people on the street, 8 in all: a businessman in a suit, a guy in a bomber jacket, an older woman in a long puffer coat, a jogger, a construction worker in a hi-vis vest and a teenager in a cream sweater.

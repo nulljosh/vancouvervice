@@ -4,6 +4,10 @@ extends Node3D
 ## its door ring sits on the sidewalk in front. Stand in the ring on foot and the counter opens: 1 to 6 buy,
 ## step out and it closes. The respray is a paint bay on a street nearby: sit in it in a car for a second and
 ## $100 buys new paint, a fixed car and no stars, unless a cruiser is close enough to watch you go in.
+## Corner stores (24/7, green $ on the map): up to 10 per town at real grocery and pharmacy spots. Press E (CAR on
+## a phone) in the doorway ring for a hold-up: the alarm is a star, the till pays out over 8 s while you stay in the
+## door, and walking off early keeps what you have. 2 stars after. Each store is cleaned out for 10 game minutes.
+## On a phone the counter rows are tapped (touch.gd hands taps to tap()).
 
 const GOODS := [["smg", 300], ["shotgun", 500], ["rifle", 1000], ["sniper", 1500], ["launcher", 3000], ["armour", 250]]
 const SPRAY := 100
@@ -24,7 +28,15 @@ var picked := 0
 var _bay_t := 0.0              # seconds the car has sat in the bay
 var _bay_done := false         # one respray per visit: drive out to use it again
 var _panel: PanelContainer
-var _list: Label
+var _title: Label
+var _foot: Label
+var _btns: Array[Button] = []
+const HOLD := 8.0
+var stores := []               # corner stores: {at: Vector2, cool: float (action.clock it reopens), take: int}
+var robbing := {}              # the store being held up
+var rob_t := 0.0
+var rob_cash := 0.0
+var robs := 0
 var _t := 0.0
 
 func build(pois: Array) -> void:
@@ -43,8 +55,48 @@ func build(pois: Array) -> void:
 	if pick == Vector2.INF: pick = city.open_spot(gun_at + Vector2(200, 0))
 	spray_at = pick; spray_dir = city.drive_dir(pick)
 	if spray_dir == Vector2.ZERO: spray_dir = Vector2.RIGHT
+	var cand := []
+	for p in pois:
+		if p[2] in ["grocery", "pharmacy", "convenience"]: cand.append(Vector2(p[0], p[1]))
+	cand.sort_custom(func(x: Vector2, y: Vector2): return x.length() < y.length())
+	for q: Vector2 in cand:  # nearest the middle of town first, 150 m apart, clear of the gun store
+		var at := _kerb(q)
+		if at.distance_to(gun_at) < 60.0 or at.distance_to(q) > 40.0: continue
+		var ok := true
+		for st in stores: if st.at.distance_to(at) < 150.0: ok = false
+		if ok: stores.append({"at": at, "cool": 0.0, "take": 150 + absi(hash(Vector2i(at.round()))) % 450}); _store(at)
+		if stores.size() >= 10: break
 	_gun_store(); _bay(); _counter()
-	print("shops: ", gun_name, " at ", gun_at.round(), ", respray at ", spray_at.round())
+	print("shops: ", gun_name, " at ", gun_at.round(), ", respray at ", spray_at.round(), ", ", stores.size(), " corner stores")
+
+func _store(at: Vector2) -> void:
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.15
+	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 1, 1, 0.8); tm.material = rm
+	ring.mesh = tm; ring.position = Vector3(at.x, 0.12, at.y); ring.visibility_range_end = 160.0; add_child(ring)
+	var sign := Label3D.new(); sign.font = load("res://assets/Anton.woff2"); sign.font_size = 96; sign.pixel_size = 0.012; sign.text = "24/7"
+	sign.modulate = Color("#5fd35a"); sign.outline_size = 18; sign.outline_modulate = Color(0, 0, 0, 0.9); sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.position = Vector3(at.x, 3.6, at.y); sign.visibility_range_end = 200.0; add_child(sign)
+
+## E in a corner store's doorway: true when it was a store (a hold-up starts, or it says it's cleaned out).
+func try_rob() -> bool:
+	if action.car or not robbing.is_empty(): return false
+	var me: Vector2 = action.here()
+	for st in stores:
+		if me.distance_to(st.at) > 1.6: continue
+		if st.cool > action.clock: action._say("24/7", "Cleaned out. Come back later."); return true
+		robbing = st; rob_t = 0.0; rob_cash = 0.0; st.cool = action.clock + 600.0
+		if action.wanted < 1: action.crime(1)
+		action.react(Vector3(st.at.x, 1, st.at.y), 25.0, 0.7)
+		action._say("HOLD-UP", "Stay in the doorway while the till empties.")
+		main.mark("holdup"); _show(); return true
+	return false
+
+func _rob_end() -> void:
+	var got := int(rob_cash); robbing = {}; robs += 1
+	main.cash += got
+	if got > 0: action.wanted = maxi(action.wanted, 2); action.wanted_t = 0.0
+	action._say("+%s" % main.ui.dollars(got), "Now get out of there.")
+	main.mark("robbed"); _show()
 
 func _kerb(p: Vector2) -> Vector2:
 	var best := p; var bd := INF
@@ -83,18 +135,38 @@ func _bay() -> void:
 
 func _counter() -> void:
 	var layer := CanvasLayer.new(); layer.layer = 4; add_child(layer)
-	_panel = PanelContainer.new(); _panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); _panel.offset_top = -330; _panel.offset_bottom = -120
-	_panel.offset_left = -230; _panel.offset_right = 230; _panel.visible = false
+	_panel = PanelContainer.new(); _panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM); _panel.offset_top = -400; _panel.offset_bottom = -110
+	_panel.offset_left = -240; _panel.offset_right = 240; _panel.visible = false; _panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.045, 0.06, 0.9); sb.border_color = Color("#ff3b30"); sb.border_width_left = 4; sb.content_margin_left = 22; sb.content_margin_right = 18; sb.content_margin_top = 14; sb.content_margin_bottom = 14
 	_panel.add_theme_stylebox_override("panel", sb); layer.add_child(_panel)
-	_list = main.ui._label("", 19, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT); _panel.add_child(_list)
-
-func _menu() -> String:
-	var s := "%s\n" % gun_name
-	for i in GOODS.size():
+	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 4); _panel.add_child(box)
+	_title = main.ui._label("", 26, Color("#ff3b30"), HORIZONTAL_ALIGNMENT_LEFT, main.ui.display); box.add_child(_title)
+	var empty := StyleBoxEmpty.new(); var hover := StyleBoxFlat.new(); hover.bg_color = Color(1, 1, 1, 0.08)
+	for i in GOODS.size():  # rows are buttons, so a phone can tap them
 		var g: String = GOODS[i][0]
-		s += "\n%d   %s   %s" % [i + 1, ("Body armour" if g == "armour" else action.WEAPONS[g].name), main.ui.dollars(GOODS[i][1])]
-	return s + "\n\nYou have %s. Walk out to leave." % main.ui.dollars(main.cash)
+		var b := Button.new(); b.flat = true; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = Control.FOCUS_NONE
+		b.text = "%d    %s    %s" % [i + 1, ("Body armour" if g == "armour" else String(action.WEAPONS[g].name)), main.ui.dollars(GOODS[i][1])]
+		b.add_theme_font_override("font", main.ui.body); b.add_theme_font_size_override("font_size", 20)
+		for st in ["normal", "pressed", "focus"]: b.add_theme_stylebox_override(st, empty)
+		b.add_theme_stylebox_override("hover", hover)
+		b.pressed.connect(buy.bind(i)); box.add_child(b); _btns.append(b)
+	_foot = main.ui._label("", 16, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT); box.add_child(_foot)
+
+## The panel: the gun counter while open, the hold-up while robbing.
+func _show() -> void:
+	_panel.visible = open or not robbing.is_empty()
+	for b in _btns: b.visible = robbing.is_empty()
+	if not robbing.is_empty():
+		_title.text = "HOLD-UP"; _foot.text = "%s of %s. Stay in the doorway." % [main.ui.dollars(int(rob_cash)), main.ui.dollars(int(robbing.take))]
+	else:
+		_title.text = gun_name; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to buy, walk out to leave." if Engine.has_meta("touch") else "1 to 6 buy, walk out to leave."]
+
+## A tap from touch.gd while the counter is open: buys the row under it. True when it landed on the panel.
+func tap(p: Vector2) -> bool:
+	if not _panel.visible: return false
+	for i in _btns.size():
+		if _btns[i].visible and _btns[i].get_global_rect().has_point(p): buy(i); return true
+	return _panel.get_global_rect().has_point(p)
 
 ## Buy GOODS[i]: a gun goes in the bag full, armour fills to 100. False when the cash isn't there.
 func buy(i: int) -> bool:
@@ -107,7 +179,7 @@ func buy(i: int) -> bool:
 	action._say(what, "Yours. -%s" % main.ui.dollars(price))
 	action.pick_snd.global_position = Vector3(gun_at.x, 1, gun_at.y); action.pick_snd.play()
 	main.mark("buy_" + g)
-	if _list: _list.text = _menu()
+	if _panel: _show()
 	return true
 
 ## A fresh coat for car n: fixed, new paint, stars gone. False when broke or a cruiser is watching.
@@ -160,8 +232,14 @@ func _process(dt: float) -> void:
 			action._say("+%s" % main.ui.dollars(d.cash), "Cash"); main.mark("cash")
 	var was := open
 	open = action.car == null and me.distance_to(gun_at) < 1.6
-	if open and not was: main.mark("gun_store"); _list.text = _menu()
-	_panel.visible = open
+	if open and not was: main.mark("gun_store")
+	if not robbing.is_empty():
+		var at: Vector2 = robbing.at
+		if action.car or me.distance_to(at) > 2.6 or main.health <= 0.0: _rob_end()
+		else:
+			rob_t += dt; rob_cash = float(robbing.take) * minf(1.0, rob_t / HOLD)
+			if rob_t >= HOLD: _rob_end()
+	if open != was or not robbing.is_empty() or _panel.visible != open: _show()
 	var c: Node3D = action.car
 	var in_bay := c != null and Vector2(c.global_position.x, c.global_position.z).distance_to(spray_at) < 3.4
 	if not in_bay:
@@ -172,6 +250,8 @@ func _process(dt: float) -> void:
 		if _bay_t > 1.0: _bay_done = true; respray(c)
 
 func _unhandled_input(e: InputEvent) -> void:
+	if main == null or main.state != "play": return
+	if e.is_action_pressed("use") and not e.is_echo() and try_rob(): get_viewport().set_input_as_handled(); return
 	if not open or not e is InputEventKey or not e.pressed or e.echo: return
 	var k: int = e.physical_keycode - KEY_1
 	if k >= 0 and k < GOODS.size(): buy(k); get_viewport().set_input_as_handled()
