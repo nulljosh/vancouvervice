@@ -68,13 +68,14 @@ def frame_ok(path, t):
     px = r.stdout
     if len(px) < 32 * 18: return 0.0
     mean = sum(px) / len(px); sd = (sum((v - mean) ** 2 for v in px) / len(px)) ** 0.5
-    return min(mean / 45.0, sd / 22.0)  # 1.0 and up reads fine on a phone; under that it's dark or flat
+    top = px[: len(px) // 2]; tm = sum(top) / len(top); tsd = (sum((v - tm) ** 2 for v in top) / len(top)) ** 0.5
+    return min(mean / 45.0, sd / 22.0, tsd / 14.0)  # a flat top half is a wall filling the frame  # 1.0 and up reads fine on a phone; under that it's dark or flat
 
 def pick(path, src, t0, dur):
     """Nudge a shot off dark frames, walls, camera changes and windows already used; best of a few nearby starts."""
     best, score = t0, -1.0
-    for d in [0.0, -1.5, 1.5, -3.0, 3.0, -5.0, 5.0, -8.0, 8.0]:
-        t = max(0.0, min(t0 + d, length(path) - dur - 0.1))
+    for d in [0.0, -1.5, 1.5, -3.0, 3.0, -5.0, 5.0, -8.0, 8.0, -12.0, 12.0, -18.0, 18.0, -26.0, 26.0]:
+        t = max(0.0 if src == "flyover" else 6.0, min(t0 + d, length(path) - dur - 0.1))  # the first 6 s are the loading cards
         for c in M.get(src, {}).get("cam", []):  # --cine takes change angle every 7 s: never cut across a change
             if t < c < t + dur: t = c + 0.05 if c - t < dur / 2 else c - dur - 0.05
         if any(a < t + dur and t < b for a, b in USED.get(src, [])): continue
