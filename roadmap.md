@@ -59,7 +59,6 @@ Proposed order of majors from the research: 3.0 a city that notices, 4.0 money, 
 - Joshua's Genius Bar chase is flaky in the scripted demo (the target sometimes gets away).
 - One police QA check is flaky on random spawn spots (about 1 in 4 runs).
 - The scripted driver still snaps back onto the road a few times per 10 km (down from hundreds of crashes per run before 2.16).
-- Stopping across both lanes can box your car in: traffic queues nose to tail at each end and never clears, and a car at a crawl cannot turn. Getting out works. Traffic should reverse or go round.
 - Arriving on the Highway 1 map can snap you a few hundred metres to the nearest big road.
 
 ## Still open from earlier lists

@@ -761,6 +761,7 @@ func _qa(dt: float) -> void:
 		_qa_runner(check)
 		_qa_traffic(check)
 		_qa_signals(check)
+		_qa_jam(check)
 		_qa_shops(check)
 		_qa_solid(check)
 		_qa_damage(check)
@@ -958,6 +959,30 @@ func _qa_shops(check: Callable) -> void:
 	check.call(is_equal_approx(A.D.hp(uc), h0 - 20.0), "armour plating halves a 40 hit (hp %.0f)" % A.D.hp(uc))
 	A.cars.erase(uc); uc.queue_free(); S._process(0.05); garage = {}
 	cash = c0; armour = 0.0; A.owned = w0; player.global_position = p0
+
+## The jam breaker: a traffic car stuck 8 s behind your car backs off to give you room; one stuck far away leaves.
+func _qa_jam(check: Callable) -> void:
+	var A: Node3D = action; var T: Node3D = A.traffic; var g: AStar2D = map.astar
+	var e := []
+	for id in g.get_point_ids():
+		for n in g.get_point_connections(id):
+			if g.get_point_position(n).distance_to(g.get_point_position(id)) > 50.0: e = [id, n]; break
+		if not e.is_empty(): break
+	check.call(not e.is_empty(), "a 50 m street for the jam test")
+	if e.is_empty(): return
+	var c: Dictionary = T.spawn(e[0]); c.b = e[1]; c.c = T._next(c.a, c.b); c.t = 0.3; c.v = 0.0
+	var L: float = g.get_point_position(e[0]).distance_to(g.get_point_position(e[1]))
+	var p0: Vector2 = T.rail(c); var d: Vector2 = T._dir(c); var blk: Vector2 = p0 + d * 7.0
+	var bc: Node3D = A.add_car(blk, d.orthogonal()); bc.global_position = Vector3(blk.x, 0, blk.y); bc.rotation.y = atan2(-d.x, -d.y) + PI / 2  # across the lane
+	var hp0 := player.global_position; player.global_position = Vector3(blk.x, hp0.y, blk.y) + Vector3(d.orthogonal().x, 0, d.orthogonal().y) * 6.0
+	c.node.global_position = Vector3(p0.x, 0, p0.y); c.stuck_t = 0.0; c.blocked_t = -99.0
+	for i in 300: c.blocked_t = -99.0; T._step(c, 0.05)  # 15 s: it creeps up, stops, waits 8 s, then backs off (no U-turn in this test)
+	var gap: float = T.rail(c).distance_to(blk)
+	check.call(gap > 8.0 and not c.get("gone", false), "a car stuck 8 s behind your car backs off to give you room (%.1f m from it, was 7)" % gap)
+	player.global_position = Vector3(blk.x, hp0.y, blk.y) + Vector3(d.orthogonal().x, 0, d.orthogonal().y) * 80.0
+	c.stuck_t = 8.5; c.give_t = 0.0; c.v = 0.0; c.wait = 1.0; T._step(c, 0.05); T.tick(0.0)  # wait: held still this step, as in a jam
+	check.call(not c in T.cars, "a car stuck out of your sight leaves the map (the jam clears)")
+	A.cars.erase(bc); bc.queue_free(); player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; T.clear()

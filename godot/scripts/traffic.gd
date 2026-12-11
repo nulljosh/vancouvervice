@@ -144,6 +144,8 @@ func tick(dt: float) -> void:
 			if not c.get("flee", false) and Vector2(c.node.global_position.x, c.node.global_position.z).distance_to(me) > NEAR: c.node.queue_free(); cars.erase(c)
 		populate(me, 2)
 	for c in cars: _step(c, dt)
+	for c in cars.duplicate():  # a jam that never clears: _step marks the stuck car, out of sight, that leaves the map
+		if c.get("gone", false): c.node.queue_free(); cars.erase(c)
 
 ## Traffic lights (3.0). Every junction where three or more streets meet runs a 24 s cycle: one axis green 10 s and
 ## amber 2 s while the crossing axis is red, then the other way round. The axis is set by the junction's first street;
@@ -203,7 +205,7 @@ func _step(c: Dictionary, dt: float) -> void:
 		if a[2] and a[0] < 10.0 and c.v < 2.0: c.queued = true  # in the queue behind it
 	if not flee and _cross(c, p, d): want = minf(want, 0.0 if c.v < 4.0 else c.v * 0.5)
 	c.wait -= dt
-	if c.wait > 0.0: want = 0.0
+	if c.wait > 0.0 or c.get("give_t", 0.0) > 0.0: want = 0.0  # give_t: backing off out of a jam (below)
 	c.v = move_toward(c.v, want, (6.0 if want > c.v else 14.0) * dt)
 	# stuck behind you or a parked car: honk, then turn around
 	if c.v < 0.3 and a[0] < 10.0 and not a[2]:  # (a queue at a light isn't a blockage: no honking, no U-turn)
@@ -218,6 +220,21 @@ func _step(c: Dictionary, dt: float) -> void:
 		c.t = t_was; c.v = 0.0; c.jam_t = c.get("jam_t", 0.0) + dt  # its own timer: the lane check above resets blocked_t
 		if c.jam_t > 5.0: var t1: int = c.a; c.a = c.b; c.b = t1; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.jam_t = 0.0
 	else: c.jam_t = 0.0
+	# A jam that never clears (a car stopped across both lanes, queues nose to tail at each end, U-turns that just swap
+	# lanes): after 8 s at a standstill, not at a light, a car 45 m or more from you leaves the map (more spawn
+	# elsewhere), and one closer backs up to 8 m at a walking pace, if its rear is clear, to give you room to turn.
+	if c.v < 0.3 and not c.queued: c.stuck_t = c.get("stuck_t", 0.0) + dt
+	else: c.stuck_t = 0.0
+	if c.stuck_t > 8.0:
+		c.stuck_t = 0.0
+		if p.distance_to(action.here()) > 45.0: c.gone = true
+		else: c.give_t = 6.0; c.backed = 0.0  # 6 s holding still and backing off, then it tries again
+	if c.get("give_t", 0.0) > 0.0:
+		c.give_t -= dt
+		if c.get("backed", 0.0) < 8.0 and c.t > 0.02:
+			var t_back: float = maxf(0.0, c.t - 2.0 * dt / L); var t_now: float = c.t
+			c.t = t_back; var q_back := rail(c); c.t = t_now
+			if not _overlaps(c, p, q_back): c.t = t_back; c.backed = c.get("backed", 0.0) + 2.0 * dt
 	c.moved += c.v * dt
 	while c.t >= 1.0:  # on to the next piece of road
 		var over: float = (c.t - 1.0) * L
