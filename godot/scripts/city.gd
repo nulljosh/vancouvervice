@@ -461,6 +461,7 @@ func _buildings(list: Array) -> void:
 	var chunks := {}  # Vector2i -> [verts, normals, colors, uvs, collision]
 	var rng := RandomNumberGenerator.new(); rng.seed = 604
 	var seen := {}  # footprint key -> true, to skip duplicate footprints
+	var fronts := []  # [a, c, out, h, seed] walls of low and mid-rise blocks, for awnings and balconies
 	for b in list:
 		var poly := _poly(b.p)
 		if poly.size() < 3: continue
@@ -520,6 +521,7 @@ func _buildings(list: Array) -> void:
 			var el := minf(e.length(), 999.0); var ed := e / e.length()
 			for j in range(m, verts.size()): edges.append(Vector2(Vector2(verts[j].x - a.x, verts[j].z - a.y).dot(ed), el + 1000.0 * cs + 2000.0 * ce))
 			for j in range(m, verts.size()): coll.append(verts[j])
+			if h < 40.0 and e.length() > 4.0: fronts.append([a, c, out, h, seed])
 		var t := _tris(poly); var pp: PackedVector2Array = t[0]; var idx: PackedInt32Array = t[1]
 		var m2 := verts.size()
 		for i in range(0, idx.size(), 3):
@@ -541,6 +543,67 @@ func _buildings(list: Array) -> void:
 		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.visibility_range_end = 1800.0; add_child(mi)
 		var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var shape := ConcavePolygonShape3D.new()
 		shape.backface_collision = true; shape.set_faces(ch[4]); cs.shape = shape; body.add_child(cs); add_child(body)
+	_dressing(fronts)
+
+## Awnings over shopfronts and balconies on apartments (3.0). Placed on building.gdshader's own grid, so an awning
+## sits over a shop bay and a balcony under a window: the shader's hash h1 is ported as _h1 and fed the same seed.
+## Shops: h1(seed + 7.9) <= 0.7 on blocks 9 m and up (the shader's rule); bays run every 2 bw along the wall in
+## world space. Balconies: a third of the 12 to 40 m blocks, every other window bay, floors 1 up to the cornice.
+## Only walls that face open ground (a street) get them. MultiMeshes per 250 m chunk, culled past 280 m.
+static func _h1(x: float) -> float:
+	var y := fposmod(x * 0.1031, 1.0); y *= y + 33.33; y *= y + y; return fposmod(y, 1.0)
+const AWNING := ["#1f4d3a", "#7a1f2b", "#1d2f52", "#202226", "#b5462e", "#2f6f6a", "#5b2a6e"]
+var awnings := 0
+var balconies := 0
+func _dressing(fronts: Array) -> void:
+	var aw := {}; var bal := {}  # chunk -> [[Transform3D, Color]] / [Transform3D]
+	for f in fronts:
+		var a: Vector2 = f[0]; var c: Vector2 = f[1]; var out3: Vector3 = f[2]; var h: float = f[3]; var sd: float = f[4]
+		var o := Vector2(out3.x, out3.z); var mid := (a + c) * 0.5
+		if blocked(mid + o * 0.3): o = -o  # the stored normal points in on some windings
+		if blocked(mid + o * 3.0) or blocked(mid + o * 6.0): continue  # a back wall or a party wall
+		var tang := Vector2(-o.y, o.x); var la := a.dot(tang); var lc := c.dot(tang)
+		var lo := minf(la, lc) + 0.8; var hi := maxf(la, lc) - 0.8
+		var bw := lerpf(1.9, 3.8, _h1(sd + 1.7)); var fh := lerpf(3.1, 3.9, _h1(sd))
+		var yaw := atan2(o.x, o.y)  # local +z faces out of the wall
+		var base := a + tang * (0.0 - a.dot(tang))  # the wall line, then + tang * along
+		var k := _key(mid.x, mid.y, CHUNK)
+		if _h1(sd + 7.9) <= 0.7 and h >= 9.0:  # a shop: an awning over every whole bay
+			var W := bw * 2.0; var col := Color(AWNING[int(_h1(sd + 21.0) * AWNING.size()) % AWNING.size()])
+			for j in range(ceili(lo / W), floori(hi / W)):
+				var at := base + tang * ((j + 0.5) * W) + o * 0.05  # hinged at the wall; the mesh is shifted out by half its depth
+				if not aw.has(k): aw[k] = []
+				aw[k].append([Transform3D(Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, deg_to_rad(18.0)) * Basis.from_scale(Vector3(W * 0.92, 1, 1)), Vector3(at.x, 3.02, at.y)), col])
+		if h >= 12.0 and _h1(sd + 13.0) < 0.33:
+			var floors := floori((h - 1.0) / fh)
+			for j in range(ceili(lo / bw), floori(hi / bw)):
+				if j % 2 != 0: continue
+				var at := base + tang * ((j + 0.5) * bw) + o * 0.55
+				for fl in range(1, floors):
+					if not bal.has(k): bal[k] = []
+					bal[k].append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(bw * 0.78, 1, 1)), Vector3(at.x, fl * fh + 0.02, at.y)))
+	# An awning: a 1.3 m deep canvas, hinged at the wall, scaled along the bay. A balcony: slab plus glass rail.
+	var am := BoxMesh.new(); am.size = Vector3(1.0, 0.06, 1.3)
+	var amat := StandardMaterial3D.new(); amat.vertex_color_use_as_albedo = true; amat.roughness = 0.9; am.material = amat
+	var slab := BoxMesh.new(); slab.size = Vector3(1.0, 0.16, 1.1)
+	var smat := StandardMaterial3D.new(); smat.albedo_color = Color("#9aa0a6"); smat.roughness = 0.85; slab.material = smat
+	var rail := BoxMesh.new(); rail.size = Vector3(1.0, 1.0, 0.04)
+	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.55, 0.7, 0.78, 0.35); rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rmat.metallic_specular = 0.8; rmat.roughness = 0.1; rail.material = rmat
+	var bm := ArrayMesh.new()
+	for part in [[slab, Vector3.ZERO], [rail, Vector3(0, 0.58, 0.53)]]:
+		var arr: Array = (part[0] as BoxMesh).get_mesh_arrays(); var off: Vector3 = part[1]
+		var vs: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		for i in vs.size(): vs[i] += off
+		arr[Mesh.ARRAY_VERTEX] = vs; bm.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); bm.surface_set_material(bm.get_surface_count() - 1, (part[0] as BoxMesh).material)
+	for k in aw:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = true; mm.mesh = am; mm.instance_count = aw[k].size()
+		for i in aw[k].size(): mm.set_instance_transform(i, aw[k][i][0] * Transform3D(Basis(), Vector3(0, 0, 0.65))); mm.set_instance_color(i, aw[k][i][1])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = 300.0; add_child(mi); awnings += aw[k].size()
+	for k in bal:
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = bm; mm.instance_count = bal[k].size()
+		for i in bal[k].size(): mm.set_instance_transform(i, bal[k][i])
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = 280.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi); balconies += bal[k].size()
+	print("city ", awnings, " awnings, ", balconies, " balconies")
 
 func set_view(d: float) -> void:
 	for c in get_children():

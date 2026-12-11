@@ -670,6 +670,7 @@ func _qa(dt: float) -> void:
 		shot.call("_4.png"); player.qa_forward = false
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
+		check.call(city.awnings > 200 and city.balconies > 200, "shopfronts have awnings (%d) and apartments balconies (%d)" % [city.awnings, city.balconies])
 		var c0 := clock; _daylight(23.0)
 		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0
 		check.call(night > 0.95 and sun.light_energy < 0.5 and lamps > 5.0, "at 11 pm it is night: moonlight %.2f, street lamps %.1f, windows lit (night %.2f)" % [sun.light_energy, lamps, night])
