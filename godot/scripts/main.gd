@@ -1331,6 +1331,7 @@ func _web_text(path: String) -> String:
 func _pick_area() -> void:
 	var af := "res://data/areas.json"
 	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("data/areas.json")
+	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("../site/data/areas.json")  # a fresh checkout (CI, the Reel): data/ is gitignored, the maps load from site/data too
 	if FileAccess.file_exists(af): areas = JSON.parse_string(FileAccess.get_file_as_string(af))
 	elif _web_areas != "": areas = JSON.parse_string(_web_areas)
 	var args := OS.get_cmdline_user_args(); var ai := args.find("--area")

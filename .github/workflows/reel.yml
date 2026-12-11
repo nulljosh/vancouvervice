@@ -14,7 +14,7 @@ concurrency:
 jobs:
   clip:
     runs-on: macos-15
-    timeout-minutes: 45  # contended macOS runners ran 6 and 7 past 30 min on 2026-12-11
+    timeout-minutes: 75  # contended macOS runners ran 6 and 7 past 30 min on 2026-12-11
     strategy:
       fail-fast: false
       max-parallel: 3
