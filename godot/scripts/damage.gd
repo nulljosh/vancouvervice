@@ -56,6 +56,7 @@ var own_scale := 1.0  # damage to the hero's car; the scripted mission demo cras
 func hit(n: Node3D, at: Vector3, push: Vector3, dmg: float) -> void:
 	if n == null or not is_instance_valid(n) or wrecked(n) or dmg <= 0.0: return
 	if n == action.car: dmg *= own_scale
+	if int(n.get_meta("plate", 0)) > 0: dmg *= 0.5  # respray armour plating
 	var left := maxf(0.0, hp(n) - dmg); n.set_meta("hp", left)
 	var front := (at - n.global_position).dot(-n.global_basis.z) > 0.4  # the engine is under the bonnet
 	n.set_meta("engine", maxf(0.0, engine(n) - dmg * (1.3 if front else 0.45)))

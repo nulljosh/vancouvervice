@@ -284,6 +284,7 @@ func _draw() -> void:
 	if main.shops:  # the gun store (orange G) and the respray (blue R)
 		_icon(_to_screen(main.shops.gun_at, here), Color("#ff8a3b"), "G")
 		_icon(_to_screen(main.shops.spray_at, here), Color("#5ab4ff"), "R")
+		for h in main.shops.homes: _icon(_to_screen(h.at, here), Color.WHITE, "H")
 		for st in main.shops.stores:
 			if full or st.at.distance_to(here) < 600.0: _icon(_to_screen(st.at, here), Color("#5fd35a") if st.cool <= A.clock else Color("#6b7075"), "$")
 	for c in A.cops:

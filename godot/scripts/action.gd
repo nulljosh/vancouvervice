@@ -113,7 +113,7 @@ func _populate(dt: float) -> void:
 	for p in peds.duplicate():
 		if p.node.global_position.distance_to(hero().global_position) > 110.0 and p.get("role", "") == "": p.node.queue_free(); peds.erase(p)
 	for c in cars.duplicate():
-		if c != car and c != mission.get("car") and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
+		if c != car and c != mission.get("car") and not c.get_meta("keep", false) and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	for q in near:
 		if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
@@ -692,7 +692,8 @@ func _drive(dt: float) -> void:
 		thr = 0.0
 		if Engine.get_physics_frames() % 240 == 0: _say("ENGINE DEAD", "Find another car.")
 	elif eng < 40.0: top *= 0.45 + 0.55 * eng / 40.0; thr *= 0.6 + 0.4 * absf(sin(clock * 6.0))  # it coughs
-	car_v = move_toward(car_v, thr * top if thr != 0.0 else 0.0, (11.0 if thr != 0.0 else 6.0) * dt)
+	var tune := float(car.get_meta("engine_lvl", 0)); top *= 1.0 + 0.15 * tune  # respray engine upgrades
+	car_v = move_toward(car_v, thr * top if thr != 0.0 else 0.0, (11.0 * (1.0 + 0.25 * tune) if thr != 0.0 else 6.0) * dt)
 	car_h += st * clampf(car_v / 6.0, -1.0, 1.0) * 1.9 * dt
 	var fwd := Vector2(-sin(car_h), -cos(car_h))
 	var cur := Vector2(car.global_position.x, car.global_position.z)

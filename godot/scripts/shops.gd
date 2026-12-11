@@ -8,6 +8,10 @@ extends Node3D
 ## a phone) in the doorway ring for a hold-up: the alarm is a star, the till pays out over 8 s while you stay in the
 ## door, and walking off early keeps what you have. 2 stars after. Each store is cleaned out for 10 game minutes.
 ## On a phone the counter rows are tapped (touch.gd hands taps to tap()).
+## Safehouses: each hero's home (downtown, where they start; other towns, one near the middle), a white HOME ring
+## and a GARAGE pad on the street beside it. Walk in with no stars: the game saves, health tops up, and a car parked
+## on the pad is kept in the save (kind, paint, upgrades) and waits there next time. The respray also sells upgrades
+## while you sit in the bay: engine (two levels, +15% top speed and +25% pickup each) and armour plating (half damage).
 
 const GOODS := [["smg", 300], ["shotgun", 500], ["rifle", 1000], ["sniper", 1500], ["launcher", 3000], ["armour", 250]]
 const SPRAY := 100
@@ -37,6 +41,14 @@ var robbing := {}              # the store being held up
 var rob_t := 0.0
 var rob_cash := 0.0
 var robs := 0
+const UPGRADES := [["engine_lvl", 800, 2, "Engine"], ["plate", 1200, 1, "Armour plating"]]  # meta, price per level, levels, name
+var homes := []                # {at: Vector2 (door ring), pad: Vector2 (garage), dir: Vector2}
+var saves := 0
+var upgrades := 0
+var bay_open := false          # sitting still in the respray bay: the upgrade rows show
+var _home_in := true           # one save per visit to the door (true at first: a new game starts in the ring)
+var _garage_done := false      # the saved garage car is out on its pad
+var _ubtns: Array[Button] = []
 var _t := 0.0
 
 func build(pois: Array) -> void:
@@ -66,8 +78,73 @@ func build(pois: Array) -> void:
 		for st in stores: if st.at.distance_to(at) < 150.0: ok = false
 		if ok: stores.append({"at": at, "cool": 0.0, "take": 150 + absi(hash(Vector2i(at.round()))) % 450}); _store(at)
 		if stores.size() >= 10: break
+	var hp := []
+	if main.area == "downtown": for h in main.HEROES: hp.append(main.HEROES[h].at)
+	else: hp.append(city.open_spot(Vector2(90, 90)))
+	for p: Vector2 in hp:
+		var at := _kerb(p); var pad := at; var hd := INF
+		for q: Vector2 in city.road_points_near(at, 80.0):
+			if q.distance_to(at) > 6.0 and q.distance_to(at) < hd: hd = q.distance_to(at); pad = q
+		var dir: Vector2 = city.drive_dir(pad)
+		if dir == Vector2.ZERO: dir = Vector2.RIGHT
+		homes.append({"at": at, "pad": pad, "dir": dir}); _home(at, pad, dir)
 	_gun_store(); _bay(); _counter()
 	print("shops: ", gun_name, " at ", gun_at.round(), ", respray at ", spray_at.round(), ", ", stores.size(), " corner stores")
+
+func _home(at: Vector2, pad: Vector2, dir: Vector2) -> void:
+	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.05; tm.outer_radius = 1.25
+	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 1, 1, 0.9); tm.material = rm
+	ring.mesh = tm; ring.position = Vector3(at.x, 0.12, at.y); add_child(ring)
+	var font: Font = load("res://assets/Anton.woff2")
+	var sign := Label3D.new(); sign.font = font; sign.font_size = 110; sign.pixel_size = 0.012; sign.text = "HOME"
+	sign.outline_size = 18; sign.outline_modulate = Color(0, 0, 0, 0.9); sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.position = Vector3(at.x, 3.8, at.y); sign.visibility_range_end = 220.0; add_child(sign)
+	var root := Node3D.new(); root.position = Vector3(pad.x, 0.06, pad.y); root.rotation.y = atan2(-dir.x, -dir.y); add_child(root)
+	var pm := PlaneMesh.new(); pm.size = Vector2(3.4, 6.4)
+	var mat := StandardMaterial3D.new(); mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; mat.albedo_color = Color(1, 1, 1, 0.16)
+	pm.material = mat; var plate := MeshInstance3D.new(); plate.mesh = pm; root.add_child(plate)
+	var word := Label3D.new(); word.font = font; word.font_size = 64; word.pixel_size = 0.012; word.text = "GARAGE"; word.modulate = Color(1, 1, 1, 0.7)
+	word.rotation.x = -PI / 2; word.position = Vector3(0, 0.02, 2.4); word.visibility_range_end = 120.0; root.add_child(word)
+
+## The HOME door: save, heal and keep the car on the pad. Refused with stars.
+func home_save() -> bool:
+	if action.wanted > 0: action._say("HOME", "Lose the cops first."); return false
+	for c in action.cars:  # a car left on a garage pad goes in the save
+		if not is_instance_valid(c) or action.D.wrecked(c): continue
+		var cp := Vector2(c.global_position.x, c.global_position.z)
+		for h in homes:
+			if cp.distance_to(h.pad) < 3.6:
+				main.garage = {"area": main.area, "kind": c.get_meta("kind", "sedan"), "paint": c.get_meta("paint", ""), "engine_lvl": int(c.get_meta("engine_lvl", 0)),
+					"plate": int(c.get_meta("plate", 0)), "x": c.global_position.x, "z": c.global_position.z, "h": c.rotation.y}
+				_garage_done = true; c.set_meta("keep", true)
+	main.health = 100.0; main.save_game(); saves += 1
+	action._say("SAVED", "Home. Health topped up." + (" Car in the garage." if not main.garage.is_empty() and main.garage.get("area") == main.area else ""))
+	main.mark("home_save")
+	return true
+
+## The saved car waits on its pad when you're in its town.
+func _garage_out() -> void:
+	_garage_done = true
+	var g: Dictionary = main.garage
+	if g.is_empty() or g.get("area", "") != main.area: return
+	var at := Vector2(float(g.x), float(g.z))
+	var c: Node3D = action.add_car(at, Vector2(-sin(float(g.h)), -cos(float(g.h))), str(g.get("kind", "sedan")))
+	c.global_position = Vector3(at.x, 0, at.y); c.rotation.y = float(g.h); c.set_meta("keep", true)
+	if str(g.get("paint", "")) != "": action.paint(c, Color(str(g.paint))); c.set_meta("paint", g.paint)
+	for k in ["engine_lvl", "plate"]: if int(g.get(k, 0)) > 0: c.set_meta(k, int(g[k]))
+	main.mark("garage_car")
+
+## A respray upgrade for the car in the bay. False when maxed or broke.
+func upgrade(i: int) -> bool:
+	var c: Node3D = action.car
+	if c == null: return false
+	var u: Array = UPGRADES[i]; var lvl := int(c.get_meta(u[0], 0)); var price: int = int(u[1]) * (lvl + 1)
+	if lvl >= int(u[2]): action._say(String(u[3]).to_upper(), "Maxed out."); return false
+	if main.cash < price: action._say(String(u[3]).to_upper(), "%s. You have %s." % [main.ui.dollars(price), main.ui.dollars(main.cash)]); return false
+	main.cash -= price; c.set_meta(u[0], lvl + 1); upgrades += 1
+	action._say(String(u[3]).to_upper(), "Fitted. -%s" % main.ui.dollars(price))
+	action.pick_snd.global_position = c.global_position; action.pick_snd.play(); main.mark("upgrade_" + String(u[0]))
+	_show(); return true
 
 func _store(at: Vector2) -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.15
@@ -150,13 +227,25 @@ func _counter() -> void:
 		for st in ["normal", "pressed", "focus"]: b.add_theme_stylebox_override(st, empty)
 		b.add_theme_stylebox_override("hover", hover)
 		b.pressed.connect(buy.bind(i)); box.add_child(b); _btns.append(b)
+	for i in UPGRADES.size():  # the respray's rows
+		var b := Button.new(); b.flat = true; b.alignment = HORIZONTAL_ALIGNMENT_LEFT; b.focus_mode = Control.FOCUS_NONE
+		b.add_theme_font_override("font", main.ui.body); b.add_theme_font_size_override("font_size", 20)
+		for st in ["normal", "pressed", "focus"]: b.add_theme_stylebox_override(st, empty)
+		b.add_theme_stylebox_override("hover", hover); b.pressed.connect(upgrade.bind(i)); b.visible = false; box.add_child(b); _ubtns.append(b)
 	_foot = main.ui._label("", 16, Color(1, 1, 1, 0.7), HORIZONTAL_ALIGNMENT_LEFT); box.add_child(_foot)
 
 ## The panel: the gun counter while open, the hold-up while robbing.
 func _show() -> void:
-	_panel.visible = open or not robbing.is_empty()
-	for b in _btns: b.visible = robbing.is_empty()
-	if not robbing.is_empty():
+	_panel.visible = open or bay_open or not robbing.is_empty()
+	for b in _btns: b.visible = robbing.is_empty() and not bay_open
+	for i in _ubtns.size():
+		_ubtns[i].visible = bay_open and robbing.is_empty()
+		if bay_open and action.car:
+			var u: Array = UPGRADES[i]; var lvl := int(action.car.get_meta(u[0], 0))
+			_ubtns[i].text = "%d    %s%s    %s" % [i + 1, u[3], (" %d" % (lvl + 1)) if int(u[2]) > 1 else "", "fitted" if lvl >= int(u[2]) else main.ui.dollars(int(u[1]) * (lvl + 1))]
+	if bay_open and robbing.is_empty():
+		_title.text = "RESPRAY"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to fit, drive out to leave." if Engine.has_meta("touch") else "1 or 2 fits, drive out to leave."]
+	elif not robbing.is_empty():
 		_title.text = "HOLD-UP"; _foot.text = "%s of %s. Stay in the doorway." % [main.ui.dollars(int(rob_cash)), main.ui.dollars(int(robbing.take))]
 	else:
 		_title.text = gun_name; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to buy, walk out to leave." if Engine.has_meta("touch") else "1 to 6 buy, walk out to leave."]
@@ -166,6 +255,8 @@ func tap(p: Vector2) -> bool:
 	if not _panel.visible: return false
 	for i in _btns.size():
 		if _btns[i].visible and _btns[i].get_global_rect().has_point(p): buy(i); return true
+	for i in _ubtns.size():
+		if _ubtns[i].visible and _ubtns[i].get_global_rect().has_point(p): upgrade(i); return true
 	return _panel.get_global_rect().has_point(p)
 
 ## Buy GOODS[i]: a gun goes in the bag full, armour fills to 100. False when the cash isn't there.
@@ -239,7 +330,14 @@ func _process(dt: float) -> void:
 		else:
 			rob_t += dt; rob_cash = float(robbing.take) * minf(1.0, rob_t / HOLD)
 			if rob_t >= HOLD: _rob_end()
-	if open != was or not robbing.is_empty() or _panel.visible != open: _show()
+	var home_now := false
+	for h in homes: if action.car == null and me.distance_to(h.at) < 1.6: home_now = true
+	if home_now and not _home_in: home_save()
+	_home_in = home_now
+	if not _garage_done: _garage_out()
+	var bay_was := bay_open
+	bay_open = action.car != null and Vector2(action.car.global_position.x, action.car.global_position.z).distance_to(spray_at) < 3.4 and absf(action.car_v) < 3.0
+	if open != was or bay_open != bay_was or bay_open or not robbing.is_empty() or _panel.visible != (open or bay_open): _show()
 	var c: Node3D = action.car
 	var in_bay := c != null and Vector2(c.global_position.x, c.global_position.z).distance_to(spray_at) < 3.4
 	if not in_bay:
@@ -252,6 +350,7 @@ func _process(dt: float) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if main == null or main.state != "play": return
 	if e.is_action_pressed("use") and not e.is_echo() and try_rob(): get_viewport().set_input_as_handled(); return
-	if not open or not e is InputEventKey or not e.pressed or e.echo: return
+	if not (open or bay_open) or not e is InputEventKey or not e.pressed or e.echo: return
 	var k: int = e.physical_keycode - KEY_1
-	if k >= 0 and k < GOODS.size(): buy(k); get_viewport().set_input_as_handled()
+	if bay_open and k >= 0 and k < UPGRADES.size(): upgrade(k); get_viewport().set_input_as_handled()
+	elif open and k >= 0 and k < GOODS.size(): buy(k); get_viewport().set_input_as_handled()

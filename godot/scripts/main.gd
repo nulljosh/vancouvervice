@@ -44,6 +44,7 @@ var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
 var cash := 0      # dollars: mission rewards, saved with the game
 var armour := 0.0  # body armour from the gun store: soaks damage before health
 var shops: Node3D  # shops.gd: gun store, respray, cash drops (town maps only)
+var garage := {}   # the car kept at a safehouse: {area, kind, paint, engine_lvl, plate, x, z, h}
 var health := 100.0
 var played := 0.0
 var drone_t := 0.0
@@ -240,7 +241,7 @@ func new_game() -> void:
 	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
-	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; armour = 0.0; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
+	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; armour = 0.0; garage = {}; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
@@ -249,7 +250,7 @@ func continue_game() -> void:
 	if typeof(s) != TYPE_DICTIONARY: new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
-	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0))
+	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0)); garage = s.get("garage", {})
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = fit_area(s.get("areas", {}).get(h, s.get("area", "downtown")))
@@ -403,7 +404,7 @@ func save_game() -> void:
 	if not player: return
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done, "areas": hero_areas,
-		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to, "armour": armour}
+		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to, "armour": armour, "garage": garage}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
@@ -930,6 +931,32 @@ func _qa_shops(check: Callable) -> void:
 	player.global_position = Vector3(S.gun_at.x, p0.y, S.gun_at.y); cash = 500; S._process(0.05)
 	S._btns[1].pressed.emit()
 	check.call(cash == 0 and A.owned.has("shotgun"), "the counter's rows are buttons: a tap buys the shotgun")
+	# safehouses: a save at the door, the garage car kept, refused with stars
+	check.call(S.homes.size() == (3 if area == "downtown" else 1) and not city.blocked(S.homes[0].at), "a HOME door for each hero (%d)" % S.homes.size())
+	var hm: Dictionary = S.homes[0]; var hat: Vector2 = hm.at
+	var gc: Node3D = A.add_car(hm.pad, hm.dir); gc.global_position = Vector3(hm.pad.x, 0, hm.pad.y); A.paint(gc, Color("#0f3d8c")); gc.set_meta("paint", "0f3d8c"); gc.set_meta("engine_lvl", 1)
+	A.wanted = 1; player.global_position = Vector3(hat.x, p0.y, hat.y); S._home_in = false; S._process(0.05)
+	check.call(S.saves == 0, "the HOME door won't save with a star on you")
+	A.wanted = 0; player.global_position = Vector3(hat.x + 6.0, p0.y, hat.y); S._process(0.05); health = 40.0
+	player.global_position = Vector3(hat.x, p0.y, hat.y); S._process(0.05)
+	var sv = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
+	check.call(S.saves == 1 and health == 100.0 and typeof(sv) == TYPE_DICTIONARY and sv.get("garage", {}).get("paint", "") == "0f3d8c" and int(sv.garage.get("engine_lvl", 0)) == 1,
+		"walk in HOME: saved, health back to 100, the car on the pad kept (paint, engine)")
+	A.cars.erase(gc); gc.queue_free(); S._garage_done = false; S._process(0.05)
+	var back := false
+	for gk in A.cars: back = back or (gk.has_meta("keep") and Vector2(gk.global_position.x, gk.global_position.z).distance_to(hm.pad) < 2.0 and int(gk.get_meta("engine_lvl", 0)) == 1)
+	check.call(back, "the garage car waits on its pad next time")
+	# respray upgrades: the rows show in the bay, engine and plating fit, plating halves damage
+	var uc: Node3D = A.add_car(S.spray_at, S.spray_dir); uc.global_position = Vector3(S.spray_at.x, 0, S.spray_at.y)
+	A.car = uc; A.car_v = 0.0; player.global_position = Vector3(S.spray_at.x, p0.y, S.spray_at.y); S._bay_done = true; S._process(0.05)
+	check.call(S.bay_open and S._ubtns[0].visible and not S._btns[0].visible, "in the respray bay the upgrade rows show")
+	cash = 3600
+	var up: bool = S.upgrade(0) and S.upgrade(0) and not S.upgrade(0) and S.upgrade(1)
+	check.call(up and int(uc.get_meta("engine_lvl", 0)) == 2 and int(uc.get_meta("plate", 0)) == 1 and cash == 0, "engine 1 and 2 ($800, $1,600), then maxed, then plating ($1,200): $%d left" % cash)
+	A.car = null
+	var h0: float = A.D.hp(uc); A.D.hit(uc, uc.global_position + Vector3(0.8, 0.8, 0), Vector3(-1, 0, 0), 40.0)
+	check.call(is_equal_approx(A.D.hp(uc), h0 - 20.0), "armour plating halves a 40 hit (hp %.0f)" % A.D.hp(uc))
+	A.cars.erase(uc); uc.queue_free(); S._process(0.05); garage = {}
 	cash = c0; armour = 0.0; A.owned = w0; player.global_position = p0
 
 func _qa_traffic(check: Callable) -> void:
@@ -1309,13 +1336,13 @@ func _carry(out: Dictionary, live := true) -> void:
 		hero_areas[who] = area
 	out["spots"] = {}; for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
 	out["areas"] = hero_areas.duplicate()
-	out["clock"] = clock; out["rain"] = rain; out["rain_to"] = rain_to; out["wx_t"] = _wx_t; out["hour_set"] = has_meta("hour_set")
+	out["clock"] = clock; out["rain"] = rain; out["rain_to"] = rain_to; out["wx_t"] = _wx_t; out["hour_set"] = has_meta("hour_set"); out["garage"] = garage
 	if out.get("fresh", false): return  # a new game starts with nothing
 	if not live: out["guns"] = carry_guns.duplicate(); out["weapon"] = carry_weapon  # resuming a save: its guns (maybe none), never the title screen's
 	elif action: out["guns"] = action.owned.duplicate(); out["weapon"] = action.weapon
 
 func _uncarry() -> void:
-	spots.clear(); hero_areas.clear()
+	spots.clear(); hero_areas.clear(); garage = handoff.get("garage", {})
 	for h in HEROES:
 		hero_areas[h] = handoff.get("areas", {}).get(h, area)
 		var s = handoff.get("spots", {}).get(h)
