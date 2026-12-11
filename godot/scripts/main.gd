@@ -1930,16 +1930,17 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 			check.call(A.mission.is_empty() and id in A.done, "Tab back to %s: the other job drops, the pass sticks" % who)
 			A.booked()
 			check.call(state == "play" and A.mission.is_empty() and A.wanted == 0, "BOOKED after the pass: back on the street, no mission")
-			set_meta("after", 3); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("after_d", 0.0)
+			set_meta("after", 3); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("after_d", 0.0); set_meta("after_t3", ta)
 		3:
-			move.call(ta > 12.0)
-			if ta < 15.0: return
+			var t3: float = ta - float(get_meta("after_t3", 9.0))  # from BOOKED, not the pass: a filmed Tab there and back takes seconds
+			move.call(t3 > 3.0)
+			if t3 < 6.0: return
 			stop.call()
 			var d: float = moved.call(); var f: int = Engine.get_physics_frames() - int(get_meta("after_f"))
 			check.call(state == "play" and f > 200 and d > 2.0, "still playing 15 s after the pass (%d frames, moved %.0f m)" % [f, d])
 			A.hurt(1000.0); set_meta("after", 4)
 		4:
-			if ta < 21.0: return
+			if ta - float(get_meta("after_t3", 9.0)) < 12.0: return
 			check.call(state == "play" and health > 0.0 and A.mission.is_empty(), "CANUCKED after the pass: patched up, no mission (%s, health %.0f)" % [state, health])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
 			get_tree().quit(1 if has_meta("failed") else 0)
