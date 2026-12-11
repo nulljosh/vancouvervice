@@ -24,6 +24,7 @@ jobs:
           - { name: 4-ben-nopaynodoor, args: "--demo --as Ben" }
           - { name: 5-crash-gunfire, args: "--demo --crash --hour 21 --rain" }  # night and rain
           - { name: 6-tab-towns, args: "--demo --as Joshua --cross --hour 18.5" }  # sunset into dusk
+          - { name: 8-shops-holdup-respray, args: "--demo --shops --hour 17" }  # 4.0: gun store, a 24/7 hold-up, the respray
           - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:

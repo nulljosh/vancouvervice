@@ -1072,6 +1072,52 @@ func _qa_damage(check: Callable) -> void:
 
 ## --demo --crash: a 25 s show reel for the damage model. Drive into a parked car, back off, get out and empty the
 ## magazine into it until it burns and blows up.
+## 4.0 reel (--shops): the gun store counter, buying an SMG, armour and a shotgun, holding up a 24/7, then a
+## beat-up car with 2 stars driven into the respray. Cops are held off so the beats play out. About 45 s.
+func _shops_demo(dt: float, check: Callable) -> void:
+	var A: Node3D = action; var S: Node3D = shops; var t := demo_t
+	A.cop_t = 999.0; A.block_t = 999.0
+	var beat := func(n: int) -> bool:
+		if int(get_meta("sb", 0)) >= n: return false
+		set_meta("sb", n); return true
+	var face := func(at: Vector2, frm: Vector2):
+		var d := at - frm; player.yaw = atan2(d.x, d.y); player.pitch = -0.2  # the camera behind him, looking at the spot
+	if beat.call(1):
+		cash = 2600; var dir: Vector2 = (S.gun_at - city.open_spot(S.gun_at + Vector2(0, 8))).normalized()
+		var from: Vector2 = S.gun_at - Vector2(0, 4); player.global_position = Vector3(from.x, 0.3, from.y); face.call(S.gun_at, from); mark("gun_store")
+	if t > 2.0 and beat.call(2): player.global_position = Vector3(S.gun_at.x, 0.3, S.gun_at.y)
+	if t > 4.0 and beat.call(3): S.buy(0)
+	if t > 6.0 and beat.call(4): S.buy(5)
+	if t > 8.0 and beat.call(5):
+		S.buy(1); check.call(A.owned.has("smg") and A.owned.has("shotgun") and armour == 100.0 and cash == 1550, "Hollow Point Arms: SMG, shotgun and armour bought ($%d left)" % cash)
+	if t > 10.0 and beat.call(6):
+		var st: Dictionary = S.stores[0]; var at: Vector2 = st.at; var from: Vector2 = at - Vector2(0, 4)
+		player.global_position = Vector3(from.x, 0.3, from.y); face.call(at, from); mark("store")
+	if t > 12.0 and beat.call(7):
+		var at: Vector2 = S.stores[0].at; player.global_position = Vector3(at.x, 0.3, at.y); set_meta("c_rob", cash); S.try_rob()
+	if t > 22.0 and beat.call(8):
+		check.call(S.robbing.is_empty() and cash > int(get_meta("c_rob")) and A.wanted >= 2, "held up the 24/7: +$%d, %d stars" % [cash - int(get_meta("c_rob")), A.wanted])
+		for c in A.cops: c.node.queue_free()
+		A.cops.clear(); A.blocks.clear()
+		var start: Vector2 = S.spray_at - S.spray_dir * 30.0
+		var c: Node3D = A.add_car(start, S.spray_dir); c.global_position = Vector3(start.x, 0, start.y); c.rotation.y = atan2(-S.spray_dir.x, -S.spray_dir.y)
+		A.D.own_scale = 1.0; A.D.hit(c, c.global_position + Vector3(0.9, 0.8, -1.0), Vector3(-1, 0, 0), 55.0)
+		var side: Vector2 = start + S.spray_dir.orthogonal() * 2.2
+		player.global_position = Vector3(side.x, 0.3, side.y); A.use(); set_meta("bay_car", c); set_meta("sp0", S.sprays); mark("respray_drive")
+	if has_meta("bay_car") and not has_meta("sprayed") and A.car:
+		var cp: Vector3 = A.car.global_position; var d: Vector2 = S.spray_at - Vector2(cp.x, cp.z)
+		var off := angle_difference(A.car_h, atan2(-d.x, -d.y))
+		A.auto.steer = clampf(off * 2.5, -1.0, 1.0)
+		var dl := d.length()  # cruise in, crawl the last 9 m, stop on the pad
+		A.auto.throttle = (0.6 if A.car_v < 7.0 else 0.0) if dl > 9.0 else ((0.35 if A.car_v < 2.5 else (-1.0 if A.car_v > 4.0 else 0.0)) if dl > 1.2 else (-1.0 if A.car_v > 0.3 else 0.0))
+		if S.sprays > int(get_meta("sp0")):
+			set_meta("sprayed", t); A.auto.throttle = 0.0; A.auto.steer = 0.0
+			var c: Node3D = get_meta("bay_car")
+			check.call(A.wanted == 0 and A.D.hp(c) == 100.0, "drove into the respray: fixed, new paint, stars gone")
+	if t > 45.0 or (has_meta("sprayed") and t > float(get_meta("sprayed")) + 4.0):
+		check.call(has_meta("sprayed"), "the respray happened")
+		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
+
 func _crash_demo(dt: float, check: Callable) -> void:
 	var A: Node3D = action; var D: Node3D = A.D; var T: Node3D = A.traffic; var t := demo_t
 	if not has_meta("x"):
@@ -1495,8 +1541,9 @@ func _demo(dt: float) -> void:
 		if mi >= 0: action.start_mission(OS.get_cmdline_user_args()[mi + 1])
 		if action.mission.is_empty(): action.start_mission()
 		if "--crash" in OS.get_cmdline_user_args(): action.end_mission(); set_meta("crash", true)
+		if "--shops" in OS.get_cmdline_user_args() and shops: action.end_mission(); set_meta("shops_demo", true)
 		set_meta("p0", player.global_position)
-		check.call(who == as_who and (has_meta("crash") or not action.mission.is_empty()), "the mission starts as %s" % as_who)
+		check.call(who == as_who and (has_meta("crash") or has_meta("shops_demo") or not action.mission.is_empty()), "the mission starts as %s" % as_who)
 		return
 	demo_t += dt
 	if "--nohud" in OS.get_cmdline_user_args():  # trailer footage: no HUD, and no in-game score (the trailer has its own)
@@ -1505,6 +1552,7 @@ func _demo(dt: float) -> void:
 	if "--cine" in OS.get_cmdline_user_args(): _cine(dt)
 	if "--police" in OS.get_cmdline_user_args() and action.car and not has_meta("heat_on"): set_meta("heat_on", true); action.wanted = 4; mark("police")  # trailer: a 4-star chase
 	if has_meta("crash"): _crash_demo(dt, check); return
+	if has_meta("shops_demo"): _shops_demo(dt, check); return
 	if "--cross" in OS.get_cmdline_user_args():  # heroes in different towns: Tab loads the other town and back
 		if demo_t < 1.0 or switching: return
 		match int(get_meta("x_step", 0)):
