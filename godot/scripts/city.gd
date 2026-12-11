@@ -35,6 +35,8 @@ var _streets := {}                  # Vector2i -> Array[[Vector2, Vector2, Strin
 var _forest := {}                   # Vector2i (WET_GRID cell) -> forest polygons, for in_woods()
 var _wet := {}                      # Vector2i (GRID cell) -> water polygons touching it, for open_land()
 var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2]], drivable centrelines
+var fwy_lights := []  # [spot, dir] every 80 m on a motorway's right shoulder, for props.highway()
+var fwy_signs := []   # [spot, dir] every 1.4 km of motorway, on the right shoulder: green signs to the next town
 var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the kerb, every 16 m, clear of junctions: for trees and lamps
 var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spawns and parked cars
 var _wall_mat: ShaderMaterial
@@ -144,6 +146,7 @@ func _roads(roads: Array) -> void:
 		for p in r.p:
 			var k := Vector2i(roundi(p[0] * 2.0), roundi(p[1] * 2.0))
 			if not seen.has(k): seen[k] = true; hits[k] = hits.get(k, 0) + 1
+	var fwy_run := 0.0  # motorway distance so far, across ways, so short ways still get their share of signs
 	var junc := {}  # Vector2i (25 m cell) -> Array[Vector2]
 	for k in hits:
 		if hits[k] < 2: continue
@@ -196,6 +199,12 @@ func _roads(roads: Array) -> void:
 				elif w >= 10.0: _paint(yellow, white, a, b, dir, nrm, len, dist, w, junc)
 				if fwy and not bridge and kind == "motorway":  # jersey barriers both sides, broken where ramps meet
 					for s2: float in [1.0, -1.0]: _barrier(deck, a, b, dir, nrm * s2, hw + 0.9, len, junc)
+					var t := 80.0 * ceilf(fwy_run / 80.0)
+					while t < fwy_run + len:
+						fwy_lights.append([a + dir * (t - fwy_run) - nrm * (hw + 2.6), dir]); t += 80.0
+					if int((fwy_run + 700.0) / 1400.0) != int((fwy_run + len + 700.0) / 1400.0) and len > 30.0:
+						fwy_signs.append([a + dir * (len * 0.5) - nrm * (hw + 4.0), dir])
+					fwy_run += len
 				if bridge:
 					var e := sw + 0.25
 					for s: float in [1.0, -1.0]:

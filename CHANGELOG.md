@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## Unreleased
 New: 6 more kinds of people on the street, 8 in all: a businessman in a suit, a guy in a bomber jacket, an older woman in a long puffer coat, a jogger, a construction worker in a hi-vis vest and a teenager in a cream sweater.
 New: day and night. A full day passes in 24 minutes: the sun crosses the sky, evening turns orange and then dark, stars come out, street lamps light up and windows glow across the city.
+New: Highway 1 has tall light standards that glow at night and green signs to the next town with the distance.
 New: awnings over the shops and balconies on the apartments, lined up with the shopfronts and windows.
 New: traffic lights that work. Every junction cycles green, amber and red, and traffic stops at the line and queues behind it. You can still run them.
 New: rain. About 40% of the time the sky greys over, the fog closes in and rain falls round you, louder on the street. Your save remembers the time and the weather.

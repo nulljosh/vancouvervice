@@ -88,6 +88,13 @@ func _ready() -> void:
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
 	props = preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", []); props.towers = city.named
+	var towns := []  # the highway signs point at the town maps
+	if area == "corridor":
+		for a2 in areas:
+			if a2 == "corridor": continue
+			var b2: Array = areas[a2].bounds; var c2 := Vector2((b2[0] + b2[2]) * 0.5, (b2[1] + b2[3]) * 0.5)
+			var k2 := _proj(a2); towns.append([str(areas[a2].get("name", a2)), from_latlon(Vector2(k2[0] - c2.y / k2[3], k2[1] + c2.x / k2[2]), "corridor")])
+	props.highway(city, towns, float(areas.get(area, {}).get("scale", 1.0)) if areas.has(area) else 1.0)
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
 	print("boot action ", Time.get_ticks_msec() - t0, " ms")
 	loot = preload("res://scripts/loot.gd").new(); loot.main = self; loot.action = action; add_child(loot); loot.build(city)
@@ -670,6 +677,7 @@ func _qa(dt: float) -> void:
 		shot.call("_4.png"); player.qa_forward = false
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
+		if area == "corridor": check.call(props.hw_lights > 500 and props.hw_signs.size() > 20, "Highway 1 has light standards (%d) and green signs to the towns (%d)" % [props.hw_lights, props.hw_signs.size()])
 		check.call(city.awnings > 200 and city.balconies > 200, "shopfronts have awnings (%d) and apartments balconies (%d)" % [city.awnings, city.balconies])
 		var c0 := clock; _daylight(23.0)
 		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0

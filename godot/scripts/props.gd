@@ -235,6 +235,52 @@ func _mountains() -> void:
 			var c := CylinderMesh.new(); c.top_radius = 0.0; c.bottom_radius = r * 0.24; c.height = h * 0.24; c.radial_segments = 7; c.material = snow
 			var ci := MeshInstance3D.new(); ci.mesh = c; ci.position = mi.position + Vector3(0, h * 0.385, 0); ci.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; far.add_child(ci)
 
+## Highway scenery (3.0): tall light standards every 80 m on a motorway's right shoulder, their heads lit at night
+## with the street lamps, and BC's green guide signs every 1.4 km naming the next town ahead and how far it is in
+## real kilometres (the corridor is half scale). towns: [[name, spot in this map]].
+var hw_lights := 0
+var hw_signs := []  # [Label3D text] for QA
+func highway(city: Node, towns: Array, scale: float) -> void:
+	var cells := {}
+	for l in city.fwy_lights:
+		var p: Vector2 = l[0]; var d: Vector2 = l[1]; var k := Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
+		if not cells.has(k): cells[k] = []
+		cells[k].append(Transform3D(Basis(Vector3.UP, atan2(-d.y, d.x)), Vector3(p.x, 0, p.y)))  # local +x points over the road
+	var pole := CylinderMesh.new(); pole.top_radius = 0.09; pole.bottom_radius = 0.16; pole.height = 12.0; pole.radial_segments = 6; pole.rings = 1
+	var arm := BoxMesh.new(); arm.size = Vector3(3.2, 0.12, 0.12)
+	var head := BoxMesh.new(); head.size = Vector3(0.9, 0.18, 0.4)
+	var grey := _mat(Color("#8c9196")); grey.metallic = 0.6; grey.roughness = 0.45
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.append_from(pole, 0, Transform3D(Basis(), Vector3(0, 6.0, 0))); st.append_from(arm, 0, Transform3D(Basis(), Vector3(1.5, 11.9, 0)))
+	var pm := st.commit(); pm.surface_set_material(0, grey)
+	head.material = lamp_mat if lamp_mat else _mat(Color("#fff1c9"))
+	for k in cells:
+		for m in [[pm, Vector3.ZERO], [head, Vector3(3.0, 11.8, 0)]]:
+			var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = m[0]; mm.instance_count = cells[k].size()
+			for i in cells[k].size(): mm.set_instance_transform(i, cells[k][i] * Transform3D(Basis(), m[1]))
+			var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = 900.0; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+		hw_lights += cells[k].size()
+	if towns.is_empty(): print("highway ", hw_lights, " lights"); return
+	var board := BoxMesh.new(); board.size = Vector3(6.4, 2.6, 0.12)
+	var green := _mat(Color("#0d6b3c")); green.roughness = 0.5; board.material = green
+	var post := BoxMesh.new(); post.size = Vector3(0.18, 5.6, 0.18); post.material = grey
+	for sg in city.fwy_signs:
+		var p: Vector2 = sg[0]; var d: Vector2 = sg[1]
+		var best := ""; var bd := INF
+		for t in towns:  # the nearest town ahead, within 40 degrees of the road's heading, past the next 1.5 km
+			var v: Vector2 = t[1] - p; var dist := v.length()
+			if dist * 2.0 > 1500.0 * 2.0 * scale and v.normalized().dot(d) > 0.77 and dist < bd: bd = dist; best = t[0]
+		if best == "": continue
+		var root := Node3D.new(); root.position = Vector3(p.x, 0, p.y); root.rotation.y = atan2(-d.x, -d.y)  # +z faces oncoming traffic
+		add_child(root)
+		for x in [-2.4, 2.4]:
+			var pi3 := MeshInstance3D.new(); pi3.mesh = post; pi3.position = Vector3(x, 2.8, -0.12); pi3.visibility_range_end = 700.0; root.add_child(pi3)
+		var bi := MeshInstance3D.new(); bi.mesh = board; bi.position = Vector3(0, 5.0, 0); bi.visibility_range_end = 700.0; root.add_child(bi)
+		var l := Label3D.new(); l.font = load("res://assets/Anton.woff2"); l.font_size = 96; l.pixel_size = 0.012; l.modulate = Color(0.97, 0.98, 0.97)
+		l.text = "%s  %d km" % [best.to_upper(), maxi(1, roundi(bd / scale / 1000.0))]; l.double_sided = false; l.position = Vector3(0, 5.0, 0.07)
+		l.visibility_range_end = 450.0; root.add_child(l); hw_signs.append(l.text)
+	print("highway ", hw_lights, " lights, ", hw_signs.size(), " signs: ", ", ".join(hw_signs.slice(0, 5)))
+
 ## Shop signs: the real names of the businesses around you, shown for the nearest ones only.
 ## Woods: trees on open land (fields, verges, yards, parks), streamed in WOOD-metre cells around the camera so the
 ## whole corridor can be wooded without building all of it. A slow noise sets the density: forest, copse or open
