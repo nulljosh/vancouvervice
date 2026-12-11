@@ -873,17 +873,21 @@ func _qa_traffic(check: Callable) -> void:
 		body.free()
 	T.populate(A.here(), 10)
 	var n: int = T.cars.size()
+	var clk0: float = A.clock
 	for i in 200:
+		A.clock += 0.05  # the lights cycle as they do in play
 		for c in T.cars: T._step(c, 0.05)
-	var moved := 0; var inside := 0; var close := 0
+	A.clock = clk0
+	var moved := 0; var inside := 0; var close := 0; var waiting := 0
 	for c in T.cars:
 		var p := Vector2(c.node.global_position.x, c.node.global_position.z)
 		if c.moved > 20.0: moved += 1
+		elif c.get("queued", false): waiting += 1  # stopped at a red light, or in the queue behind one: working as meant
 		if city.blocked(p): inside += 1
 		for o in T.cars:
 			if o != c and Vector2(o.node.global_position.x, o.node.global_position.z).distance_to(p) < 2.2: close += 1
 	check.call(n >= 8, "traffic spawns on the streets (%d cars)" % n)
-	check.call(moved >= ceili(n * 0.75), "traffic drives: %d of %d cars went 20 m+ in 10 s" % [moved, n])
+	check.call(moved + waiting >= ceili(n * 0.75), "traffic drives: %d of %d cars went 20 m+ in 10 s, %d more wait at a red" % [moved, n, waiting])
 	check.call(inside == 0, "no traffic car inside a building (%d)" % inside)
 	check.call(close == 0, "no two traffic cars on top of each other (%d)" % (close / 2))
 	if n > 0:
