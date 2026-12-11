@@ -38,6 +38,7 @@ var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2]], dri
 var fwy_lights := []  # [spot, dir] every 80 m on a motorway's right shoulder, for props.highway()
 var fwy_signs := []   # [spot, dir] every 1.4 km of motorway, on the right shoulder: green signs to the next town
 var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the kerb, every 16 m, clear of junctions: for trees and lamps
+var big_kerb := []  # the same along primary, secondary and trunk roads: [kerb point, outward normal], for gas stations
 var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spawns and parked cars
 var _wall_mat: ShaderMaterial
 var named: Array = []                 # [name, sign spot Vector2, outward Vector2, height, wall length]: towers 18 m+ with a name
@@ -179,6 +180,7 @@ func _roads(roads: Array) -> void:
 							for jp in junc.get(ck + Vector2i(ox, oy), []):
 								if c.distance_to(jp) < 14.0: clear = false
 					if clear: kerb_pts.append(c + nrm * (hw + 1.1)); kerb_pts.append(c - nrm * (hw + 1.1))
+					if clear and kind in ["primary", "secondary", "trunk"]: big_kerb.append([c + nrm * (hw + 1.1), nrm]); big_kerb.append([c - nrm * (hw + 1.1), -nrm])
 			if foot:
 				_quad(walk, a + nrm * hw, b + nrm * hw, b - nrm * hw, a - nrm * hw, Y_WALK)
 			else:

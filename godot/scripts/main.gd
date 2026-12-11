@@ -929,6 +929,24 @@ func _qa_shops(check: Callable) -> void:
 		player.global_position = Vector3(at2.x + 6.0, p0.y, at2.y); S._process(0.1)
 		check.call(S.robbing.is_empty() and cash > 0 and cash < int(st2.take) * 0.5, "walk off early and keep what you have ($%d of $%d)" % [cash, st2.take])
 		st.cool = 0.0; st2.cool = 0.0; A.wanted = 0; A.heat = 0
+	# gas stations: on a clear lot by a big road, a bigger hold-up (3 stars), pumps that blow and come back
+	check.call(not S.gas.is_empty(), "GASTOWN GAS stations beside the big roads: %d" % S.gas.size())
+	if not S.gas.is_empty():
+		var g: Dictionary = S.gas[0]; var gst: Dictionary = g.store; var gat: Vector2 = gst.at
+		var lot := true
+		for p in g.pumps: lot = lot and not city.blocked(Vector2(p.at.x, p.at.z)) and city.road_dist(Vector2(p.at.x, p.at.z), 8.0) >= 7.0
+		check.call(lot and not city.blocked(gat), "the station sits on open ground, off the road")
+		player.global_position = Vector3(gat.x, p0.y, gat.y); cash = 0; A.wanted = 0
+		S.try_rob(); for i in 100: S._process(0.1)
+		check.call(cash == int(gst.take) and cash >= 400 and A.wanted >= 3, "hold up the gas kiosk: $%d, 3 stars" % cash)
+		gst.cool = 0.0; A.wanted = 0; A.heat = 0
+		var pa: Dictionary = g.pumps[0]; var pb: Dictionary = g.pumps[1]
+		player.global_position = Vector3(gat.x, p0.y, gat.y) + Vector3(g.out.x, 0, g.out.y) * 30.0
+		var hit: bool = S.shot(pa.at + Vector3(0.2, 0.3, 0))
+		check.call(hit and not pa.node.visible and not pb.node.visible and A.wanted >= 2 and S.pumps_blown == 2, "shoot a pump: it blows and takes the other one with it")
+		for i in 130: S._process(1.0)
+		check.call(pa.node.visible and pb.node.visible and pa.back <= 0.0, "the pumps are back after 2 minutes")
+		A.wanted = 0; A.heat = 0; A.wanted_t = 0.0
 	player.global_position = Vector3(S.gun_at.x, p0.y, S.gun_at.y); cash = 500; S._process(0.05)
 	S._btns[1].pressed.emit()
 	check.call(cash == 0 and A.owned.has("shotgun"), "the counter's rows are buttons: a tap buys the shotgun")
@@ -1166,7 +1184,18 @@ func _shops_demo(dt: float, check: Callable) -> void:
 			set_meta("sprayed", t); A.auto.throttle = 0.0; A.auto.steer = 0.0
 			var c: Node3D = get_meta("bay_car")
 			check.call(A.wanted == 0 and A.D.hp(c) == 100.0, "drove into the respray: fixed, new paint, stars gone")
-	if t > 45.0 or (has_meta("sprayed") and t > float(get_meta("sprayed")) + 4.0):
+	# then on foot at a GASTOWN GAS: shoot a pump, both go up
+	var ts: float = float(get_meta("sprayed", 99.0)); var g: Dictionary = S.gas[0] if not S.gas.is_empty() else {}
+	if not g.is_empty() and t > ts + 3.0 and beat.call(9):
+		if A.car: A.use()
+	if not g.is_empty() and t > ts + 5.0 and beat.call(10):
+		var pc: Vector3 = g.pumps[0].at; var p2 := Vector2(pc.x, pc.z); var from: Vector2 = g.at - g.out * 7.0 + g.out.orthogonal() * 6.0
+		player.global_position = Vector3(from.x, 0.3, from.y); face.call(p2, from); set_meta("pb0", S.pumps_blown); mark("gas_station")
+	if not g.is_empty() and t > ts + 7.0 and beat.call(11): A.auto.aim = g.pumps[0].at; A.auto.shoot = true
+	if not g.is_empty() and t > ts + 8.5 and beat.call(12):
+		A.auto.erase("shoot"); A.auto.erase("aim")
+		check.call(S.pumps_blown >= int(get_meta("pb0", 0)) + 2, "shot a gas pump: both pumps went up")
+	if t > 60.0 or (has_meta("sprayed") and t > ts + (13.0 if not g.is_empty() else 4.0)):
 		check.call(has_meta("sprayed"), "the respray happened")
 		print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 

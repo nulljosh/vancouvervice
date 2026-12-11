@@ -510,7 +510,9 @@ func shoot() -> void:
 		_tracer(muzzle, r.at)
 		if W.get("boom", false): _blast(r.at); continue
 		if r.kind == "ped": any_ped = true; D.impact(r.at, -d, "ped"); kill(r.ped, h.global_position)
-		elif r.kind != "none": D.impact(r.at, r.normal, r.kind, r.get("car"))
+		elif r.kind != "none":
+			D.impact(r.at, r.normal, r.kind, r.get("car"))
+			if r.kind == "world" and main.shops: main.shops.shot(r.at)  # a gas pump
 	shot_snd.global_position = muzzle; shot_snd.pitch_scale = randf_range(0.92, 1.08) * (0.7 if W.pellets > 1 or W.get("boom", false) else (1.15 if weapon == "smg" else 1.0)); shot_snd.play()
 	h.pitch = clampf(h.pitch + W.kick, -1.3, 0.9); h.yaw += randf_range(-0.005, 0.005) * (1.0 + W.kick * 40.0); h.shake = maxf(h.shake, 0.08 + W.kick * 2.0)  # kick
 	if not any_ped and wanted == 0: crime(1)  # gunfire downtown gets you noticed
@@ -593,6 +595,7 @@ func _blast(at: Vector3) -> void:
 		if is_instance_valid(c) and c != car and c.global_position.distance_to(at) < 6.5: D.explode(c)
 	if hero().global_position.distance_to(at) < 5.0: hurt(35.0)
 	crime(2)
+	if main.shops: main.shops.blast(at)  # gas pumps go up too
 
 func _tracer(a: Vector3, b: Vector3) -> void:
 	var m := MeshInstance3D.new(); var bx := BoxMesh.new(); var len := a.distance_to(b)

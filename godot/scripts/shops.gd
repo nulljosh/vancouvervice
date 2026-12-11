@@ -50,6 +50,12 @@ var _home_in := true           # one save per visit to the door (true at first: 
 var _garage_done := false      # the saved garage car is out on its pad
 var _ubtns: Array[Button] = []
 var _t := 0.0
+## Gas stations (GASTOWN GAS, fictional): up to 3 per town on a clear lot beside a big road. The kiosk is a store
+## you can hold up (more cash, 3 stars). The pumps blow up when shot, rammed or caught in a blast, and the one next
+## to it goes too; they're back after 120 s.
+var gas := []                  # {at: Vector2 (kerb), out: Vector2, store: Dictionary, pumps: [{node, at: Vector3, back: float}]}
+const PUMP_BACK := 120.0
+var pumps_blown := 0
 
 func build(pois: Array) -> void:
 	var best = null; var rank := 9; var bd := INF
@@ -78,6 +84,17 @@ func build(pois: Array) -> void:
 		for st in stores: if st.at.distance_to(at) < 150.0: ok = false
 		if ok: stores.append({"at": at, "cool": 0.0, "take": 150 + absi(hash(Vector2i(at.round()))) % 450}); _store(at)
 		if stores.size() >= 10: break
+	for e in city.big_kerb:  # gas: a clear 11 x 12 m lot behind the kerb, 500 m apart, clear of the other shops
+		if gas.size() >= 3: break
+		var kp: Vector2 = e[0]; var out: Vector2 = e[1]; var along := out.orthogonal(); var ok := true
+		for g in gas: if g.at.distance_to(kp) < 500.0: ok = false
+		for st in stores: if st.at.distance_to(kp) < 80.0: ok = false
+		if not ok or kp.distance_to(gun_at) < 80.0 or kp.distance_to(spray_at) < 60.0: continue
+		for ix in [-5.5, -2.75, 0.0, 2.75, 5.5]:
+			for iz in [1.0, 4.0, 7.0, 10.0, 12.5]:
+				var q: Vector2 = kp + along * ix + out * iz
+				if city.blocked(q) or city.wet(q) or city.road_dist(q, 8.0) < 7.0: ok = false
+		if ok: _gas(kp, out)
 	var hp := []
 	if main.area == "downtown": for h in main.HEROES: hp.append(main.HEROES[h].at)
 	else: hp.append(city.open_spot(Vector2(90, 90)))
@@ -146,11 +163,61 @@ func upgrade(i: int) -> bool:
 	action.pick_snd.global_position = c.global_position; action.pick_snd.play(); main.mark("upgrade_" + String(u[0]))
 	_show(); return true
 
-func _store(at: Vector2) -> void:
+func _gas(kp: Vector2, out: Vector2) -> void:
+	var root := Node3D.new(); root.position = Vector3(kp.x, 0, kp.y); root.rotation.y = atan2(out.x, out.y); add_child(root)  # local +z = away from the road
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color("#d8dce0"); steel.roughness = 0.6
+	var red := StandardMaterial3D.new(); red.albedo_color = Color("#c8102e"); red.roughness = 0.5
+	var glass := StandardMaterial3D.new(); glass.albedo_color = Color("#2b3a46"); glass.roughness = 0.2
+	var box := func(size: Vector3, pos: Vector3, mat: Material, solid := false) -> Node3D:
+		var bm := BoxMesh.new(); bm.size = size; bm.material = mat; var mi := MeshInstance3D.new(); mi.mesh = bm; mi.visibility_range_end = 320.0
+		if not solid: mi.position = pos; root.add_child(mi); return mi
+		var sb := StaticBody3D.new(); sb.position = pos; var cs := CollisionShape3D.new(); var sh := BoxShape3D.new(); sh.size = size; cs.shape = sh
+		sb.add_child(cs); sb.add_child(mi); root.add_child(sb); return sb
+	box.call(Vector3(11.0, 0.5, 6.4), Vector3(0, 4.7, 4.0), steel)  # canopy
+	box.call(Vector3(11.1, 0.32, 6.5), Vector3(0, 4.42, 4.0), red)  # its red band
+	for x in [-4.6, 4.6]: for z in [1.6, 6.4]: box.call(Vector3(0.3, 4.5, 0.3), Vector3(x, 2.25, z), steel, true)
+	box.call(Vector3(5.0, 3.2, 3.4), Vector3(0, 1.6, 10.6), glass, true)  # the kiosk
+	box.call(Vector3(5.2, 0.5, 3.6), Vector3(0, 3.45, 10.6), red)
+	var pumps := []
+	for x in [-2.4, 2.4]:
+		var pump: Node3D = box.call(Vector3(0.7, 1.7, 0.5), Vector3(x, 0.85, 4.0), red, true)
+		box.call(Vector3(0.9, 0.18, 0.9), Vector3(x, 0.09, 4.0), steel)  # its island
+		pumps.append({"node": pump, "at": root.to_global(Vector3(x, 0.85, 4.0)), "back": 0.0})
+	var font: Font = load("res://assets/Anton.woff2")
+	var sign := Label3D.new(); sign.font = font; sign.font_size = 110; sign.pixel_size = 0.012; sign.text = "GASTOWN GAS"
+	sign.modulate = Color("#ffd23f"); sign.outline_size = 18; sign.outline_modulate = Color(0, 0, 0, 0.9); sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	sign.position = Vector3(0, 6.0, 4.0); sign.visibility_range_end = 260.0; root.add_child(sign)
+	var door3: Vector3 = root.to_global(Vector3(0, 0, 8.3)); var door := Vector2(door3.x, door3.z)
+	var st := {"at": door, "cool": 0.0, "take": 400 + absi(hash(Vector2i(door.round()))) % 600, "gas": true}
+	stores.append(st); _store(door, "GAS 24/7")
+	gas.append({"at": kp, "out": out, "store": st, "pumps": pumps})
+
+## A round, a ram or a blast at `at`: blows the pump it hits (true), and the one beside it goes too.
+func shot(at: Vector3, r := 1.0) -> bool:
+	for g in gas:
+		for p in g.pumps:
+			if p.back <= 0.0 and Vector2(at.x, at.z).distance_to(Vector2(p.at.x, p.at.z)) < r and absf(at.y - p.at.y) < 2.0:
+				_blow(p); return true
+	return false
+
+func _blow(p: Dictionary) -> void:
+	p.back = PUMP_BACK; p.node.visible = false; p.node.process_mode = Node.PROCESS_MODE_DISABLED; pumps_blown += 1
+	for cs in p.node.find_children("*", "CollisionShape3D", true, false): cs.set_deferred("disabled", true)
+	action.D.burst(p.at + Vector3(0, 1.5, 0), Color(1.0, 0.45, 0.1), 50, 7.0, 1.4, 1.4, -1.0)  # a fireball that rises
+	action._blast(p.at)  # (which chains to the pump beside it through blast())
+	main.mark("pump")
+
+## An explosion at `at` sets off any pump within 6 m.
+func blast(at: Vector3) -> void:
+	for g in gas:
+		for p in g.pumps:
+			if p.back <= 0.0 and p.at.distance_to(at) < 6.0: _blow(p)
+
+func _store(at: Vector2, word := "24/7") -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.15
 	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 1, 1, 0.8); tm.material = rm
 	ring.mesh = tm; ring.position = Vector3(at.x, 0.12, at.y); ring.visibility_range_end = 160.0; add_child(ring)
-	var sign := Label3D.new(); sign.font = load("res://assets/Anton.woff2"); sign.font_size = 96; sign.pixel_size = 0.012; sign.text = "24/7"
+	var sign := Label3D.new(); sign.font = load("res://assets/Anton.woff2"); sign.font_size = 96; sign.pixel_size = 0.012; sign.text = word
 	sign.modulate = Color("#5fd35a"); sign.outline_size = 18; sign.outline_modulate = Color(0, 0, 0, 0.9); sign.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
 	sign.position = Vector3(at.x, 3.6, at.y); sign.visibility_range_end = 200.0; add_child(sign)
 
@@ -160,7 +227,7 @@ func try_rob() -> bool:
 	var me: Vector2 = action.here()
 	for st in stores:
 		if me.distance_to(st.at) > 1.6: continue
-		if st.cool > action.clock: action._say("24/7", "Cleaned out. Come back later."); return true
+		if st.cool > action.clock: action._say("GASTOWN GAS" if st.get("gas", false) else "24/7", "Cleaned out. Come back later."); return true
 		robbing = st; rob_t = 0.0; rob_cash = 0.0; st.cool = action.clock + 600.0
 		if action.wanted < 1: action.crime(1)
 		action.react(Vector3(st.at.x, 1, st.at.y), 25.0, 0.7)
@@ -169,9 +236,9 @@ func try_rob() -> bool:
 	return false
 
 func _rob_end() -> void:
-	var got := int(rob_cash); robbing = {}; robs += 1
+	var got := int(rob_cash); var big: bool = robbing.get("gas", false); robbing = {}; robs += 1
 	main.cash += got
-	if got > 0: action.wanted = maxi(action.wanted, 2); action.wanted_t = 0.0
+	if got > 0: action.wanted = maxi(action.wanted, 3 if big else 2); action.wanted_t = 0.0
 	action._say("+%s" % main.ui.dollars(got), "Now get out of there.")
 	main.mark("robbed"); _show()
 
@@ -330,6 +397,14 @@ func _process(dt: float) -> void:
 		else:
 			rob_t += dt; rob_cash = float(robbing.take) * minf(1.0, rob_t / HOLD)
 			if rob_t >= HOLD: _rob_end()
+	for g in gas:  # pumps: back after a while, and a car that hits one at speed sets it off
+		for p in g.pumps:
+			if p.back > 0.0:
+				p.back -= dt
+				if p.back <= 0.0:
+					p.node.visible = true; p.node.process_mode = Node.PROCESS_MODE_INHERIT
+					for cs in p.node.find_children("*", "CollisionShape3D", true, false): cs.set_deferred("disabled", false)
+			elif action.car and absf(action.car_v) > 6.0 and action.car.global_position.distance_to(p.at) < 2.0: _blow(p)
 	var home_now := false
 	for h in homes: if action.car == null and me.distance_to(h.at) < 1.6: home_now = true
 	if home_now and not _home_in: home_save()

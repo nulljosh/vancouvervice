@@ -286,7 +286,7 @@ func _draw() -> void:
 		_icon(_to_screen(main.shops.spray_at, here), Color("#5ab4ff"), "R")
 		for h in main.shops.homes: _icon(_to_screen(h.at, here), Color.WHITE, "H")
 		for st in main.shops.stores:
-			if full or st.at.distance_to(here) < 600.0: _icon(_to_screen(st.at, here), Color("#5fd35a") if st.cool <= A.clock else Color("#6b7075"), "$")
+			if full or st.at.distance_to(here) < 600.0: _icon(_to_screen(st.at, here), (Color("#ffd23f") if st.get("gas", false) else Color("#5fd35a")) if st.cool <= A.clock else Color("#6b7075"), "$")
 	for c in A.cops:
 		var on := fmod(_blink, 0.5) < 0.25
 		_dot(_to_screen(Vector2(c.node.global_position.x, c.node.global_position.z), here), Color("#ff3b30") if on else Color("#2a6bff"), 5.0)
