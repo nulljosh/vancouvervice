@@ -886,7 +886,8 @@ func _qa_runner(check: Callable) -> void:
 	A.end_mission(); A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "foot_chase", "at": "spot"}]})
 	var r2: Dictionary = A.mission.runner; r2.node.global_position = A.hero().global_position + Vector3(95, 0, 0); A._mission(0.1)
 	check.call(A.mission.fails == 1 and A.banner.begins_with("MISSION FAILED"), "a foot chase fails when he's 90 m clear")
-	A.end_mission(); check.call(not is_instance_valid(r2.node) or r2.node.is_queued_for_deletion(), "ending the mission clears a runner still running")
+	var r3: Dictionary = A.mission.get("runner", {})  # the retry's fresh runner
+	A.end_mission(); check.call(r3 and r3 != r2 and r3.node.is_queued_for_deletion() and not r3 in A.peds, "ending the mission clears a runner still running")
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
 	A.epilogue = []; A.run_mission({"title": "QA", "places": {"spot": "here"}, "epilogue": [["ONE", "a"], ["TWO", "b"]], "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 0.5}]})
 	A._mission(0.6); var e_pass: String = A.banner; var e_left: int = A.epilogue.size()
