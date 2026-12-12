@@ -899,6 +899,10 @@ func _qa_runner(check: Callable) -> void:
 	check.call(A.mission.fails == 1 and A.banner.begins_with("MISSION FAILED"), "a foot chase fails when he's 90 m clear")
 	var r3: Dictionary = A.mission.get("runner", {})  # the retry's fresh runner
 	A.end_mission(); check.call(r3 and r3 != r2 and r3.node.is_queued_for_deletion() and not r3 in A.peds, "ending the mission clears a runner still running")
+	var looks := {}
+	for i in 12:
+		var cp: Dictionary = A.add_ped(A.here() + Vector2(40, 0), "thief"); looks[cp.node.scene_file_path.get_file()] = true; cp.node.queue_free(); A.peds.erase(cp)
+	check.call(looks.keys().all(func(f): return f in ["ped_m.glb", "ped_b.glb", "ped_s.glb"]), "Pierce's people wear the hoodie, the bomber or the suit, never hi-vis (%s)" % ", ".join(looks.keys()))
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
 	A.epilogue = []; A.run_mission({"title": "QA", "places": {"spot": "here"}, "epilogue": [["ONE", "a"], ["TWO", "b"]], "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 0.5}]})
 	A._mission(0.6); var e_pass: String = A.banner; var e_left: int = A.epilogue.size()

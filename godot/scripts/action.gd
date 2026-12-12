@@ -195,8 +195,9 @@ func _kit(n: Node3D) -> void:
 		var um := StandardMaterial3D.new(); um.albedo_color = Color("#f2efe8"); cup.material = um
 		var ci := MeshInstance3D.new(); ci.mesh = cup; ci.position = Vector3(-0.24, 1.0, 0.16); n.add_child(ci)
 
+const CREW := [1, 2, 3]  # Pierce's people (thieves, runners): the hoodie, the bomber, the suit. Never the hi-vis worker, the grandma or the teen
 func add_ped(at: Vector2, role := "") -> Dictionary:
-	var pick := randi() % PEDS.size()
+	var pick: int = CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size()
 	var n: Node3D = (load(PEDS[pick]) as PackedScene).instantiate(); add_child(n)
 	n.global_position = Vector3(at.x, 0.0, at.y); n.scale = Vector3.ONE * randf_range(0.92, 1.06)
 	var d := street_dir(at) * (1.0 if randf() < 0.5 else -1.0)
