@@ -1215,7 +1215,7 @@ func hero_changed(hero_name: String) -> void:
 
 func run_mission(def: Dictionary, id := "") -> void:
 	end_mission()
-	if def.get("rain", false) and not main.has_meta("qa_dry"): main.rain_to = 1.0  # the finale is called Rainy Day
+	if def.get("rain", false) and not main.has_meta("qa_dry"): main.rain_to = 1.0; main.rain = 1.0  # the finale is called Rainy Day: it opens in the rain
 	var home: Vector2 = city.open_spot(main.HEROES[def.hero].at if def.has("hero") else here())
 	var at := {}
 	for k in def.get("places", {}): at[k] = _place(def.places[k], home)

@@ -166,6 +166,8 @@ func _weather(dt: float) -> void:
 	if _wx_t <= 0.0:
 		_wx_t = 3.0; rain_to = 1.0 if randf() < 0.4 else 0.0
 		if qa != "" and not "--rain" in OS.get_cmdline_user_args(): rain_to = 0.0  # QA stays dry unless asked: checks compare shots
+	var md: Dictionary = action.mission.get("def", {}) if action else {}
+	if md.get("rain", false) and not action.mission.get("passed", false): rain_to = 1.0  # a rain mission holds its rain whatever the forecast (QA's dry rule included)
 	rain = move_toward(rain, rain_to, dt / 45.0)  # it rolls in over 45 s
 	var cam := get_viewport().get_camera_3d()
 	for i in _rain_fx.size():
@@ -865,6 +867,11 @@ func _qa_runner(check: Callable) -> void:
 	check.call(prop != null and get_tree().get_processed_tweens().size() == tw0, "the pickup prop spins without a looping tween (%d tweens, %d before)" % [get_tree().get_processed_tweens().size(), tw0])
 	A._mission(0.1); check.call(prop != null and not is_equal_approx(prop.rotation.y, r0) and A.mission.step == 1 and not A.mission.has("prop"), "the prop turns, and walking onto it picks it up (step %d)" % A.mission.step)
 	A.end_mission()
+	# a rain mission rains from its first frame and holds through a forecast change (films run under QA's dry rule)
+	A.run_mission({"title": "QA", "rain": true, "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
+	var r_in := rain; _wx_t = 0.0; _weather(0.01)
+	check.call(r_in > 0.99 and rain_to == 1.0 and rain > 0.99, "a rain mission opens in the rain and the forecast can't dry it (%.2f, to %.1f)" % [r_in, rain_to])
+	A.end_mission(); rain = 0.0; rain_to = 0.0; _wx_t = 3.0; _weather(0.0)
 	# a hold step with a door: a parkade door goes up on the wall and rolls up as the hold runs, then stays up
 	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0, "door": true}, {"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
 	var door: Dictionary = A.mission.get("door", {}); var shut: float = door.panel.scale.y if door else 0.0

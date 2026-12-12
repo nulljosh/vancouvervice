@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Rainy Day rains now. It opens in a downpour and no forecast change can dry it out (the weather rule for test runs was cancelling it).
 Sliding Doors: Vance's parkade has a real roll-up door now, and it rolls up as Ben clones the remote (it was a marker on the pavement).
 New: Hollow Point Arms, a gun store in every town (orange G on the map). Stand in its doorway: 1 to 6 buy an SMG, shotgun, rifle, sniper, launcher or body armour.
 New: body armour. A blue bar over your health soaks hits until it runs out.
