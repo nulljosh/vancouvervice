@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Rainy Day's finale ride: Joshua climbs into Dad's van at Waterfront and rides shotgun to the marina while Dad drives. Pierce's vests line the route; Dad pulls up beside each one until it's down, waits behind traffic and won't let you out until you're there.
 New mission: Door Hangers (Ben). A growth hacker in a vest is hanging flyers on Dad's customers' doors on Harwood Street, with Dad's logo and somebody else's QR code. Take the van to the West End, run him down and bring his clipboard home. Pays $500. That makes 15 missions.
 Fix: Pierce's people look the part. Mission thieves and runners wear the hoodie, the bomber or the suit; the hi-vis construction worker, the grandma and the teen are just walkers again.
 New: foot chases. On Expo Line the runner bolts at Main Street: run him down before he gets 90 m clear, or drop him. He tires; you're faster, until you're winded.
