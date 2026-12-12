@@ -52,7 +52,7 @@ From the two gap reports of 2026-12-09 (`docs/research/gameplay.md`, `docs/resea
 10. Shops (gun store, respray) and corner store and gas station robberies. 4.0 starts here.
 11. Scenery on the Highway 1 map, a regional skyline mesh so downtown shows from everywhere, a real elevation mesh for the mountains.
 12. The real trailer (marks work), and Godot QA in CI on Linux.
-13. The story (5.0), in progress 2026-12-11: the ten missions in `docs/design/story.md`, in order per hero. Built: Genius Bar, Burrard Bridge (Joshua), Dad's Hard Drive, Repo (Brian), No Pay, No Door (Ben). Next: Launch Party (Joshua), Sliding Doors (Ben), then mission givers on the phone.
+13. The story (5.0), in progress 2026-12-11: the ten missions in `docs/design/story.md`, in order per hero. Built: Genius Bar, Burrard Bridge, Launch Party (Joshua), Dad's Hard Drive, Repo (Brian), No Pay, No Door (Ben). Next: Sliding Doors (Ben), Seagull Season (Brian), then mission givers on the phone.
 Proposed order of majors from the research: 3.0 a city that notices, 4.0 money, 5.0 fights and chases, 6.0 story, 7.0 getting around, 8.0 heists, 9.0 online, 10.0 ship it.
 
 ## Known issues

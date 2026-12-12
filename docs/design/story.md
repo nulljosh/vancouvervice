@@ -74,7 +74,7 @@ Fail: WASHED OUT, BOOKED. Reward: $350.
 > HARLAN: "Bill my assistant. Net 90."
 > DAD: "Net 90. He gets his remote back in 90 days."
 
-**3. Burrard Bridge, Rush Hour** (Joshua) *built, `burrard_bridge` in `action.MISSIONS`; starts after Genius Bar (each hero's missions run in table order)*
+**3. Burrard Bridge, Rush Hour** (Joshua) *built, `burrard_bridge` in `action.MISSIONS` (marker on the Kits half of the deck, -1646, 1022); starts after Genius Bar (each hero's missions run in table order)*
 Pierce reports Joshua's car stolen (it is) and his vests come hunting; Joshua runs for Dad's across the bridge.
 Where: Steam Clock (715, -129) start; Burrard Street Bridge midspan (-1336, 901; road "Burrard Street Bridge");
 Dad's garage (-2668, 1636). Steps: steal; stars(2); lose_stars; drive_to bridge midspan; drive_to garage;
@@ -93,7 +93,7 @@ Fail: WASHED OUT, BOOKED, van left behind. Reward: the work van (slow, heavy, ra
 > DAD: "Forty-two dollars a day to park down here. They can keep it. No. I want the van."
 > Objective: *Take back the van. Leave the parking ticket.*
 
-**5. Launch Party** (Joshua)
+**5. Launch Party** (Joshua) *built, `launch_party` in `action.MISSIONS`; the chase is the driver's car (the `chase` step), 2 stars to lose, the marina comes back in mission 10*
 Crash FastFollow's launch party on Granville, where Pierce is demoing Joshua's app with a new icon. Take his laptop and learn Harlan Vance is in it.
 Where: Levels Nightclub POI (288, 4), Granville St; Coal Harbour marina (-457, -801).
 Steps: drive_to the club; kill 2 bouncers; Pierce's driver grabs the laptop and runs; steal; stars(3); chase

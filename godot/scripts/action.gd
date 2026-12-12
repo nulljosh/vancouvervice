@@ -940,7 +940,7 @@ const MISSIONS := {
 	},
 	"burrard_bridge": {
 		"hero": "Joshua", "title": "BURRARD BRIDGE, RUSH HOUR", "sub": "Pierce reported your car stolen. Lose the cops and get to Dad's in Kits.",
-		"places": {"start": "home", "bridge": [-1336, 901], "garage": [-2668, 1636, "curb"]},  # the bridge's midspan, Dad's garage on Yew St
+		"places": {"start": "home", "bridge": [-1646, 1022], "garage": [-2668, 1636, "curb"]},  # the Kits half of the Burrard Street Bridge deck (map road), Dad's garage on Yew St
 		"car": ["start", "bridge"], "reward": 800, "film": 780.0, "limit": 1200.0, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
@@ -950,6 +950,23 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "bridge", "r": 30.0, "text": "Get over the Burrard Bridge", "say": ["DAD", "\"Come to the garage. Bring the laptop.\""]},
 			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get to Dad's garage on Yew Street", "say": ["THE BRIDGE", "Backed up. It's always backed up."]},
 			{"type": "walk_to", "at": "garage", "r": 3.0, "text": "Knock on the garage door"},
+		],
+	},
+	"launch_party": {
+		"hero": "Joshua", "title": "LAUNCH PARTY", "sub": "FastFollow's launch party on Granville. Pierce is demoing your app with a new icon.",
+		"places": {"start": "home", "club": [288, 4, "curb"]},  # the club strip on Granville
+		"car": ["start", "club"], "reward": 2000, "film": 600.0, "limit": 1200.0,
+		"passed": "Pierce's laptop: Harlan Vance's money is all over FastFollow.",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "club", "r": 16.0, "slow": 4.0, "text": "Crash the launch party on Granville", "say": ["ON STAGE", "\"FASTFOLLOW. Ship first. Ask never.\""]},
+			{"type": "kill", "at": "club", "n": 2, "text": "Get past the bouncers (red tags)", "say": ["LAUNCH PARTY", "Same app. New icon. Same bugs."]},
+			{"type": "chase", "at": "club", "text": "Pierce's driver has the laptop. Wreck his car", "say": ["HE'S RUNNING", "The driver took Pierce's laptop. After him."]},
+			{"type": "kill", "at": "drop", "n": 1, "text": "The driver's out. Drop him", "say": ["HE'S OUT", "\"I just drive the car, man!\""]},
+			{"type": "pickup", "at": "drop", "color": "#9aa3ad", "text": "Grab Pierce's laptop"},
+			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["THE LAPTOP", "Harlan Vance's name is on every invoice."]},
+			{"type": "lose_stars", "at": "drop", "text": "Lose the cops"},
 		],
 	},
 	"dads_drive": {

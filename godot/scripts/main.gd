@@ -1875,9 +1875,16 @@ func _demo(dt: float) -> void:
 	elif shaking:  # drive away from the job until the stars drop, then come back
 		if A.car:
 			var me5: Vector2 = A.here(); var away: Vector2 = get_meta("escape", Vector2.INF)
-			if away == Vector2.INF or me5.distance_to(away) < 40.0:
-				var dir5: Vector2 = (me5 - A.goal()).normalized() if me5.distance_to(A.goal()) > 1.0 else Vector2.RIGHT
-				away = me5 + dir5.rotated(randf_range(-0.6, 0.6)) * 500.0; set_meta("escape", away)
+			var cop5 := Vector2.INF  # the nearest cruiser: run from it, not just from the job
+			for k in A.cops:
+				var kp := Vector2(k.node.global_position.x, k.node.global_position.z)
+				if kp.distance_to(me5) < cop5.distance_to(me5): cop5 = kp
+			set_meta("escape_t", get_meta("escape_t", 0.0) - dt)
+			var hot: bool = cop5 != Vector2.INF and cop5.distance_to(me5) < 55.0 and get_meta("escape_t", 0.0) <= 0.0  # one on our tail: turn away from it
+			if away == Vector2.INF or me5.distance_to(away) < 40.0 or hot:
+				var from5: Vector2 = cop5 if cop5 != Vector2.INF else A.goal()
+				var dir5: Vector2 = (me5 - from5).normalized() if me5.distance_to(from5) > 1.0 else Vector2.RIGHT
+				away = me5 + dir5.rotated(randf_range(-0.6, 0.6)) * 500.0; set_meta("escape", away); set_meta("escape_t", 8.0)
 			follow.call(away)
 		else:
 			var mc: Node3D = car_near.call()
@@ -1961,7 +1968,9 @@ func _demo(dt: float) -> void:
 		check.call(cash >= pay, "mission pays %s (cash %s)" % [ui.dollars(pay), ui.dollars(cash)])
 		check.call(w.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
-		check.call(off < 30.0, "%s ends at the last marker (%.0f m)" % [who, off])
+		var last_t: String = w.def.steps.back().get("type", "") if not w.get("def", {}).is_empty() else ""
+		if last_t == "lose_stars": check.call(A.wanted == 0, "%s got away clean (the job ends when the cops are lost, %.0f m out)" % [who, off])
+		else: check.call(off < 30.0, "%s ends at the last marker (%.0f m)" % [who, off])
 		var snaps_ok: int = 4 + int(t / 45.0)  # a long cross-town job drives further: the allowance grows with it
 		check.call(get_meta("unstick", 0) <= snaps_ok, "autopilot needed %d snap-backs onto the road (%d allowed for %.0f s: the bot, not the game, wedges at packed downtown corners)" % [get_meta("unstick", 0), snaps_ok, t])
 		if not w.get("passed", false): print("QA FAILED"); get_tree().quit(1); return
