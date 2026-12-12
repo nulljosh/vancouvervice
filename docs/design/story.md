@@ -181,6 +181,10 @@ S = under a day, M = a few days, L = a week or more. F0 is the shared prerequisi
 | F10 | Boats on False Creek: water must stop being `blocked`, boat handling, dock spawn | L | 7, 10 |
 | F11 | SkyTrain: train on `downtown.json` rail lines, stations, schedule, a train to tail and to board | L | 9 (and free roam) |
 
+## One-liners (built)
+
+`action.QUIPS`: each hero has three lines for taking a car (`jack`), the stars arriving (`stars`) and shaking the cops (`lost`). Shown like mission dialogue, at most one every 30 s, never over a line already on screen, taking turns. Add an event by adding a key and a `quip("key")` call.
+
 ## Build these next (cheapest first)
 
 The live order is roadmap.md "Godot next" (cash, health and BOOKED come first now); the missions below keep this order within it.

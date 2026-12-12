@@ -867,6 +867,15 @@ func _qa_runner(check: Callable) -> void:
 	check.call(prop != null and get_tree().get_processed_tweens().size() == tw0, "the pickup prop spins without a looping tween (%d tweens, %d before)" % [get_tree().get_processed_tweens().size(), tw0])
 	A._mission(0.1); check.call(prop != null and not is_equal_approx(prop.rotation.y, r0) and A.mission.step == 1 and not A.mission.has("prop"), "the prop turns, and walking onto it picks it up (step %d)" % A.mission.step)
 	A.end_mission()
+	# one-liners: the hero speaks on the stars, the cooldown holds the next, the lines take turns
+	A.end_mission(); A.wanted = 0; A.quip_t = 0.0; A.banner_t = 0.0
+	A.crime(1); var q1: String = A.banner
+	A.wanted = 0; A.banner_t = 0.0; A.quip("lost"); var q2: String = A.banner
+	A.quip_t = 0.0; A.banner_t = 0.0; A.quip("stars"); var q3: String = A.banner
+	var said := false
+	for l in A.QUIPS[who].stars: if q1 == who.to_upper() + "\n\"%s\"" % l: said = true
+	check.call(said and q2 == q1 and q3 != q1, "the hero says a one-liner when the stars come, once per 30 s, and the next is a new line (%s)" % q3.replace("\n", " "))
+	A.wanted = 0; A.quip_t = 0.0; A.banner_t = 0.0; A.banner = ""
 	# a rain mission rains from its first frame and holds through a forecast change (films run under QA's dry rule)
 	A.run_mission({"title": "QA", "rain": true, "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
 	var r_in := rain; _wx_t = 0.0; _weather(0.01)

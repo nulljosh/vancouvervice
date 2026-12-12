@@ -37,6 +37,27 @@ var flash: OmniLight3D
 var mission := {}             # def, step, at (named places), markers, thieves, car, prop, left, held, fails, passed
 var banner := ""
 var banner_t := 0.0
+## One-liners: each hero says something when he takes a car, when the stars come, and when he shakes them. Shown
+## like mission dialogue (name over the line), at most one every 30 s, never over a line already on screen.
+const QUIPS := {
+	"Joshua": {
+		"jack": ["Borrowing it. Like open source.", "I'll leave a five-star review.", "Ship it."],
+		"stars": ["That's a lot of notifications.", "Cool. Cool cool cool. Cops.", "This is not in the pitch deck."],
+		"lost": ["Lost them. Like my seed round.", "Cache cleared.", "And we're back online."],
+	},
+	"Brian": {
+		"jack": ["Forty years driving. First time in this seat.", "Needs new springs. Not my problem today.", "Mirrors. Seat. Go."],
+		"stars": ["Officer, I install doors.", "I've been honked at worse.", "Your mother is going to hear about this."],
+		"lost": ["Gone. Like a cheap opener in January.", "Quiet. Good.", "That's enough excitement for a Tuesday."],
+	},
+	"Ben": {
+		"jack": ["A car is a garage door with wheels.", "Keys in it. Classic.", "Company vehicle now."],
+		"stars": ["Oh, now they want to talk.", "Not today, officers.", "I have a service call at three."],
+		"lost": ["And they're gone.", "Back to work.", "Never saw me. Nobody ever does."],
+	},
+}
+var quip_t := 0.0
+var _quip_i := {}
 var clock := 0.0              # game seconds (not the wall clock, so a QA run replays the same way)
 var cops: Array = []            # {node, v, h, bar_r, bar_b, siren, t}
 var _lib: AnimationLibrary
@@ -465,7 +486,16 @@ func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	if not step().is_empty() and title in mission.def.get("fail", []): _fail(title)
 
 func crime(stars: int) -> void:
+	if wanted == 0 and stars > 0: quip("stars")
 	wanted = mini(5, wanted + stars); wanted_t = 0.0
+
+## A one-liner from whoever you're playing, for `ev` ("jack", "stars", "lost"). Lines take turns, never repeat back to back.
+func quip(ev: String) -> void:
+	if quip_t > 0.0 or banner_t > 0.0 or not QUIPS.has(main.who): return
+	var lines: Array = QUIPS[main.who].get(ev, [])
+	if lines.is_empty(): return
+	var k: String = main.who + ev; var i: int = _quip_i.get(k, 0); _quip_i[k] = i + 1
+	_say(main.who.to_upper(), "\"%s\"" % lines[i % lines.size()]); quip_t = 30.0; main.mark("quip")
 
 # --- guns -------------------------------------------------------------------------------
 
@@ -672,6 +702,7 @@ func use(quick := false) -> void:
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	h.driving = true
 	engine.play()
+	if car != mission.get("car"): quip("jack")  # before the star, so the jack gets the line
 	if wanted == 0 and car != mission.get("car"): crime(1)  # it's not your car (a star at most: jacking doesn't stack)
 
 ## The door: a short low thunk (the crash sample pitched down and cut off), not a squeak.
@@ -880,7 +911,9 @@ func _police(dt: float) -> void:
 	searching = wanted > 0 and not near
 	if wanted > 0:
 		wanted_t = wanted_t + dt if searching else 0.0
-		if wanted_t > 20.0: wanted -= 1; wanted_t = 0.0
+		if wanted_t > 20.0:
+			wanted -= 1; wanted_t = 0.0
+			if wanted == 0: quip("lost")
 	if wanted == 0: heat = 0
 	_roadblocks(dt)
 
@@ -1594,7 +1627,7 @@ func status() -> String:
 
 func _physics_process(dt: float) -> void:
 	if main.state != "play" or hero() == null: return
-	cool -= dt; banner_t -= dt; clock += dt
+	cool -= dt; banner_t -= dt; quip_t -= dt; clock += dt
 	_populate(dt); _walk(dt); traffic.tick(dt)
 	if car: _drive(dt)
 	else: _keep_out_of_cars()
