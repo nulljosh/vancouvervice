@@ -1926,7 +1926,7 @@ func _demo(dt: float) -> void:
 			var fw := Vector2(-sin(A.car_h), -cos(A.car_h)); var rel: Vector2 = tp - Vector2(me3.x, me3.z)
 			if rel.length() < 16.0 and fw.dot(rel.normalized()) > 0.7: steer_to.call(tp, 100.0, 24.0)  # right behind it: ram
 			else: follow.call(tp)
-	elif typ == "walk_to":
+	elif typ == "walk_to" or typ == "gull":  # (the gull: on foot, run at it, it hops on)
 		if A.car:
 			A.auto.throttle = 0.0; A.auto.steer = 0.0
 			if absf(A.car_v) < 1.0: A.auto.use = true

@@ -102,7 +102,7 @@ Fail: WASHED OUT, BOOKED, driver reaches the marina before you. Reward: $2,000; 
 > SCREEN ON STAGE: "FASTFOLLOW. Ship first. Ask never."
 > Objective: *Same app. New icon. Same bugs.*
 
-**6. Seagull Season** (Brian)
+**6. Seagull Season** (Brian) *built, `seagull_season` in `action.MISSIONS`; the new `gull` step (`action._gull`, `_gull_tick`): 3 perches from the beach to the gelato shop, it hops when you get within 7 m on foot*
 Dad keeps the backup USB in his fish-and-chips hand at Kits Beach. A seagull takes both.
 Where: garage start; Kits Beach (-2593, 979); Paradiso Italian Gelato POI (-2621, 1228), where the gull drops it.
 Steps: drive_to Kits Beach; chase the gull on foot (moving marker, 3 perches along the beach);

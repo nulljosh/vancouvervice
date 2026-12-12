@@ -1000,6 +1000,21 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Bring the van home to the garage"},
 		],
 	},
+	"seagull_season": {
+		"hero": "Brian", "title": "SEAGULL SEASON", "sub": "Dad keeps the backup USB in his fish and chips hand at Kits Beach. A seagull takes both.",
+		"places": {"garage": "home", "beach": [-2593, 979], "gelato": [-2621, 1228, "curb"]},  # Kits Beach, the gelato shop on Yew
+		"car": ["garage", "beach"], "reward": 600, "film": 600.0, "limit": 1000.0,
+		"passed": "Dad: \"Fourteen years in Kits. First time I've chased one.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "beach", "r": 22.0, "slow": 5.0, "text": "Drive down to Kits Beach for fish and chips"},
+			{"type": "gull", "at": "beach", "to": "gelato", "time": 150.0, "text": "Follow that gull. On foot. Guard your fries", "say": ["KITS BEACH", "A gull took Dad's fish and chips. And the USB."]},
+			{"type": "pickup", "at": "gelato", "color": "#e8b21c", "text": "Grab the USB"},
+			{"type": "steal", "text": "Get a car (E)", "say": ["THE USB", "Slightly greasy. Still works."]},
+			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get the backup home to the garage"},
+		],
+	},
 	"no_pay_no_door": {
 		"hero": "Ben", "title": "NO PAY, NO DOOR", "sub": "Dad: \"Harlan Vance's showhome door is off its track. Take the van. No discounts.\"",
 		"places": {"home": "home", "show": [-893, 400, "curb"], "remote": [-846, 378, "curb"]},  # Ben's in Yaletown, Vance's showhome at Davie and Burrard
@@ -1101,6 +1116,7 @@ func end_mission() -> void:
 	for m in mission.get("markers", []):
 		if is_instance_valid(m): m.queue_free()
 	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.queue_free()
+	if mission.has("gull") and is_instance_valid(mission.gull.node): mission.gull.node.queue_free()
 	for t in mission.get("thieves", []):
 		if not t.dead: t.node.queue_free(); peds.erase(t)
 	mission = {}
@@ -1115,6 +1131,7 @@ func goal() -> Vector2:
 	var st := step()
 	if st.is_empty(): return Vector2.INF
 	if st.type == "chase" and mission.has("target"): var p: Vector3 = mission.target.node.global_position; return Vector2(p.x, p.z)
+	if st.type == "gull" and mission.has("gull"): var g: Vector3 = mission.gull.node.global_position; return Vector2(g.x, g.z)
 	return mission.at.get(st.get("at", ""), Vector2.INF)
 
 func _enter(i: int) -> void:
@@ -1141,13 +1158,14 @@ func _enter(i: int) -> void:
 		"kill": _spawn_targets(st)
 		"chase":
 			mission.target = traffic.flee(mission.at[st.at])
+		"gull": _gull(mission.at[st.at], mission.at[st.to])
 		"pickup":
 			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y), Color(st.get("color", "#3aa0ff")))
 	var to := Vector2.INF  # the marker goes on the next place you need to be
 	for j in range(i, steps.size()):
 		var s: Dictionary = steps[j]
 		if s.has("at") and mission.at.has(s.at): to = mission.at[s.at]; break
-	if st.type == "chase": _marker(mission.at[st.at], Color(0.95, 0.2, 0.2, 0.3))  # a red marker that rides on the car
+	if st.type == "chase" or st.type == "gull": _marker(mission.at[st.at], Color(0.95, 0.2, 0.2, 0.3))  # a red marker that rides on the car (or the gull)
 	elif to != Vector2.INF: _marker(to)
 	else:
 		for m in mission.markers: m.queue_free()
@@ -1259,12 +1277,53 @@ func _mission(dt: float) -> void:
 			for mk in mission.markers: mk.global_position = Vector3(tp.x, 20.0, tp.y)
 			if tp.distance_to(pos) > 320.0: _fail("He got away"); return
 			ok = D.hp(tn) <= 45.0
+		"gull": ok = _gull_tick(dt, pos)
 		"stars": ok = wanted >= int(st.n)
 		"lose_stars": ok = wanted == 0
 		"hold":
 			mission.held = mission.held + dt if pos.distance_to(at) < float(st.r) else 0.0
 			ok = mission.held >= float(st.s)
 	if ok: _complete(st)
+
+## The gull step (Seagull Season): a gull with your stuff hops perch to perch towards `to`. Get within 7 m on foot
+## and it takes off for the next perch; at the last one, walk up and it drops what it took. A car scares it off
+## further (it won't land while you drive at it), so this one's on foot.
+func _gull(from: Vector2, to: Vector2) -> void:
+	var n := Node3D.new(); add_child(n)
+	var white := StandardMaterial3D.new(); white.albedo_color = Color("#f2f3f5"); var grey := StandardMaterial3D.new(); grey.albedo_color = Color("#9aa3ad")
+	var body := MeshInstance3D.new(); var bm := CapsuleMesh.new(); bm.radius = 0.13; bm.height = 0.55; bm.material = white; body.mesh = bm; body.rotation.x = PI / 2; n.add_child(body)
+	var beak := MeshInstance3D.new(); var km := BoxMesh.new(); km.size = Vector3(0.05, 0.05, 0.12); var ym := StandardMaterial3D.new(); ym.albedo_color = Color("#e8b21c"); km.material = ym; beak.mesh = km; beak.position = Vector3(0, 0.04, -0.32); n.add_child(beak)
+	var wings: Array = []
+	for sx in [-1.0, 1.0]:
+		var piv := Node3D.new(); piv.position = Vector3(sx * 0.1, 0.05, 0); n.add_child(piv)
+		var w := MeshInstance3D.new(); var wm := BoxMesh.new(); wm.size = Vector3(0.55, 0.02, 0.22); wm.material = grey; w.mesh = wm; w.position = Vector3(sx * 0.28, 0, 0); piv.add_child(w); wings.append(piv)
+	var fries := MeshInstance3D.new(); var fm := BoxMesh.new(); fm.size = Vector3(0.12, 0.08, 0.1); var fy := StandardMaterial3D.new(); fy.albedo_color = Color("#f4d35e"); fm.material = fy; fries.mesh = fm; fries.position = Vector3(0, -0.12, -0.25); n.add_child(fries)
+	var pts: Array[Vector2] = []
+	for f in [0.33, 0.66, 1.0]:
+		var q: Vector2 = from.lerp(to, f) + (Vector2(randf_range(-12, 12), randf_range(-12, 12)) if f < 1.0 else Vector2.ZERO)
+		if city.blocked(q) or city.wet(q): q = city.open_spot(q)
+		pts.append(q)
+	n.global_position = Vector3(from.x, 0.15, from.y)
+	mission.gull = {"node": n, "wings": wings, "pts": pts, "i": -1, "fly": 0.0, "from": from, "t": 0.0}
+	main.mark("gull")
+
+func _gull_tick(dt: float, pos: Vector2) -> bool:
+	var g: Dictionary = mission.gull; var n: Node3D = g.node; g.t += dt
+	var here2 := Vector2(n.global_position.x, n.global_position.z)
+	for mk in mission.markers: mk.global_position = Vector3(here2.x, 20.0, here2.y)
+	var flying: bool = g.i >= 0 and g.fly < 1.0
+	for w in g.wings: w.rotation.z = (sin(g.t * (16.0 if flying else 2.0)) * (0.7 if flying else 0.08)) * (1.0 if w.position.x > 0 else -1.0)
+	if flying:
+		var a: Vector2 = g.from; var b: Vector2 = g.pts[g.i]; var span := maxf(1.0, a.distance_to(b))
+		g.fly = minf(1.0, g.fly + dt * 9.0 / span)
+		var p: Vector2 = a.lerp(b, g.fly); n.global_position = Vector3(p.x, 0.15 + sin(g.fly * PI) * minf(9.0, span * 0.15), p.y)
+		n.rotation.y = atan2(-(b - a).x, -(b - a).y)
+		return false
+	var last: bool = g.i == g.pts.size() - 1
+	if car == null and pos.distance_to(here2) < (4.0 if last else 7.0):
+		if last: _say("GELATO", "It traded the USB for a waffle cone."); return true
+		g.from = here2; g.i += 1; g.fly = 0.0; main.mark("gull_hop")
+	return false
 
 ## A prop to pick up: a small black box with a blue light, spinning where the last target fell. `_mission` turns it
 ## each tick. (Never a looping tween on it: freeing the prop under one spins a release build's tween loop forever,
