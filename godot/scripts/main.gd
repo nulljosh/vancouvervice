@@ -1792,7 +1792,18 @@ func _demo(dt: float) -> void:
 			cap = minf(cap, _corner_cap(line))
 			if bd > 5.0: aim = pr; cap = minf(cap, 8.0)  # off the line: get back on it first
 		# no progress for 6 s (wedged on a corner, boxed in by traffic): snap back onto the road line, like a GTA NPC driver
-		if not has_meta("prog_at") or me.distance_to(get_meta("prog_at")) > 4.0: set_meta("prog_at", me); set_meta("prog_t", 0.0)
+		# progress is route left to drive, not movement: rocking back and forth in a gridlock moves 5 m and gets nowhere
+		var rem: float = me.distance_to(to)
+		if path.size() > 1:
+			var kn := 0; var bn := INF; var pn: Vector2 = path[0]
+			for i in path.size() - 1:
+				var q := Geometry2D.get_closest_point_to_segment(me, path[i], path[i + 1])
+				if q.distance_to(me) < bn: bn = q.distance_to(me); kn = i; pn = q
+			rem = pn.distance_to(path[kn + 1])
+			for i in range(kn + 1, path.size() - 1): rem += path[i].distance_to(path[i + 1])
+		if A.wanted > 0:  # fleeing: the target runs from the nearest cruiser and keeps moving, so any 4 m of movement counts
+			if not has_meta("prog_at") or me.distance_to(get_meta("prog_at")) > 4.0: set_meta("prog_at", me); set_meta("prog_t", 0.0); set_meta("prog_rem", rem)
+		elif not has_meta("prog_rem") or rem < get_meta("prog_rem") - 4.0 or rem > get_meta("prog_rem") + 30.0: set_meta("prog_rem", rem); set_meta("prog_t", 0.0)  # (a jump up is a new route or target: start over)
 		set_meta("prog_t", get_meta("prog_t", 0.0) + dt * (0.4 if get_meta("hold", false) else 1.0))  # waiting for a walker or a jam is patience, not wedged
 		if get_meta("prog_t") > 6.0 and path.size() > 1:
 			var k2 := 0; var b2 := INF
@@ -1803,7 +1814,7 @@ func _demo(dt: float) -> void:
 			set_meta("unstick_at", me)
 			var to2: Vector2 = path[k2] + Vector2(-sd2.y, sd2.x) * A.traffic.LANE
 			var busy := true
-			for tries in 6:  # never land on a walker or a car
+			for tries in 12:  # never land on a walker or a car (12: a junction gridlock fills the first six)
 				busy = false
 				for p in A.peds: if not p.dead and Vector2(p.node.global_position.x, p.node.global_position.z).distance_to(to2) < 5.0: busy = true
 				for n in A.cars: if n != A.car and is_instance_valid(n) and Vector2(n.global_position.x, n.global_position.z).distance_to(to2) < 5.0: busy = true
