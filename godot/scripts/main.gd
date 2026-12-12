@@ -868,11 +868,11 @@ func _qa_runner(check: Callable) -> void:
 	A._mission(0.1); check.call(prop != null and not is_equal_approx(prop.rotation.y, r0) and A.mission.step == 1 and not A.mission.has("prop"), "the prop turns, and walking onto it picks it up (step %d)" % A.mission.step)
 	A.end_mission()
 	# the results line on a pass: time on the job, retries (a fail keeps the clock), the story count
-	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0}]})
+	A.run_mission({"title": "QA", "passed": "QA line", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0}]})
 	A._mission(1.5); A._fail("QA"); A._mission(1.0); A._mission(1.1)
 	var res: String = A.banner
 	ui.street_hud(0, "", res, ""); var shown: String = ui.goal.text
-	check.call(shown.count("\n") == res.count("\n") - 1 and "STORY" in shown, "the HUD shows every line under MISSION PASSED (%d lines)" % (shown.count("\n") + 1))
+	check.call(shown.count("\n") == 1 and shown.begins_with("QA line") and "STORY" in shown, "the HUD shows every line under MISSION PASSED (%d lines)" % (shown.count("\n") + 1))
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
