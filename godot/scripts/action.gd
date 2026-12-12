@@ -1129,7 +1129,7 @@ const MISSIONS := {
 	"repo": {
 		"hero": "Brian", "giver": "BEN", "title": "REPO", "sub": "Pierce took your work van as \"collateral\". It's in his condo parkade in Olympic Village.",
 		"places": {"garage": "home", "parkade": [777, 1479, "curb"], "van": [777, 1479, "curb", 30.0]},  # Dad's garage on Yew St, Pierce's parkade by the Village, the van round the corner
-		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 1500.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
+		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 2100.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Get a car (E)"},
