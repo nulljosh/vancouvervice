@@ -26,9 +26,11 @@ jobs:
           ../godot-bin --headless --import . 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && exit 1 || true
           ../godot-bin --headless --export-release "Web" export/web/index.html
           ls -la export/web
-      - name: Headless QA (gates the deploy)
+      - name: Headless QA (gates the deploy; any engine ERROR fails it too)
         working-directory: godot
-        run: timeout 150 ../godot-bin --headless --path . -- --qa /tmp/qa | tee qa.log; grep -q "QA ALL PASS" qa.log
+        run: |
+          timeout 150 ../godot-bin --headless --path . -- --qa /tmp/qa 2>&1 | tee qa.log; grep -q "QA ALL PASS" qa.log
+          ! grep -E "^(SCRIPT )?ERROR" qa.log
       - name: Shaders compile in the browser's renderer (gates the deploy; headless QA never compiles a shader)
         working-directory: godot
         run: |
@@ -75,6 +77,7 @@ jobs:
           timeout 1500 ../godot-bin --headless --fixed-fps 30 --path . -- --qa /tmp/m --demo --as ${{ matrix.hero }} ${{ matrix.mission != '' && format('--mission {0}', matrix.mission) || '' }} --climb > m.log 2>&1 || true
           grep -E "^(PASS|FAIL)|demo step|on foot|steal:|unstick|SCRIPT ERROR|QA ALL|QA FAILED" m.log | head -120
           grep -E "^demo [0-9]+s|^  " m.log | tail -40
+          echo "engine errors: $(grep -cE '^(SCRIPT )?ERROR' m.log)"; grep -E '^(SCRIPT )?ERROR' m.log | sort | uniq -c | head
           grep -q "QA ALL PASS" m.log
       - uses: actions/upload-artifact@v4
         if: always()

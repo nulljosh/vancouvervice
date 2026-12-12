@@ -148,14 +148,23 @@ func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := f
 	if pts.is_empty(): return
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_colors = tint; mm.mesh = mesh; mm.instance_count = pts.size()
 	var origin := Vector3((k.x + 0.5) * CHUNK, 0, (k.y + 0.5) * CHUNK)
+	# a crown: the detailed one up close, the light one beyond, with the same instances written to both
+	# (copying mm.buffer read it back from the GPU per chunk, and headless it came back the wrong size: 520 errors a run)
+	var mm2: MultiMesh = null
+	if tint and far_crown:
+		mm2 = MultiMesh.new(); mm2.transform_format = MultiMesh.TRANSFORM_3D; mm2.use_colors = true; mm2.mesh = far_crown; mm2.instance_count = pts.size()
 	for i in pts.size():
 		var p: Vector2 = pts[i]; var h := hash(Vector2i(roundi(p.x * 3.0), roundi(p.y * 3.0)))
 		var s := 0.8 + (h % 100) / 180.0 if vary else 1.0
 		var b := Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3(s, s, s))
-		mm.set_instance_transform(i, Transform3D(b, Vector3(p.x, y + (s - 1.0) * 1.2, p.y) - origin))
-		if tint: mm.set_instance_color(i, Color((h % 20) / 19.0, (h % 13) / 12.0, 0.0))  # foliage.gdshader: r picks cherry, g the green
-	if tint and far_crown:  # a crown: the detailed one up close, the light one beyond, sharing the same instances
-		var mm2 := MultiMesh.new(); mm2.transform_format = MultiMesh.TRANSFORM_3D; mm2.use_colors = true; mm2.mesh = far_crown; mm2.instance_count = pts.size(); mm2.buffer = mm.buffer
+		var xf := Transform3D(b, Vector3(p.x, y + (s - 1.0) * 1.2, p.y) - origin)
+		mm.set_instance_transform(i, xf)
+		if mm2: mm2.set_instance_transform(i, xf)
+		if tint:
+			var col := Color((h % 20) / 19.0, (h % 13) / 12.0, 0.0)  # foliage.gdshader: r picks cherry, g the green
+			mm.set_instance_color(i, col)
+			if mm2: mm2.set_instance_color(i, col)
+	if mm2:
 		var far := MultiMeshInstance3D.new(); far.multimesh = mm2; far.position = origin; far.visibility_range_begin = NEAR_LOD; far.visibility_range_end = SEE
 		far.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(far)
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = origin; mi.visibility_range_end = NEAR_LOD if tint and far_crown else (220.0 if vary else SEE);  # trunks hide in the crowns past 220 m

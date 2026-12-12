@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: trees load faster. The far crowns copied the near crowns back off the GPU for every chunk; now each tree is written to both, and the 520 engine errors every QA run printed are gone. Any engine error now fails the web build.
+Fix: CI is faster and steadier. The browser test runs at 720x450 (24 min was mostly software rendering), a branch build no longer cancels main's, and branch iOS builds cancel when a newer push lands.
 New mission: Door Hangers (Ben). A growth hacker in a vest is hanging flyers on Dad's customers' doors on Harwood Street, with Dad's logo and somebody else's QR code. Take the van to the West End, run him down and bring his clipboard home. Pays $500. That makes 15 missions.
 Fix: Pierce's people look the part. Mission thieves and runners wear the hoodie, the bomber or the suit; the hi-vis construction worker, the grandma and the teen are just walkers again.
 New: foot chases. On Expo Line the runner bolts at Main Street: run him down before he gets 90 m clear, or drop him. He tires; you're faster, until you're winded.
