@@ -146,7 +146,7 @@ Fail: WASHED OUT, BOOKED, train leaves Main Street with the runner aboard. Rewar
 > JOSHUA: "That drive has been stolen more times than Dad's bike."
 > Objective: *The train has no driver. You do. Beat it to Main Street.*
 
-**10. Rainy Day** (Joshua and Brian)
+**10. Rainy Day** (Joshua and Brian) *built, `rainy_day` in `action.MISSIONS` (Brian's last job, `crew: ["Joshua"]`); the new `switch` step hands control to Joshua at Waterfront, who takes the van to the marina; it rains; the passenger-seat shootout and the yacht wait for an AI driver*
 Pierce and Vance try to sail out of Coal Harbour with the deposits. Dad drives; Joshua shoots; then switch.
 Where: Waterfront station (471, -318) pickup; Canada Place (552, -612; FlyOver Canada POI); Coal Harbour marina
 (-457, -801); Dad's garage (-2668, 1636).

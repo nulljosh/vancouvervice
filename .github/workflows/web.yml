@@ -55,6 +55,7 @@ jobs:
           - { hero: Joshua, mission: launch_party }
           - { hero: Ben, mission: sliding_doors }
           - { hero: Brian, mission: seagull_season }
+          - { hero: Brian, mission: rainy_day }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4

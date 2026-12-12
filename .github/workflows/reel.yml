@@ -27,6 +27,11 @@ jobs:
           - { name: 8-shops-holdup-respray, args: "--demo --shops --hour 17" }  # 4.0: gun store, a 24/7 hold-up, the respray
           - { name: 9-highway-night, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 20.5", engine: "--quit-after 3600" }  # 2 min east on Highway 1 at dusk: lights and town signs
           - { name: 10-burrard-bridge, args: "--demo --as Joshua --mission burrard_bridge --hour 17.5" }  # 5.0: Joshua's second job, over the bridge at rush hour
+          - { name: 11-repo, args: "--demo --as Brian --mission repo --hour 11" }
+          - { name: 12-launch-party, args: "--demo --as Joshua --mission launch_party --hour 22.5" }  # club night
+          - { name: 13-sliding-doors, args: "--demo --as Ben --mission sliding_doors --hour 15" }
+          - { name: 14-seagull-season, args: "--demo --as Brian --mission seagull_season --hour 12.5" }
+          - { name: 15-rainy-day, args: "--demo --as Brian --mission rainy_day --hour 17" }  # the finale, in the rain
           - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:

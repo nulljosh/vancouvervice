@@ -1015,6 +1015,24 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get the backup home to the garage"},
 		],
 	},
+	"rainy_day": {
+		"hero": "Brian", "crew": ["Joshua"], "title": "RAINY DAY", "sub": "Pierce and Vance are sailing out of Coal Harbour with the deposits. And the drive. Dad drives.",
+		"places": {"garage": "home", "waterfront": [471, -318, "curb"], "marina": [-457, -801, "curb"]},  # Waterfront station, the Coal Harbour marina
+		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 900.0, "limit": 1500.0, "rain": true,
+		"passed": "It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "this": true, "text": "Get in the van (E)", "call": ["MOM", "Bring a jacket. It's going to rain. It's always going to rain."]},
+			{"type": "drive_to", "at": "waterfront", "r": 18.0, "slow": 4.0, "text": "Pick up Joshua at Waterfront station"},
+			{"type": "switch", "hero": "Joshua", "at": "waterfront", "text": "Joshua takes it from here", "say": ["JOSHUA", "\"Dad, keep the engine running. I'll get the drive.\""]},
+			{"type": "steal", "text": "Take Dad's van (E)"},
+			{"type": "drive_to", "at": "marina", "r": 18.0, "slow": 4.0, "text": "Get to the Coal Harbour marina before the yacht leaves"},
+			{"type": "kill", "at": "marina", "n": 2, "text": "Take out the vests on the dock (red tags)", "say": ["COAL HARBOUR", "Pierce's yacht. Vance's money. Your drive."]},
+			{"type": "pickup", "at": "marina", "color": "#3aa0ff", "text": "Grab the drive off the yacht", "say": ["THE DRIVE", "Every backup since you were fifteen."]},
+			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["PIERCE AND VANCE", "BOOKED. The deposits go back to the buyers."]},
+			{"type": "lose_stars", "at": "marina", "text": "Lose the cops", "call": ["DAD", "\"Next time, back up to the cloud like a normal person.\""]},
+		],
+	},
 	"no_pay_no_door": {
 		"hero": "Ben", "title": "NO PAY, NO DOOR", "sub": "Dad: \"Harlan Vance's showhome door is off its track. Take the van. No discounts.\"",
 		"places": {"home": "home", "show": [-893, 400, "curb"], "remote": [-846, 378, "curb"]},  # Ben's in Yaletown, Vance's showhome at Davie and Burrard
@@ -1068,13 +1086,14 @@ func hero_changed(hero_name: String) -> void:
 	var h := hero()
 	if h and h.has_method("set_gun"): h.set_gun(float(WEAPONS[weapon].len))  # wear() rebuilt a pistol; show the gun in hand
 	if main.area != "downtown": return  # the story is downtown for now
-	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not mission.get("passed", false): end_mission()
+	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not hero_name in mission.def.get("crew", []) and not mission.get("passed", false): end_mission()  # (a crew job keeps running across a switch step)
 	if mission.is_empty() or mission.get("passed", false):
 		var id := next_for(hero_name)
 		if id != "": start_mission(id)
 
 func run_mission(def: Dictionary, id := "") -> void:
 	end_mission()
+	if def.get("rain", false) and not main.has_meta("qa_dry"): main.rain_to = 1.0  # the finale is called Rainy Day
 	var home: Vector2 = city.open_spot(main.HEROES[def.hero].at if def.has("hero") else here())
 	var at := {}
 	for k in def.get("places", {}): at[k] = _place(def.places[k], home)
@@ -1159,6 +1178,10 @@ func _enter(i: int) -> void:
 		"chase":
 			mission.target = traffic.flee(mission.at[st.at])
 		"gull": _gull(mission.at[st.at], mission.at[st.to])
+		"switch":  # control passes to another hero, who's waiting at `at` (the camera flies over in a real game)
+			var sp: Vector2 = mission.at.get(st.get("at", ""), here())
+			main.spots[st.hero] = city.open_spot(sp + Vector2(4, 4)); main.hero_areas[st.hero] = main.area
+			main.switch_to.call_deferred(st.hero)
 		"pickup":
 			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y), Color(st.get("color", "#3aa0ff")))
 	var to := Vector2.INF  # the marker goes on the next place you need to be
@@ -1279,6 +1302,7 @@ func _mission(dt: float) -> void:
 			if tp.distance_to(pos) > 320.0: _fail("He got away"); return
 			ok = D.hp(tn) <= 45.0
 		"gull": ok = _gull_tick(dt, pos)
+		"switch": ok = main.who == st.hero and not main.switching
 		"stars": ok = wanted >= int(st.n)
 		"lose_stars": ok = wanted == 0
 		"hold":
