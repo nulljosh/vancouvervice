@@ -683,6 +683,7 @@ func _tracer(a: Vector3, b: Vector3) -> void:
 
 func use(quick := false) -> void:
 	var h := hero()
+	if car and mission.has("ride") and not quick and absf(car_v) > 0.5: _say("DAD'S DRIVING", "Stay in. Shoot."); return  # stopped, you can hop out (a vest he can't reach from the seat)
 	if car:  # get out on the kerb side
 		var e: Vector3 = D.half(car); var fw := Vector3(-sin(car_h), 0, -cos(car_h))
 		var side := Vector3(cos(car_h), 0, -sin(car_h)) * (e.x + 1.4)
@@ -1007,6 +1008,8 @@ func _cruiser(q: Vector2) -> Dictionary:
 ##   stars       wanted goes up to n
 ##   lose_stars  wanted is back to 0
 ##   hold        stay within r of at for s seconds; stepping out resets it
+##   ride        you ride shotgun while Dad drives the mission car to at; n vests on the kerb on the way, he stops beside
+##               each until it's down (v is his speed)
 ## Any step can add "time" (seconds to finish it, or MISSION FAILED and back to step one), "say" ([title, sub],
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
@@ -1188,8 +1191,8 @@ const MISSIONS := {
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},
 			{"type": "drive_to", "at": "waterfront", "r": 18.0, "slow": 4.0, "text": "Pick up Joshua at Waterfront station", "call": ["MOM", "Bring a jacket. It's going to rain. It's always going to rain."]},
 			{"type": "switch", "hero": "Joshua", "at": "waterfront", "text": "Joshua takes it from here", "say": ["JOSHUA", "\"Dad, keep the engine running. I'll get the drive.\""]},
-			{"type": "steal", "text": "Take Dad's van (E)"},
-			{"type": "drive_to", "at": "marina", "r": 18.0, "slow": 4.0, "text": "Get to the Coal Harbour marina before the yacht leaves"},
+			{"type": "steal", "this": true, "text": "Get in Dad's van. He's driving (E)"},
+			{"type": "ride", "at": "marina", "n": 4, "v": 11.0, "text": "Dad drives to the marina. Drop Pierce's vests on the way (red tags)", "say": ["BRIAN", "\"Seatbelt. Then shoot.\""]},
 			{"type": "pickup", "at": "marina", "color": "#3aa0ff", "text": "Grab the drive off the yacht", "say": ["THE DRIVE", "Every backup since you were fifteen."]},
 			{"type": "kill", "at": "marina", "n": 2, "text": "Pierce's vests on the dock (red tags)", "say": ["COAL HARBOUR", "Pierce's yacht. Vance's money. Your drive."]},
 			{"type": "steal", "text": "Get in a car (E)", "say": ["PIERCE AND VANCE", "BOOKED. The deposits go back to the buyers."]},
@@ -1405,6 +1408,7 @@ func _enter(i: int) -> void:
 		"chase":
 			mission.target = traffic.flee(mission.at[st.at])
 		"gull": _gull(mission.at[st.at], mission.at[st.to])
+		"ride": _ride_start(st)
 		"foot_chase":  # he bolts from `at`, 12 m up the pavement: catch him (1.8 m) or drop him
 			var c0: Vector2 = mission.at[st.at]
 			mission.runner = add_ped(preload("res://scripts/player.gd").curb(city, c0 + street_dir(c0) * 12.0), "runner"); mission.runner.run_t = 0.0
@@ -1440,6 +1444,7 @@ func _complete(st: Dictionary) -> void:
 			mission.at["drop"] = _clear_of_cars(Vector2(last.x, last.z)); mission.erase("thieves")  # run over, he drops it under the car
 		"pickup":
 			if mission.has("prop"): mission.prop.queue_free(); mission.erase("prop")
+		"ride": mission.erase("ride"); mission.erase("thieves"); car_v = 0.0  # there: the van stops and you can get out
 		"foot_chase":  # caught (or down): he drops it where he stands; caught, he puts his hands up, then walks off
 			var r: Dictionary = mission.runner; var rn: Node3D = r.node
 			mission.at["drop"] = _clear_of_cars(Vector2(rn.global_position.x, rn.global_position.z))
@@ -1556,6 +1561,9 @@ func _mission(dt: float) -> void:
 			ok = mission.runner.dead or (car == null and rp.distance_to(pos) < 1.8)
 		"race":
 			_train_tick(dt); ok = pos.distance_to(at) < float(st.r)
+		"ride":
+			ok = mission.has("ride") and mission.ride.d >= mission.ride.len - 0.5
+			for t in mission.get("thieves", []): if not t.dead: ok = false
 		"switch": ok = main.who == st.hero and not main.switching
 		"stars": ok = wanted >= int(st.n)
 		"lose_stars": ok = wanted == 0
@@ -1568,6 +1576,64 @@ func _mission(dt: float) -> void:
 ## The SkyTrain (Expo Line): a guideway on columns along `pts`, and a four-car train that runs it at `v` m/s.
 ## Returns the seconds it needs, so the race step's timer is the train's arrival.
 const GUIDE_H := 11.0
+## The ride step: Dad drives the mission car down the GPS route to `at` in the traffic lane while you ride shotgun.
+## `n` vests (red tags) stand on the kerb along the way; he slows as one comes up and stops beside him until he's
+## down, waits behind traffic, and slows for corners. `v` is his cruising speed. You can't get out until he's there.
+func _ride_start(st: Dictionary) -> void:
+	var c: Node3D = car if car else mission.get("car")
+	var from := Vector2(c.global_position.x, c.global_position.z); var to: Vector2 = mission.at[st.at]
+	var pts: Array[Vector2] = [from]
+	for q in main.map.astar.get_point_path(main.map.nearest(from), main.map.nearest(to)):
+		if q.distance_to(pts.back()) > 1.0: pts.append(q)
+	var total := 0.0
+	for i in pts.size() - 1: total += pts[i].distance_to(pts[i + 1])
+	mission.ride = {"pts": pts, "d": 0.0, "len": total}
+	mission.thieves = []
+	var n := int(st.get("n", 4))
+	for k in n:  # spread along the route, the last one short of the end
+		var at: Array = _ride_at(mission.ride, total * (k + 1.0) / (n + 1.0))
+		mission.thieves.append(add_ped(preload("res://scripts/player.gd").curb(city, at[0]), "thief"))
+	main.mark("ride")
+
+## [point on the route `d` metres in, its direction]
+func _ride_at(r: Dictionary, d: float) -> Array:
+	var pts: Array[Vector2] = r.pts
+	for i in pts.size() - 1:
+		var len := pts[i].distance_to(pts[i + 1])
+		if d <= len or i == pts.size() - 2: return [pts[i].lerp(pts[i + 1], clampf(d / maxf(len, 0.01), 0.0, 1.0)), (pts[i + 1] - pts[i]).normalized() if len > 0.01 else Vector2.UP]
+		d -= len
+	return [pts[0], Vector2.UP]
+
+func _ride(dt: float) -> void:
+	var r: Dictionary = mission.ride; var h := hero()
+	var me := Vector2(car.global_position.x, car.global_position.z)
+	var st: Dictionary = mission.def.steps[mission.step]
+	var want := float(st.get("v", 11.0))
+	var now: Array = _ride_at(r, r.d); var soon: Array = _ride_at(r, r.d + 14.0)
+	if (now[1] as Vector2).dot(soon[1]) < 0.7: want = minf(want, 5.0)  # a corner coming up
+	for t in mission.get("thieves", []):
+		if t.dead: continue
+		var dv: float = Vector2(t.node.global_position.x, t.node.global_position.z).distance_to(me)
+		if dv < 14.0: want = 0.0  # pulled up beside him: drop him
+		elif dv < 45.0: want = minf(want, 4.0)
+	# Behind a car: wait like everyone else; 3 s and it's not moving (parked in the lane, a wreck), swing out round it.
+	var blocked: bool = float(traffic.ahead(me, Vector2(-sin(car_h), -cos(car_h)), 14.0)[0]) < 9.0
+	r.wait = float(r.get("wait", 0.0)) + dt if blocked and want > 0.0 else 0.0
+	if r.wait > 3.0: r.swing_t = 4.0
+	r.swing_t = maxf(0.0, float(r.get("swing_t", 0.0)) - dt)
+	if blocked and r.swing_t <= 0.0: want = 0.0
+	r.swing = move_toward(float(r.get("swing", 0.0)), 1.0 if r.swing_t > 0.0 else 0.0, dt)
+	if r.d >= r.len: want = 0.0
+	car_v = move_toward(car_v, want, (5.0 if want > car_v else 9.0) * dt)
+	r.d = minf(float(r.d) + car_v * dt, float(r.len))
+	now = _ride_at(r, r.d); var dir: Vector2 = now[1]
+	var p: Vector2 = now[0] + Vector2(-dir.y, dir.x) * traffic.LANE * clampf(float(r.d) / 12.0, 0.0, 1.0) * (1.0 - 1.8 * float(r.swing))  # eases out from the kerb into the lane (and over the line to pass)
+	car_h = lerp_angle(car_h, atan2(-dir.x, -dir.y), minf(1.0, 4.0 * dt))
+	car.global_position = Vector3(p.x, 0.0, p.y); car.rotation.y = car_h
+	h.global_position = car.global_position + Vector3(0, 0.2, 0); h.speed_kick = minf(absf(car_v) * 0.45, 14.0)
+	engine.global_position = car.global_position
+	_car_audio(dt, 1.0 if want > car_v else 0.0, 0.0)
+
 func _train(pts: Array[Vector2], v: float) -> float:
 	var guide := Node3D.new(); main.add_child(guide)
 	var concrete := StandardMaterial3D.new(); concrete.albedo_color = Color("#b9bec4"); concrete.roughness = 0.9
@@ -1706,7 +1772,8 @@ func _physics_process(dt: float) -> void:
 	cool -= dt; banner_t -= dt; quip_t -= dt; clock += dt
 	if not epilogue.is_empty() and banner_t <= 0.0: _epilogue()
 	_populate(dt); _walk(dt); traffic.tick(dt)
-	if car: _drive(dt)
+	if car and mission.has("ride") and car == mission.get("car"): _ride(dt)  # riding shotgun: Dad has the wheel
+	elif car: _drive(dt)
 	else: _keep_out_of_cars()
 	D.tick(dt)
 	if reload_t > 0.0:

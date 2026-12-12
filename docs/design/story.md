@@ -51,6 +51,7 @@ Every step below is one of these. Types 1 to 9 run on the step runner in `action
 | 10 | `chase(target)` | reach a fleeing car / runner / gull | new |
 | 11 | `tail(target, min, max)` | stay between min and max metres until it parks | new |
 | 12 | `switch(hero)` | control passes to the other hero mid-mission | new |
+| 13 | `ride(at, n, v)` | an AI driver takes the mission car to `at` while you shoot the n vests on the way | yes |
 
 ## Act one: Rent Is Due
 
@@ -150,7 +151,7 @@ Fail: WASHED OUT, BOOKED, train leaves Main Street with the runner aboard. Rewar
 > JOSHUA: "That drive has been stolen more times than Dad's bike."
 > Objective: *The train has no driver. You do. Beat it to Main Street.*
 
-**10. Rainy Day** (Joshua and Brian) *built, `rainy_day` in `action.MISSIONS` (Brian's last job, `crew: ["Joshua"]`); the new `switch` step hands control to Joshua at Waterfront, who takes the van to the marina; it rains from the first frame to the pass (`"rain": true` pins the weather); the passenger-seat shootout and the yacht wait for an AI driver*
+**10. Rainy Day** (Joshua and Brian) *built, `rainy_day` in `action.MISSIONS` (Brian's last job, `crew: ["Joshua"]`); the new `switch` step hands control to Joshua at Waterfront, who rides shotgun to the marina while Dad drives: the new `ride` step (`action._ride`) takes the van down the GPS route in the traffic lane, past 4 vests on the kerb, stopping beside each until it's down; it rains from the first frame to the pass (`"rain": true` pins the weather); the yacht waits*
 Pierce and Vance try to sail out of Coal Harbour with the deposits. Dad drives; Joshua shoots; then switch.
 Where: Waterfront station (471, -318) pickup; Canada Place (552, -612; FlyOver Canada POI); Coal Harbour marina
 (-457, -801); Dad's garage (-2668, 1636).

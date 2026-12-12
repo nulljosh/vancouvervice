@@ -852,7 +852,7 @@ func _qa_runner(check: Callable) -> void:
 	var calls := 0
 	for mid in A.MISSIONS: for st in A.MISSIONS[mid].steps: if st.has("call"): calls += 1
 	check.call(calls >= 8, "Mom calls during the story missions (%d calls)" % calls)
-	var kinds := ["steal", "drive_to", "walk_to", "kill", "chase", "foot_chase", "pickup", "stars", "lose_stars", "hold", "gull", "switch", "race"]
+	var kinds := ["steal", "drive_to", "walk_to", "kill", "chase", "foot_chase", "pickup", "stars", "lose_stars", "hold", "gull", "switch", "race", "ride"]
 	var odd := []  # every step is a kind the runner knows, at a place the mission names ("drop" only after something drops it)
 	for mid in A.MISSIONS:
 		var md: Dictionary = A.MISSIONS[mid]; var have: Array = md.get("places", {}).keys()
@@ -899,6 +899,31 @@ func _qa_runner(check: Callable) -> void:
 	check.call(A.mission.fails == 1 and A.banner.begins_with("MISSION FAILED"), "a foot chase fails when he's 90 m clear")
 	var r3: Dictionary = A.mission.get("runner", {})  # the retry's fresh runner
 	A.end_mission(); check.call(r3 and r3 != r2 and r3.node.is_queued_for_deletion() and not r3 in A.peds, "ending the mission clears a runner still running")
+	# the ride: Dad drives the mission car down the street, pulls up beside the vest until he's down, then gets there
+	A.run_mission({"title": "QA", "places": {"spot": "here", "far": "down_street"}, "car": ["spot", "far"], "steps": [{"type": "steal", "this": true}, {"type": "ride", "at": "far", "n": 1, "v": 11.0}]})
+	var vc: Node3D = A.mission.car; A.drive_now(vc, 0.0); A._mission(0.1)
+	var rd: Dictionary = A.mission.get("ride", {}); var vests: Array = A.mission.get("thieves", []); var vest: Dictionary = vests[0] if vests else {}
+	var v0: Vector3 = vc.global_position; var pulled := false; var tried := false; var kept := false
+	for i in 1200:
+		A.clock += 0.05; A.traffic.tick(0.05); A._ride(0.05)
+		if not tried and A.car_v > 1.0: tried = true; A.use(); kept = A.car == vc  # rolling: he won't let you out
+		if vest and i > 20 and A.car_v < 0.05 and vest.node.global_position.distance_to(vc.global_position) < 16.0: pulled = true; break
+	var by: float = vest.node.global_position.distance_to(vc.global_position) if vest else INF
+	check.call(rd and vest and vc.global_position.distance_to(v0) > 3.0 and pulled and tried and kept, "a ride: Dad drives off (%.0f m), won't let you out rolling, and pulls up %.0f m from the vest" % [vc.global_position.distance_to(v0), by])
+	A.use(); var hopped: bool = A.car == null
+	A.drive_now(vc, 0.0)
+	check.call(hopped and A.car == vc, "stopped beside him, you can hop out (and back in)")
+	if vest: A.kill(vest, A.hero().global_position)
+	for i in 1200:
+		A.clock += 0.05; A.traffic.tick(0.05); A._ride(0.05)
+		if rd and rd.d >= rd.len: break
+	A._mission(0.1)
+	check.call(rd and rd.d >= rd.len - 0.5 and A.mission.get("passed", false) and not A.mission.has("ride"), "with the vest down he drives on and the ride passes (%.0f of %.0f m)" % [rd.get("d", 0.0), rd.get("len", 0.0)])
+	if A.car: A.use(true)
+	A.end_mission()
+	if shops:  # the vest's cash drop stays on the ground; clear it so the cash check sees only its own
+		for d in shops.drops: d.node.queue_free()
+		shops.drops.clear()
 	var looks := {}; var two_sided := 0; var holes := 0
 	for i in 12:
 		var cp: Dictionary = A.add_ped(A.here() + Vector2(40, 0), "thief"); looks[cp.node.scene_file_path.get_file()] = true
@@ -2023,6 +2048,26 @@ func _demo(dt: float) -> void:
 		elif not A.car:
 			var mc: Node3D = car_near.call()
 			if mc and (run_to.call(mc.global_position) < 4.2 or in_reach.call()): stop.call(); A.auto.use = true  # E takes a car within 4.5 m (a boat at the dock edge is never closer than ~3.8)
+	elif typ == "ride":  # shotgun: Dad drives, the bot drops the nearest vest in range. Stopped 6 s with a vest still up
+		# (a parked car soaks the rounds) or one missed: out, drop him on foot like a player, back in the van.
+		A.auto.throttle = 0.0; A.auto.steer = 0.0
+		var live: Array = A.mission.get("thieves", []).filter(func(q): return not q.dead)
+		var vp = null; var vd := INF
+		for q in live:
+			var qd: float = q.node.global_position.distance_to(player.global_position)
+			if qd < vd: vd = qd; vp = q
+		if A.car and A.car != A.mission.get("car"): A.auto.use = true  # E took a parked car next to the van: out again
+		elif A.car:
+			stop.call()
+			if vp != null and vd < 45.0: aim_at.call(vp)
+			set_meta("ride_still", get_meta("ride_still", 0.0) + dt if absf(A.car_v) < 0.3 and vp != null else 0.0)
+			if get_meta("ride_still") > 6.0 or (absf(A.car_v) < 0.3 and vp != null and vd > 45.0): set_meta("ride_still", 0.0); A.auto.use = true
+		elif vp != null:
+			if vd > 12.0: run_to.call(vp.node.global_position)
+			else: stop.call(); aim_at.call(vp)
+		else:
+			var vc2: Node3D = A.mission.get("car")
+			if vc2 and run_to.call(vc2.global_position) < 4.2: stop.call(); A.auto.use = true
 	elif typ == "drive_to" and A.car and A.car.get_meta("kind", "") == "boat":  # on the water: buoy to buoy down the route, no roads
 		var vi: int = get_meta("via_i", 0); var via: Array = st.get("via", []); var goal: Vector2 = A.goal()
 		var c3: Vector3 = A.car.global_position; var me2 := Vector2(c3.x, c3.z)
