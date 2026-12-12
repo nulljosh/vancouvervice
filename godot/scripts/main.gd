@@ -1879,6 +1879,16 @@ func _demo(dt: float) -> void:
 				set_meta("foot_aim", aim0); set_meta("foot_t", 0.5)
 			var fa: Vector2 = get_meta("foot_aim"); tgt = Vector3(fa.x, to.y, fa.y)
 		elif has_meta("foot_aim"): remove_meta("foot_aim")
+		# wedged 3 s on something the map doesn't know (a bench, a tree, a hedge): step out onto the street, a snap-back like the car's
+		if me0.distance_to(to0) <= 6.0: set_meta("fprog_t", 0.0)
+		elif not has_meta("fprog_at") or me0.distance_to(get_meta("fprog_at")) > 1.5: set_meta("fprog_at", me0); set_meta("fprog_t", 0.0)
+		set_meta("fprog_t", get_meta("fprog_t", 0.0) + dt)
+		if get_meta("fprog_t") > 3.0:
+			var fp2: PackedVector2Array = map.astar.get_point_path(map.nearest(me0), map.nearest(to0))
+			for q in fp2:
+				if q.distance_to(me0) > 3.0 and A.hero_fits(Vector3(q.x, player.global_position.y, q.y)):
+					player.global_position = Vector3(q.x, player.global_position.y, q.y); break
+			set_meta("unstick", get_meta("unstick", 0) + 1); bench_add("unstick"); set_meta("fprog_t", 0.0); remove_meta("foot_aim"); print("demo unstick on foot at ", me0.round())
 		var d: Vector3 = A.detour(player.global_position, tgt) - player.global_position; d.y = 0  # round cars, not into them
 		player.yaw = rotate_toward(player.yaw, atan2(-d.x, -d.z), 2.5 * dt)
 		Input.action_press("forward"); Input.action_press("run")
@@ -2000,7 +2010,7 @@ func _demo(dt: float) -> void:
 		if A.car and st.get("this", false) and A.car != m.get("car") and absf(A.car_v) < 1.0: A.auto.use = true  # wrong car: get out
 		elif not A.car:
 			var mc: Node3D = car_near.call()
-			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
+			if mc and (run_to.call(mc.global_position) < 4.2 or in_reach.call()): stop.call(); A.auto.use = true  # E takes a car within 4.5 m (a boat at the dock edge is never closer than ~3.8)
 	elif typ == "drive_to" and A.car and A.car.get_meta("kind", "") == "boat":  # on the water: buoy to buoy down the route, no roads
 		var vi: int = get_meta("via_i", 0); var via: Array = st.get("via", []); var goal: Vector2 = A.goal()
 		var c3: Vector3 = A.car.global_position; var me2 := Vector2(c3.x, c3.z)
