@@ -225,9 +225,13 @@ func _step(c: Dictionary, dt: float) -> void:
 	# elsewhere), and one closer backs up to 8 m at a walking pace, if its rear is clear, to give you room to turn.
 	if c.v < 0.3 and not c.queued: c.stuck_t = c.get("stuck_t", 0.0) + dt
 	else: c.stuck_t = 0.0
+	if c.v > 3.0: c.tries = 0  # rolling again: the count starts over
 	if c.stuck_t > 8.0:
-		c.stuck_t = 0.0
-		if p.distance_to(action.here()) > 45.0: c.gone = true
+		c.stuck_t = 0.0; c.tries = c.get("tries", 0) + 1
+		# Boxed in near you (a car each end, its back-off blocked too): after three goes it leaves once it's off
+		# screen, and after five it leaves anyway. A gridlock that never clears is worse than one car vanishing.
+		var cam := get_viewport().get_camera_3d(); var seen: bool = cam != null and cam.is_position_in_frustum(c.node.global_position)
+		if p.distance_to(action.here()) > 45.0 or (c.tries >= 3 and not seen) or c.tries >= 5: c.gone = true
 		else: c.give_t = 6.0; c.backed = 0.0  # 6 s holding still and backing off, then it tries again
 	if c.get("give_t", 0.0) > 0.0:
 		c.give_t -= dt

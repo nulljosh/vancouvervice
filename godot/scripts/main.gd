@@ -1058,6 +1058,16 @@ func _qa_jam(check: Callable) -> void:
 	player.global_position = Vector3(blk.x, hp0.y, blk.y) + Vector3(d.orthogonal().x, 0, d.orthogonal().y) * 80.0
 	c.stuck_t = 8.5; c.give_t = 0.0; c.v = 0.0; c.wait = 1.0; T._step(c, 0.05); T.tick(0.0)  # wait: held still this step, as in a jam
 	check.call(not c in T.cars, "a car stuck out of your sight leaves the map (the jam clears)")
+	# boxed in right beside you: it backs off and tries again; on the third go it leaves if you can't see it, on the fifth anyway
+	var c2: Dictionary = T.spawn(e[0]); c2.b = e[1]; c2.c = T._next(c2.a, c2.b); c2.t = 0.3
+	player.global_position = Vector3(blk.x, hp0.y, blk.y) + Vector3(d.orthogonal().x, 0, d.orthogonal().y) * 6.0
+	var left_at := 0
+	for k in 5:
+		c2.stuck_t = 8.5; c2.give_t = 0.0; c2.v = 0.0; c2.wait = 1.0; T._step(c2, 0.05)
+		if c2.get("gone", false): left_at = k + 1; break
+	var cam := get_viewport().get_camera_3d(); var seen: bool = cam != null and cam.is_position_in_frustum(c2.node.global_position)
+	T.tick(0.0)
+	check.call(left_at == (5 if seen else 3) and not c2 in T.cars, "a car boxed in beside you leaves after %d tries %s (on try %d)" % [5 if seen else 3, "in view" if seen else "out of view", left_at])
 	A.cars.erase(bc); bc.queue_free(); player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:

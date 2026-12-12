@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: gridlock next to you clears. A traffic car boxed in at a junction used to U-turn back and forth forever; now it leaves after three tries once you can't see it, and after five anyway.
 New: every MISSION PASSED shows a results line: your time on the job (retries included), how many retries, and where the story stands (STORY 6 / 14).
 New: one-liners. Joshua, Brian and Ben each say something when they take a car, when the stars come and when they shake the cops. Three lines each, taking turns, at most one every 30 seconds.
 Rainy Day rains now. It opens in a downpour and no forecast change can dry it out (the weather rule for test runs was cancelling it).
