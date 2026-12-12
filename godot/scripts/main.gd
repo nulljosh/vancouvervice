@@ -921,6 +921,9 @@ func _qa_runner(check: Callable) -> void:
 	check.call(rd and rd.d >= rd.len - 0.5 and A.mission.get("passed", false) and not A.mission.has("ride"), "with the vest down he drives on and the ride passes (%.0f of %.0f m)" % [rd.get("d", 0.0), rd.get("len", 0.0)])
 	if A.car: A.use(true)
 	A.end_mission()
+	if shops:  # the vest's cash drop stays on the ground; clear it so the cash check sees only its own
+		for d in shops.drops: d.node.queue_free()
+		shops.drops.clear()
 	var looks := {}
 	for i in 12:
 		var cp: Dictionary = A.add_ped(A.here() + Vector2(40, 0), "thief"); looks[cp.node.scene_file_path.get_file()] = true; cp.node.queue_free(); A.peds.erase(cp)
