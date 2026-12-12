@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Sliding Doors: Vance's parkade has a real roll-up door now, and it rolls up as Ben clones the remote (it was a marker on the pavement).
 New: Hollow Point Arms, a gun store in every town (orange G on the map). Stand in its doorway: 1 to 6 buy an SMG, shotgun, rifle, sniper, launcher or body armour.
 New: body armour. A blue bar over your health soaks hits until it runs out.
 New: a respray in every town (blue R). Sit in its bay for a second: $100 fixes the car, repaints it and clears your stars, unless a cruiser is watching.

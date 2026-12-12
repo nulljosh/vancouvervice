@@ -130,7 +130,7 @@ Fail: WASHED OUT, BOOKED (harbour patrol), boat sinks. Reward: boats unlocked; t
 
 ## Act three: Rainy Day Fund
 
-**8. Sliding Doors** (Ben) *built, `sliding_doors` in `action.MISSIONS`; 2 guards and 2 stars (the bot's limits), the gate hold resets if you step out*
+**8. Sliding Doors** (Ben) *built, `sliding_doors` in `action.MISSIONS`; 2 guards and 2 stars (the bot's limits), the gate hold resets if you step out; a roll-up parkade door on the wall rises with the hold (`"door": true` on any hold step)*
 Ben clones the parkade gate remote at Vance's presale centre to grab the ledger: the presale deposits paid for FastFollow.
 Where: Vance's presale centre (fictional), Yaletown, by Yaletown–Roundhouse station (-233, 969) and the Yaletown
 Brewing Company POI (-168, 868).

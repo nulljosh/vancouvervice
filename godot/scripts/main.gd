@@ -865,6 +865,14 @@ func _qa_runner(check: Callable) -> void:
 	check.call(prop != null and get_tree().get_processed_tweens().size() == tw0, "the pickup prop spins without a looping tween (%d tweens, %d before)" % [get_tree().get_processed_tweens().size(), tw0])
 	A._mission(0.1); check.call(prop != null and not is_equal_approx(prop.rotation.y, r0) and A.mission.step == 1 and not A.mission.has("prop"), "the prop turns, and walking onto it picks it up (step %d)" % A.mission.step)
 	A.end_mission()
+	# a hold step with a door: a parkade door goes up on the wall and rolls up as the hold runs, then stays up
+	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0, "door": true}, {"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
+	var door: Dictionary = A.mission.get("door", {}); var shut: float = door.panel.scale.y if door else 0.0
+	A._mission(1.0); var half: float = door.panel.scale.y if door else 0.0
+	A._mission(1.1); var open: float = door.panel.scale.y if door else 0.0
+	check.call(door and is_equal_approx(shut, 1.0) and half < 0.7 and open < half and A.mission.step == 1, "a gate hold rolls the parkade door up (%.2f, %.2f, %.2f)" % [shut, half, open])
+	var dn: Node3D = door.node if door else null
+	A.end_mission(); check.call(dn != null and dn.is_queued_for_deletion(), "the door goes when the mission ends")
 
 ## Traffic, simulated 10 s in fixed steps: cars spawn, drive, stay out of buildings and off each other; E pulls a driver out.
 ## Traffic lights: a car on a long approach stops at the stop line on red and drives through on green.

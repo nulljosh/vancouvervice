@@ -1153,7 +1153,7 @@ const MISSIONS := {
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},
 			{"type": "drive_to", "at": "gate", "r": 16.0, "slow": 4.0, "text": "Drive to Vance's presale centre"},
 			{"type": "walk_to", "at": "gate", "r": 3.0, "text": "Walk up to the parkade gate"},
-			{"type": "hold", "at": "gate", "r": 5.0, "s": 10.0, "text": "Clone the gate remote. Look like you belong", "call": ["MOM", "Ben, you sound like you're standing in a parkade. Call me back."], "say": ["BEN", "\"Every gate in this city opens on the same four chips.\""]},
+			{"type": "hold", "at": "gate", "r": 5.0, "s": 10.0, "door": true, "text": "Clone the gate remote. Look like you belong", "call": ["MOM", "Ben, you sound like you're standing in a parkade. Call me back."], "say": ["BEN", "\"Every gate in this city opens on the same four chips.\""]},
 			{"type": "kill", "at": "office", "n": 2, "text": "Take out Vance's guards (red tags)", "say": ["GATE'S OPEN", "Two guards. Neither one is a garage door guy."]},
 			{"type": "pickup", "at": "office", "color": "#c9a227", "text": "Grab the ledger"},
 			{"type": "steal", "text": "Get a car (E)", "say": ["THE LEDGER", "Presale deposits, wired to FastFollow. Every one."]},
@@ -1266,6 +1266,7 @@ func end_mission() -> void:
 	for m in mission.get("markers", []):
 		if is_instance_valid(m): m.queue_free()
 	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.queue_free()
+	if mission.has("door") and is_instance_valid(mission.door.node): mission.door.node.queue_free()
 	if mission.has("gull") and is_instance_valid(mission.gull.node): mission.gull.node.queue_free()
 	if mission.has("train"):
 		for k in ["node", "guide"]: if is_instance_valid(mission.train[k]): mission.train[k].queue_free()
@@ -1320,6 +1321,8 @@ func _enter(i: int) -> void:
 			var sp: Vector2 = mission.at.get(st.get("at", ""), here())
 			main.spots[st.hero] = city.open_spot(sp + Vector2(4, 4)); main.hero_areas[st.hero] = main.area
 			main.switch_to.call_deferred(st.hero)
+		"hold":
+			if st.get("door", false) and not mission.has("door"): mission.door = _parkade(mission.at[st.at])
 		"pickup":
 			var d: Vector2 = mission.at[st.at]; _prop(Vector3(d.x, 0.0, d.y), Color(st.get("color", "#3aa0ff")))
 	var to := Vector2.INF  # the marker goes on the next place you need to be
@@ -1450,6 +1453,7 @@ func _mission(dt: float) -> void:
 		"hold":
 			mission.held = mission.held + dt if pos.distance_to(at) < float(st.r) else 0.0
 			ok = mission.held >= float(st.s)
+			if mission.has("door"): _parkade_open(minf(1.0, mission.held / float(st.s)))
 	if ok: _complete(st)
 
 ## The SkyTrain (Expo Line): a guideway on columns along `pts`, and a four-car train that runs it at `v` m/s.
@@ -1529,6 +1533,44 @@ func _gull_tick(dt: float, pos: Vector2) -> bool:
 		if last: _say("GELATO", "It traded the USB for a waffle cone."); return true
 		g.from = here2; g.i += 1; g.fly = 0.0; main.mark("gull_hop")
 	return false
+
+## A parkade's roll-up door on the building wall beside `at`, for a hold step with "door": true. It rolls up as the
+## hold runs (the clone working) and stays open after. A concrete frame, a slatted steel panel, an amber light.
+func _parkade(at: Vector2) -> Dictionary:
+	var side := street_dir(at).orthogonal(); var wall := INF; var n := side
+	for sgn in [1.0, -1.0]:
+		for k in range(2, 24):
+			if city.blocked(at + side * sgn * k * 0.5):
+				if k * 0.5 < wall: wall = k * 0.5; n = side * sgn
+				break
+	if wall == INF: wall = 2.0
+	var base := at + n * (wall - 0.15)
+	var root := Node3D.new(); add_child(root); root.global_position = Vector3(base.x, 0.0, base.y); root.rotation.y = atan2(n.x, n.y)
+	var concrete := StandardMaterial3D.new(); concrete.albedo_color = Color("#8e949b"); concrete.roughness = 0.95
+	var steel := StandardMaterial3D.new(); steel.albedo_color = Color("#c3c8ce"); steel.metallic = 0.6; steel.roughness = 0.45
+	for x in [-3.3, 3.3]:
+		var post := MeshInstance3D.new(); var pm := BoxMesh.new(); pm.size = Vector3(0.6, 3.4, 0.8); post.mesh = pm; post.material_override = concrete
+		root.add_child(post); post.position = Vector3(x, 1.7, 0.0)
+	var lintel := MeshInstance3D.new(); var lm := BoxMesh.new(); lm.size = Vector3(7.2, 0.8, 0.8); lintel.mesh = lm; lintel.material_override = concrete
+	root.add_child(lintel); lintel.position = Vector3(0, 3.6, 0)
+	var dark := MeshInstance3D.new(); var dm := BoxMesh.new(); dm.size = Vector3(6.0, 3.0, 0.1); dark.mesh = dm  # the parkade beyond
+	var black := StandardMaterial3D.new(); black.albedo_color = Color("#0b0c0e"); dark.material_override = black; root.add_child(dark); dark.position = Vector3(0, 1.5, 0.3)
+	var panel := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(6.0, 3.0, 0.12); panel.mesh = sm; panel.material_override = steel
+	root.add_child(panel); panel.position = Vector3(0, 1.5, 0.0)
+	for k in 6:  # slats
+		var sl := MeshInstance3D.new(); var slm := BoxMesh.new(); slm.size = Vector3(6.0, 0.06, 0.16); sl.mesh = slm; sl.material_override = concrete
+		panel.add_child(sl); sl.position = Vector3(0, -1.25 + k * 0.5, 0.0)
+	var lamp := MeshInstance3D.new(); var lb := BoxMesh.new(); lb.size = Vector3(0.3, 0.3, 0.3); lamp.mesh = lb
+	var amber := StandardMaterial3D.new(); amber.albedo_color = Color("#ffb020"); amber.emission_enabled = true; amber.emission = Color("#ffb020"); amber.emission_energy_multiplier = 2.0
+	lamp.material_override = amber; root.add_child(lamp); lamp.position = Vector3(3.3, 3.75, -0.45)
+	return {"node": root, "panel": panel, "open": 0.0}
+
+## Rolls the door to `f` (0 shut, 1 open). Never back down: once the clone has run that far, the door has opened.
+func _parkade_open(f: float) -> void:
+	var d: Dictionary = mission.door
+	if not is_instance_valid(d.panel): return
+	d.open = maxf(float(d.open), f)
+	d.panel.scale.y = 1.0 - 0.9 * float(d.open); d.panel.position.y = 3.0 - 1.5 * d.panel.scale.y  # the bottom edge rises, the top stays under the lintel
 
 ## A prop to pick up: a small black box with a blue light, spinning where the last target fell. `_mission` turns it
 ## each tick. (Never a looping tween on it: freeing the prop under one spins a release build's tween loop forever,
