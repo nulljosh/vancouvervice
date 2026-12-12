@@ -1701,7 +1701,8 @@ func _demo(dt: float) -> void:
 		return best
 	var steer_to := func(to: Vector2, left: float, cap: float):  # drive at `to`, `left` metres from the end: brake early, slow for turns, back out if the bumper is on a wall
 		var c: Vector3 = A.car.global_position; var d := to - Vector2(c.x, c.z); var off := angle_difference(A.car_h, atan2(-d.x, -d.y))
-		if absf(A.car_v) < 0.4 and get_meta("stuck", 0.0) <= 0.0 and not get_meta("hold", false): set_meta("still", get_meta("still", 0.0) + dt)
+		set_meta("hold_t", get_meta("hold_t", 0.0) + dt if get_meta("hold", false) and absf(A.car_v) < 0.4 else 0.0)  # waiting on someone ahead: fine for a while, not for ever
+		if absf(A.car_v) < 0.4 and get_meta("stuck", 0.0) <= 0.0 and (not get_meta("hold", false) or get_meta("hold_t", 0.0) > 6.0): set_meta("still", get_meta("still", 0.0) + dt)
 		else: set_meta("still", 0.0)
 		if get_meta("still", 0.0) > 0.8: set_meta("stuck", 1.6); set_meta("still", 0.0)
 		if get_meta("stuck", 0.0) > 0.0:
@@ -1854,6 +1855,8 @@ func _demo(dt: float) -> void:
 			print("  on foot: car %s goal %s %.1f m, physics %s, entering %s, visible %s" % [A.car != null, A.goal().round(), A.goal().distance_to(A.here()), player.is_physics_processing(), A.entering, player.visible])
 			var cn: Node3D = car_near_dbg(m)
 			print("  steal: nearest car %s at %.1f m, cars %d, state %s, tut %d, dying %s, time_scale %.2f, fwd %.2f, ui %s" % [cn != null, cn.global_position.distance_to(player.global_position) if cn else -1.0, A.cars.size(), state, tut, A.dying, Engine.time_scale, Input.get_action_strength("forward"), ui.mode])
+		if typ == "steal" and st.get("this", false):
+			var mcd = m.get("car"); print("  this-car: valid %s at %s, in car %s (is it %s), auto %s" % [is_instance_valid(mcd), (Vector2(mcd.global_position.x, mcd.global_position.z).round() if is_instance_valid(mcd) else Vector2.ZERO), A.car != null, A.car == mcd, str(A.auto)], " entering %s phys %s state %s fwd %.2f dying %s vel %.2f blocked-at-van %s" % [A.entering, player.is_physics_processing(), state, Input.get_action_strength("forward"), A.dying, player.velocity.length(), city.blocked(Vector2(mcd.global_position.x, mcd.global_position.z)) if is_instance_valid(mcd) else false])
 		if typ == "chase" and m.has("target"):
 			var tg: Vector3 = m.target.node.global_position
 			print("  chase: target at %s %.0f m, its v %.1f, mine %.1f" % [Vector2(tg.x, tg.z).round(), Vector2(tg.x, tg.z).distance_to(A.here()), float(m.target.get("v", -1.0)), A.car_v])
@@ -1883,6 +1886,7 @@ func _demo(dt: float) -> void:
 		if has_meta("escape"): remove_meta("escape")
 		follow.call(A.goal())
 	elif typ == "steal":
+		A.auto.erase("aim"); A.auto.erase("shoot")  # straight after a fight: stop aiming at the last target and go
 		if not has_meta("jacked") and spree:
 			set_meta("jacked", true); check.call(A.kills >= 1, "%s shoots people (%d down)" % [who, A.kills])
 			check.call(A.wanted >= 1, "the cops notice (%d stars)" % A.wanted)
@@ -1943,7 +1947,8 @@ func _demo(dt: float) -> void:
 		else: var g: Vector2 = A.goal(); run_to.call(Vector3(g.x, 0, g.y))
 	elif typ == "passed" and not has_meta("done"):
 		set_meta("done", t); set_meta("won", m); A.auto.throttle = 0.0; A.auto.steer = 0.0; Input.action_release("run")
-	var limit := 420.0 if Engine.get_write_movie_path() != "" else 900.0  # headless has time for a retry or two, like a player; a film stays short
+	var mdef: Dictionary = m.get("def", {})  # a cross-town job sets its own: "film" and "limit" seconds
+	var limit: float = float(mdef.get("film", 420.0)) if Engine.get_write_movie_path() != "" else float(mdef.get("limit", 900.0))  # headless has time for a retry or two, like a player; a film stays short
 	if not has_meta("done") and t > limit: set_meta("done", t - 3.0); set_meta("won", m)  # out of time: report what we have
 	if has_meta("done") and t - get_meta("done") > 3.0 and not has_meta("after"):
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]

@@ -941,7 +941,7 @@ const MISSIONS := {
 	"burrard_bridge": {
 		"hero": "Joshua", "title": "BURRARD BRIDGE, RUSH HOUR", "sub": "Pierce reported your car stolen. Lose the cops and get to Dad's in Kits.",
 		"places": {"start": "home", "bridge": [-1336, 901], "garage": [-2668, 1636, "curb"]},  # the bridge's midspan, Dad's garage on Yew St
-		"car": ["start", "bridge"], "reward": 800, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
+		"car": ["start", "bridge"], "reward": 800, "film": 780.0, "limit": 1200.0, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Get in a car (E)"},
@@ -966,6 +966,21 @@ const MISSIONS := {
 			{"type": "pickup", "at": "drop", "text": "Pick up Dad's hard drive", "say": ["THEY'RE DOWN", "Grab the drive."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Dad's drive. Now get it home."]},
 			{"type": "drive_to", "at": "garage", "r": 12.0, "slow": 3.0, "text": "Bring it home to the garage"},
+		],
+	},
+	"repo": {
+		"hero": "Brian", "title": "REPO", "sub": "Pierce took Dad's work van as \"collateral\". It's in his condo parkade in Olympic Village.",
+		"places": {"garage": "home", "parkade": [777, 1479, "curb"], "van": [777, 1479, "curb", 30.0]},  # Dad's garage on Yew St, Pierce's parkade by the Village, the van round the corner
+		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 1500.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get a car (E)"},
+			{"type": "drive_to", "at": "parkade", "r": 18.0, "slow": 4.0, "text": "Drive to Pierce's parkade in Olympic Village"},
+			{"type": "kill", "at": "parkade", "n": 2, "text": "Take out the vests guarding the van (red tags)", "say": ["OLYMPIC VILLAGE", "Two vests. One of them is eating a sandwich in your van."]},
+			{"type": "steal", "this": true, "text": "Take back the van (E)", "say": ["THE VAN", "Still smells like garage door grease. Good."]},
+			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["PIERCE CALLED IT IN", "He reported his collateral stolen."]},
+			{"type": "lose_stars", "at": "parkade", "text": "Lose the cops"},
+			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Bring the van home to the garage"},
 		],
 	},
 	"no_pay_no_door": {
@@ -1029,6 +1044,7 @@ func _mission_car() -> void:
 func _place(spec, home: Vector2) -> Vector2:
 	if spec is Array:
 		var q: Vector2 = city.open_spot(Vector2(spec[0], spec[1]))
+		if spec.size() > 3: q = city.open_spot(q + street_dir(q) * float(spec[3]))  # [x, z, "curb", m]: m metres down the same street
 		return preload("res://scripts/player.gd").curb(city, q) if spec.size() > 2 and spec[2] == "curb" else q
 	if spec == "here": return city.open_spot(here())
 	if spec == "down_street":

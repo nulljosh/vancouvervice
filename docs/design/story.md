@@ -85,7 +85,7 @@ Fail: WASHED OUT, BOOKED. Reward: Dad's garage becomes Joshua's save point too; 
 
 ## Act two: Fast Follow
 
-**4. Repo** (Brian)
+**4. Repo** (Brian) *built, `repo` in `action.MISSIONS`; two vests (three overwhelmed the bot), the van waits 30 m down the street from the fight*
 Pierce seizes Dad's work van as "collateral". Dad repossesses it from Pierce's condo parkade.
 Where: garage start; Olympic Village parkade (777, 1479; Olympic Village station (218, 1850) nearby).
 Steps: drive_to the parkade; kill 3 (vests guarding the van); steal the mission van; stars(2); lose_stars; drive_to garage.
