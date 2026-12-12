@@ -53,6 +53,7 @@ jobs:
           - { hero: Joshua, mission: burrard_bridge }
           - { hero: Brian, mission: repo }
           - { hero: Joshua, mission: launch_party }
+          - { hero: Ben, mission: sliding_doors }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4

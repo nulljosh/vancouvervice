@@ -10,6 +10,7 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
+New mission: Sliding Doors (Ben's second job). Clone the gate remote at Harlan Vance's Yaletown presale centre, take out his guards, grab the ledger that shows the presale deposits paid for FastFollow, lose the cops and get it to Dad's garage. Pays $5,000.
 New mission: Launch Party (Joshua's third job). Crash FastFollow's launch at a club on Granville, get past the bouncers, wreck the getaway car with Pierce's laptop and lose the cops. The laptop shows Harlan Vance's money behind FastFollow. Pays $2,000.
 New mission: Repo (Brian's second job). Pierce took Dad's work van as "collateral": go to his Olympic Village parkade, deal with the two vests, take the van back, lose the cops and bring it home. Pays $900.
 New mission: Burrard Bridge, Rush Hour (Joshua's second job, after Genius Bar). Pierce reports your car stolen: lose two stars, cross the Burrard Bridge in traffic and get to Dad's garage in Kits. Pays $800. Heroes now have more than one story mission each, in order.
