@@ -1,13 +1,11 @@
 name: Reel
+# Dispatch only (a push-triggered reel kept replacing the pending one): gh workflow run reel.yml [-f only="clip ..."].
 # Records the game in the cloud: every feature, hero and mission, one MP4 per clip, (the web and iPhone checks are in webproof.yml).
 # Renders never run on Dad's 8 GB iMac (a guarded off-screen render still glitched it on 2026-12-10).
 on:
   workflow_dispatch:
     inputs:
       only: { description: "clips to film, space separated (blank: all)", required: false, default: "" }
-  push:
-    branches: [main]
-    paths: ['godot/**', '.github/workflows/reel.yml']
 concurrency:
   group: reel-${{ github.ref }}
   cancel-in-progress: false
@@ -28,6 +26,7 @@ jobs:
           - { name: 6-tab-towns, args: "--demo --as Joshua --cross --hour 18.5" }  # sunset into dusk
           - { name: 8-shops-holdup-respray, args: "--demo --shops --hour 17" }  # 4.0: gun store, a 24/7 hold-up, the respray
           - { name: 9-highway-night, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 20.5", engine: "--quit-after 3600" }  # 2 min east on Highway 1 at dusk: lights and town signs
+          - { name: 10-burrard-bridge, args: "--demo --as Joshua --mission burrard_bridge --hour 17.5" }  # 5.0: Joshua's second job, over the bridge at rush hour
           - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:
