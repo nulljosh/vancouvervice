@@ -91,7 +91,7 @@ void fragment() {
 		float sf = shop * band(y, 0.35, 3.0, fwidth(y)) * band(sx, 0.04, 0.96, fwidth(along / (bw * 2.0)));
 		float sign = shop * band(y, 3.15, 3.75, fwidth(y));
 		// Distant facades blend to the average so the grid never moires.
-		float far = smoothstep(0.25, 0.6, max(fwx, fwy));
+		float far = smoothstep(0.1, 0.3, max(fwx, fwy));  // windows under ~5 px blend to their average early: lit/unlit per window read as static at night
 		win = mix(win, wfrac * hfrac * step(fh, y), far) * margin;
 		// Per-window variation: blinds, lights, tint.
 		vec2 cell = vec2(floor(fx), floor(fy));

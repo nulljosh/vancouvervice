@@ -558,7 +558,7 @@ func _process(dt: float) -> void:
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
 	if state == "play":
 		played += dt
-		if qa == "" or "--hour" in OS.get_cmdline_user_args(): clock = fposmod(clock + dt * 24.0 / (DAY_MIN * 60.0), 24.0)  # QA keeps 1 pm unless --hour
+		if qa == "" or "--hour" in OS.get_cmdline_user_args(): clock = fposmod(clock + dt * 24.0 / (DAY_MIN * 60.0) * (0.25 if qa != "" and Engine.get_write_movie_path() != "" else 1.0), 24.0)  # QA keeps 1 pm unless --hour
 		_sky_t -= dt; _weather(dt)
 		if _sky_t <= 0.0: _sky_t = 4.0; _daylight(clock)  # every 4 s: each change redraws the sky's light probe, too costly per frame on phones
 		var st: String = city.street(action.here())   # the car's street while driving
@@ -1669,7 +1669,7 @@ func _demo(dt: float) -> void:
 		set_meta("p0", player.global_position)
 		check.call(who == as_who and (has_meta("crash") or has_meta("shops_demo") or not action.mission.is_empty()), "the mission starts as %s" % as_who)
 		if not action.mission.is_empty() and action.mission.def.has("car"):
-			check.call(ui._bars.size() == 2 and player.cine_t > 0.0, "the mission opens on a letterboxed shot round %s%s" % [as_who, (", %s phones it in" % action.mission.def.giver) if action.mission.def.has("giver") else ""])
+			set_meta("intro_who", as_who)
 		return
 	demo_t += dt
 	if "--nohud" in OS.get_cmdline_user_args():  # trailer footage: no HUD, and no in-game score (the trailer has its own)
@@ -1963,10 +1963,12 @@ func _demo(dt: float) -> void:
 	var mdef: Dictionary = m.get("def", {})  # a cross-town job sets its own: "film" and "limit" seconds
 	var limit: float = float(mdef.get("film", 420.0)) if Engine.get_write_movie_path() != "" else float(mdef.get("limit", 900.0))  # headless has time for a retry or two, like a player; a film stays short
 	if not has_meta("done") and t > limit: set_meta("done", t - 3.0); set_meta("won", m)  # out of time: report what we have
-	if has_meta("done") and t - get_meta("done") > 3.0 and not has_meta("after"):
+	var film: bool = Engine.get_write_movie_path() != ""
+	if has_meta("done") and t - get_meta("done") > (6.5 if film else 3.0) and not has_meta("after"):  # a film holds on MISSION PASSED, then ends
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at.get(last.get("at", ""), A.here()); var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
+		if has_meta("intro_who"): check.call(w.get("intro_done", false) and ui._bars.size() == 2, "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
 		var instant := func(i: int) -> bool: return i < steps.size() and steps[i].type == "stars"  # a stars step passes the frame it starts: the bot may never see it
 		var seen_all: Array = get_meta("seen", []); var last0: int = seen_all.rfind(0)  # a failed try starts over at step 0: judge the winning try
 		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = seen_all.slice(maxi(last0, 0)).filter(func(i): return not instant.call(i))
@@ -1980,6 +1982,7 @@ func _demo(dt: float) -> void:
 		var snaps_ok: int = 4 + int(t / 45.0)  # a long cross-town job drives further: the allowance grows with it
 		check.call(get_meta("unstick", 0) <= snaps_ok, "autopilot needed %d snap-backs onto the road (%d allowed for %.0f s: the bot, not the game, wedges at packed downtown corners)" % [get_meta("unstick", 0), snaps_ok, t])
 		if not w.get("passed", false): print("QA FAILED"); get_tree().quit(1); return
+		if film: print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0); return  # the after-pass checks run headless in Web build, not on camera
 		set_meta("after", 0); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("hero0", who)
 
 ## After the pass, the game has to keep going: ~20 s of play with the same hero (drive or walk), a save and a load, Tab

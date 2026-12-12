@@ -10,6 +10,7 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
+Fixed: mission intros wait for the loading card to clear, so you actually see the letterbox and the call. Far-off windows blend to a steady glow sooner, so night towers no longer sparkle.
 New: mission intros. Every mission opens on a letterboxed shot round the hero while whoever gives the job (Dad, Ben, Joshua, Mom, the Apple Store) phones it in.
 New mission: Demo Day (Joshua). Crash FastFollow's investor pitch at the convention centre and swap their deck for your changelog. Pays $1,500.
 New mission: Spring Tension (Brian). A snapped torsion spring on West 4th, a Tesla trapped behind the door, and an owner on a call with Singapore. Pays $250.

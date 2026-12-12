@@ -1156,6 +1156,10 @@ func _mission_car() -> void:
 	var mc := add_car(a, d, def.get("body", "sedan")); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
 	mission.car = mc
 	# The opening shot: letterbox, the camera swings round the hero, and whoever gives the job phones it in.
+	mission.intro = true  # played on the first tick the loading card is gone (a film's opening seconds are the card)
+
+func _intro() -> void:
+	mission.erase("intro"); mission.intro_done = true; var def: Dictionary = mission.def
 	if def.has("giver"): _say(def.title, ""); main.ui.call_card(def.giver, def.get("sub", ""))
 	else: _say(def.title, def.get("sub", ""))
 	hero().cine_t = 3.0; main.ui.letterbox(2.6); main.mark("intro")
@@ -1322,6 +1326,7 @@ func objective() -> String:
 func _mission(dt: float) -> void:
 	var st := step()
 	if st.is_empty(): return
+	if mission.get("intro", false) and main.ui.mode != "loading": _intro()
 	var pos := here()
 	var steps: Array = mission.def.steps
 	for j in [mission.step, mission.step + 1]:  # targets wait outside before you pull up
