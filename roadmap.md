@@ -3,7 +3,7 @@
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 and ships from one branch to every screen: Mac, Windows, Linux, iPhone and iPad, and the browser on desktop and phones. The three.js browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
 
 ## Where we are (main, 2026-12-12)
-Tagged release: 3.0.0. On main and live on the web, not yet tagged: 4.0 (gun store, armour, respray and upgrades, gas stations and corner stores to rob, safehouses, clothes) and 5.0 (15 story missions for Joshua, Brian and Ben, mission givers on the phone, letterboxed intros, one-liners, foot chases, boats, the SkyTrain race, Rainy Day's passenger-seat ride and an epilogue). Every mission is played start to finish by the demo bot in CI on each push to main, and the web build fails on any QA fail or engine error.
+Tagged release: 5.0.0 (2026-12-12), which carries 4.0 (gun store, armour, respray and upgrades, gas stations and corner stores to rob, safehouses, clothes) and 5.0 (15 story missions for Joshua, Brian and Ben, mission givers on the phone, letterboxed intros, one-liners, foot chases, boats, the SkyTrain race, Rainy Day's passenger-seat ride and an epilogue). Every mission is played start to finish by the demo bot in CI on each push to main, and the web build fails on any QA fail or engine error.
 
 Honest grade: GTA 3 B+, Vice City B-, GTA IV C-, GTA V D, GTA VI F.
 
@@ -31,7 +31,7 @@ Dates assume the loop keeps its current pace (5.0 went from 3 missions to 15 in 
 
 | Version | Target | Theme | Closes these rows |
 |---|---|---|---|
-| 5.0 | Dec 2026 | The story | Story to D+ (tag pending) |
+| 5.0 | Shipped Dec 12, 2026 | The story | Story to D+ |
 | 6.0 | Jan 2027 | A city that notices | People react, a world that runs itself, media (talk radio and phone feed) |
 | 7.0 | Feb 2027 | Night and rain | Light and weather, characters (faces on calls, hair) |
 | 8.0 | Mar 2027 | Fights and chases | Combat and police, driving feel |
@@ -58,7 +58,7 @@ Ten versions per era. Each era starts once the one before it is solid, and the n
 | 91 to 100 | 2035 to 2036 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
 
 ## Next, in order (the loop takes the top item)
-Now (2026-12-12): tag 5.0.0 once Joshua says yes; a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
+Now (2026-12-12): a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
 0. Every screen (2.17), in progress 2026-12-10: touch controls are in (`godot/scripts/touch.gd`). Left: the iPhone app past its loading screen (2026-12-10: the CI simulator, on Apple's software renderer, still shows LOADING at 4 min while headless boot reaches the intro in 5.4 s; `boot <step> ms` prints now show where it stalls) (the cloud simulator run in `.github/workflows/ios.yml` pulls the Godot log), then on a real iPhone through TestFlight; the native game in the browser at `/native/` (`tools/web_native.sh`, Worker stitching) tested on desktop and phone; the landing page offers it. QA each platform with video until it grades A+.
 From the two gap reports of 2026-12-09 (`docs/research/gameplay.md`, `docs/research/visuals.md`), merged with what was already queued.
 1. Autopilot benchmark at A+ over a full Vancouver to Brookswood run, then a player autopilot hotkey with a speed setting.

@@ -2,11 +2,13 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
-## Unreleased
+## 5.0.0: The story
+Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.
+
 Rainy Day's finale ride: Joshua climbs into Dad's van at Waterfront and rides shotgun to the marina while Dad drives. Pierce's vests line the route; Dad pulls up beside each one until it's down, waits behind traffic and won't let you out until you're there.
 Fix: no more see-through walkers. The jacket, hoodie and bomber walkers are thin shells with no body underneath, and the recolour shader only drew the front of each face, so from some angles their torso vanished. It draws both sides now.
 Fix: trees load faster. The far crowns copied the near crowns back off the GPU for every chunk; now each tree is written to both, and the 520 engine errors every QA run printed are gone. Any engine error now fails the web build.
-Fix: CI is faster and steadier. The browser test runs at 720x450 (24 min was mostly software rendering), a branch build no longer cancels main's, and branch iOS builds cancel when a newer push lands.
+Fix: CI is steadier. A branch's web build no longer cancels main's, and a branch's iOS build stops when a newer push lands (main always finishes).
 New mission: Door Hangers (Ben). A growth hacker in a vest is hanging flyers on Dad's customers' doors on Harwood Street, with Dad's logo and somebody else's QR code. Take the van to the West End, run him down and bring his clipboard home. Pays $500. That makes 15 missions.
 Fix: Pierce's people look the part. Mission thieves and runners wear the hoodie, the bomber or the suit; the hi-vis construction worker, the grandma and the teen are just walkers again.
 New: foot chases. On Expo Line the runner bolts at Main Street: run him down before he gets 90 m clear, or drop him. He tires; you're faster, until you're winded.
