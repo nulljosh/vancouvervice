@@ -873,6 +873,12 @@ func _qa_runner(check: Callable) -> void:
 	var res: String = A.banner
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
+	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
+	A.epilogue = []; A.run_mission({"title": "QA", "places": {"spot": "here"}, "epilogue": [["ONE", "a"], ["TWO", "b"]], "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 0.5}]})
+	A._mission(0.6); var e_pass: String = A.banner; var e_left: int = A.epilogue.size()
+	A.banner_t = 0.0; A._epilogue(); var e1: String = A.banner; A.banner_t = 0.0; A._epilogue(); var e2: String = A.banner
+	check.call(e_pass.begins_with("MISSION PASSED") and e_left == 2 and e1 == "ONE\na" and e2 == "TWO\nb" and A.epilogue.is_empty() and ui._bars.size() == 2, "the finale's epilogue plays line by line after the pass (%s, %s)" % [e1.replace("\n", " "), e2.replace("\n", " ")])
+	A.end_mission(); A.banner_t = 0.0
 	# one-liners: the hero speaks on the stars, the cooldown holds the next, the lines take turns
 	A.end_mission(); A.wanted = 0; A.quip_t = 0.0; A.banner_t = 0.0
 	A.crime(1); var q1: String = A.banner
@@ -2016,7 +2022,8 @@ func _demo(dt: float) -> void:
 	var limit: float = float(mdef.get("film", 420.0)) if Engine.get_write_movie_path() != "" else float(mdef.get("limit", 900.0))  # headless has time for a retry or two, like a player; a film stays short
 	if not has_meta("done") and t > limit: set_meta("done", t - 3.0); set_meta("won", m)  # out of time: report what we have
 	var film: bool = Engine.get_write_movie_path() != ""
-	if has_meta("done") and t - get_meta("done") > (6.5 if film else 3.0) and not has_meta("after"):  # a film holds on MISSION PASSED, then ends
+	var epi: int = (get_meta("won") as Dictionary).get("def", {}).get("epilogue", []).size() if has_meta("won") else 0
+	if has_meta("done") and t - get_meta("done") > ((6.5 + 4.5 * epi) if film else 3.0) and not has_meta("after"):  # a film holds on MISSION PASSED (and the finale's epilogue), then ends
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at.get(last.get("at", ""), A.here()); var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])

@@ -181,6 +181,10 @@ S = under a day, M = a few days, L = a week or more. F0 is the shared prerequisi
 | F10 | Boats on False Creek: water must stop being `blocked`, boat handling, dock spawn | L | 7, 10 |
 | F11 | SkyTrain: train on `downtown.json` rail lines, stations, schedule, a train to tail and to board | L | 9 (and free roam) |
 
+## Epilogue (built)
+
+A mission def can carry `"epilogue": [[title, line], ...]`. After MISSION PASSED each line takes the screen for 4.5 s, letterboxed, with the camera swinging round the hero. Rainy Day has five: Joshua, Ben, Brian, Mom, then THANKS FOR PLAYING. Films hold on it.
+
 ## Results line (built)
 
 MISSION PASSED carries a second line: time on the job (the clock keeps running through a fail), retries, and STORY n / 14. Kept in `mission.stats`.

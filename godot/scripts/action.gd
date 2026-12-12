@@ -57,6 +57,7 @@ const QUIPS := {
 	},
 }
 var quip_t := 0.0
+var epilogue: Array = []  # the finale's closing lines, [title, line], played one at a time after MISSION PASSED
 var _quip_i := {}
 var clock := 0.0              # game seconds (not the wall clock, so a QA run replays the same way)
 var cops: Array = []            # {node, v, h, bar_r, bar_b, siren, t}
@@ -488,6 +489,11 @@ func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 func crime(stars: int) -> void:
 	if wanted == 0 and stars > 0: quip("stars")
 	wanted = mini(5, wanted + stars); wanted_t = 0.0
+
+## The next epilogue line: letterboxed, the camera swinging round the hero, 4.5 s each.
+func _epilogue() -> void:
+	var e: Array = epilogue.pop_front(); _say(e[0], e[1]); banner_t = 4.5
+	main.ui.letterbox(4.4); hero().cine_t = 4.5
 
 ## A one-liner from whoever you're playing, for `ev` ("jack", "stars", "lost"). Lines take turns, never repeat back to back.
 func quip(ev: String) -> void:
@@ -1147,6 +1153,13 @@ const MISSIONS := {
 		"places": {"garage": "home", "waterfront": [471, -318, "curb"], "marina": [-457, -801, "curb"]},  # Waterfront station, the Coal Harbour marina
 		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 1300.0, "limit": 1500.0, "rain": true,
 		"passed": "It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.",
+		"epilogue": [  # the story's last word, after the finale
+			["JOSHUA", "\"Number one in Canada. Number forty in Lithuania. I'll take it.\""],
+			["BEN", "\"Vance's showhome door is still off its track. Net 90.\""],
+			["BRIAN", "\"The drive goes in the safe. The safe goes in the garage. The garage door, I installed.\""],
+			["MOM", "\"Dinner's at six. All three of you. Wipe your feet.\""],
+			["VANCOUVER VICE", "Thanks for playing. The city's still yours."],
+		],
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},
@@ -1247,7 +1260,7 @@ func hero_changed(hero_name: String) -> void:
 		if id != "": start_mission(id)
 
 func run_mission(def: Dictionary, id := "") -> void:
-	end_mission()
+	end_mission(); epilogue = []
 	if def.get("rain", false) and not main.has_meta("qa_dry"): main.rain_to = 1.0; main.rain = 1.0  # the finale is called Rainy Day: it opens in the rain
 	var home: Vector2 = city.open_spot(main.HEROES[def.hero].at if def.has("hero") else here())
 	var at := {}
@@ -1333,6 +1346,7 @@ func _enter(i: int) -> void:
 		mission.markers = []
 		hero().cine_t = 3.5; main.mark("passed")  # the camera swings round the hero while the banner is up
 		if mission.id != "" and not mission.id in done: done.append(mission.id)
+		if mission.def.has("epilogue"): epilogue = mission.def.epilogue.duplicate(); main.mark("epilogue")
 		# the results line: time on the job (retries included), retries, and where the story stands
 		var secs := int(mission.get("time", 0.0)); var f: int = mission.fails; var n := 0
 		for id in done: if MISSIONS.has(id): n += 1
@@ -1634,6 +1648,7 @@ func status() -> String:
 func _physics_process(dt: float) -> void:
 	if main.state != "play" or hero() == null: return
 	cool -= dt; banner_t -= dt; quip_t -= dt; clock += dt
+	if not epilogue.is_empty() and banner_t <= 0.0: _epilogue()
 	_populate(dt); _walk(dt); traffic.tick(dt)
 	if car: _drive(dt)
 	else: _keep_out_of_cars()
