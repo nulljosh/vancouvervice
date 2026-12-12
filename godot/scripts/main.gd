@@ -732,7 +732,7 @@ func _qa(dt: float) -> void:
 		shot.call("_6.png"); resume(); to_title(); continue_game()
 		check.call(who == "Brian" and state == "play", "continue restores the save")
 		check.call(cash == 1234 and ui.dollars(cash) == "$1,234", "cash survives save and Continue ($1,234)")
-		check.call(action.done == ["genius_bar"] and action.next_for("Joshua") == "", "passed missions survive Continue and don't start again")
+		check.call(action.done == ["genius_bar"] and action.next_for("Joshua") == "burrard_bridge", "passed missions survive Continue and don't start again (Joshua is on to the bridge)")
 		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
@@ -1846,7 +1846,7 @@ func _demo(dt: float) -> void:
 	var seen: Array = get_meta("seen", [])
 	if not m.is_empty() and (seen.is_empty() or seen.back() != m.step): seen.append(m.step); set_meta("seen", seen); print("demo step ", m.step, " ", typ)
 	var spree: bool = m.get("id", "") == "dads_drive"
-	var shaking: bool = typ in ["walk_to", "hold", "pickup"] and A.wanted >= 2  # cops book you on foot at 2+ stars: lose them first, like a player
+	var shaking: bool = typ in ["walk_to", "hold", "pickup"] and A.wanted >= 2 or typ == "lose_stars" and A.wanted >= 1  # cops book you on foot at 2+ stars: lose them first, like a player
 	var far: bool = A.here().distance_to(A.goal()) > 30.0 if typ in ["walk_to", "hold", "pickup"] else false
 	if int(t / 5.0) != int((t - dt) / 5.0):
 		print("demo %.0fs step %d at %s v %.1f h %.2f stars %d peds %d health %.0f" % [t, m.get("step", -1), Vector2(player.global_position.x, player.global_position.z).round(), A.car_v, A.car_h, A.wanted, A.peds.size(), health])
@@ -1957,7 +1957,8 @@ func _demo(dt: float) -> void:
 		check.call(w.id in A.done and FileAccess.file_exists(SAVE), "the pass is saved (%s)" % str(A.done))
 		check.call(A.peds.size() >= 4, "pedestrians on the streets (%d)" % A.peds.size())
 		check.call(off < 30.0, "%s ends at the last marker (%.0f m)" % [who, off])
-		check.call(get_meta("unstick", 0) <= 4, "autopilot needed %d snap-backs onto the road (4 allowed: the bot, not the game, wedges at packed downtown corners)" % get_meta("unstick", 0))
+		var snaps_ok: int = 4 + int(t / 45.0)  # a long cross-town job drives further: the allowance grows with it
+		check.call(get_meta("unstick", 0) <= snaps_ok, "autopilot needed %d snap-backs onto the road (%d allowed for %.0f s: the bot, not the game, wedges at packed downtown corners)" % [get_meta("unstick", 0), snaps_ok, t])
 		if not w.get("passed", false): print("QA FAILED"); get_tree().quit(1); return
 		set_meta("after", 0); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("hero0", who)
 
@@ -1997,9 +1998,10 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 				stop.call(); var d2: float = moved.call()
 				check.call(d2 > 2.0 and A.car == null, "%s, boxed in by traffic, gets out and walks after the pass (%.0f m)" % [who, d2])
 			check.call(A.step().is_empty() and A.objective() == "MISSION PASSED" and A.mission.get("markers", []).is_empty(), "the passed mission leaves no step or marker behind")
-			check.call(A.next_for(who) == "", "%s has no next mission yet (next_for is empty)" % who)
+			var nx0: String = A.next_for(who); set_meta("nx0", nx0)
+			check.call(nx0 != id, "%s's next job is a new one (%s), not this one again" % [who, nx0 if nx0 != "" else "none yet"])
 			save_game(); continue_game()
-			check.call(state == "play" and who == hero0 and id in A.done and A.mission.is_empty(), "save and load after the pass: %s, done %s, no mission restarts" % [who, str(A.done)])
+			check.call(state == "play" and who == hero0 and id in A.done and A.mission.get("id", "") == nx0, "save and load after the pass: %s, done %s, the next job (%s) waits, this one never restarts" % [who, str(A.done), A.mission.get("id", "none")])
 			set_meta("after", 1)
 		1:
 			if ta < 7.0: return
@@ -2011,9 +2013,10 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 		2:
 			if ta < 9.0 or switching: return
 			if who != hero0: switch_to(next_hero()); return  # one Tab at a time, each landing before the next
-			check.call(A.mission.is_empty() and id in A.done, "Tab back to %s: the other job drops, the pass sticks" % who)
+			var nx1: String = get_meta("nx0", "")
+			check.call(A.mission.get("id", "") == nx1 and id in A.done, "Tab back to %s: the other job drops, the pass sticks (next: %s)" % [who, nx1 if nx1 != "" else "none"])
 			A.booked()
-			check.call(state == "play" and A.mission.is_empty() and A.wanted == 0, "BOOKED after the pass: back on the street, no mission")
+			check.call(state == "play" and A.mission.get("id", "") != id and A.wanted == 0, "BOOKED after the pass: back on the street, the passed job stays passed")
 			set_meta("after", 3); set_meta("after_f", Engine.get_physics_frames()); set_meta("after_p", player.global_position); set_meta("after_d", 0.0); set_meta("after_t3", ta)
 		3:
 			var t3: float = ta - float(get_meta("after_t3", 9.0))  # from BOOKED, not the pass: a filmed Tab there and back takes seconds
@@ -2025,6 +2028,6 @@ func _after_pass(ta: float, check: Callable, stop: Callable) -> void:
 			A.hurt(1000.0); set_meta("after", 4)
 		4:
 			if ta - float(get_meta("after_t3", 9.0)) < 12.0: return
-			check.call(state == "play" and health > 0.0 and A.mission.is_empty(), "CANUCKED after the pass: patched up, no mission (%s, health %.0f)" % [state, health])
+			check.call(state == "play" and health > 0.0 and A.mission.get("id", "") != id, "CANUCKED after the pass: patched up, the passed job stays passed (%s, health %.0f)" % [state, health])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS")
 			get_tree().quit(1 if has_meta("failed") else 0)

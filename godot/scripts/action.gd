@@ -938,6 +938,20 @@ const MISSIONS := {
 			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to App Review. Stay in the store", "say": ["APPLE STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
 		],
 	},
+	"burrard_bridge": {
+		"hero": "Joshua", "title": "BURRARD BRIDGE, RUSH HOUR", "sub": "Pierce reported your car stolen. Lose the cops and get to Dad's in Kits.",
+		"places": {"start": "home", "bridge": [-1336, 901], "garage": [-2668, 1636, "curb"]},  # the bridge's midspan, Dad's garage on Yew St
+		"car": ["start", "bridge"], "reward": 800, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["PIERCE CALLED IT IN", "He reported your car stolen. It is."]},
+			{"type": "lose_stars", "at": "start", "text": "Lose the cops"},
+			{"type": "drive_to", "at": "bridge", "r": 30.0, "text": "Get over the Burrard Bridge", "say": ["DAD", "\"Come to the garage. Bring the laptop.\""]},
+			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get to Dad's garage on Yew Street", "say": ["THE BRIDGE", "Backed up. It's always backed up."]},
+			{"type": "walk_to", "at": "garage", "r": 3.0, "text": "Knock on the garage door"},
+		],
+	},
 	"dads_drive": {
 		"hero": "Brian", "title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
 		"places": {"garage": "home", "pawn": "down_street"},

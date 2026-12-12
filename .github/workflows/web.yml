@@ -42,8 +42,15 @@ jobs:
   missions:
     # Every hero's story mission played by the demo bot, headless (fast, no GPU): the filmed Reel runs are an hour, this is minutes.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy: { fail-fast: false, matrix: { hero: [Joshua, Brian, Ben] } }
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:  # each hero's first job, then the later story missions by id
+          - { hero: Joshua, mission: "" }
+          - { hero: Brian, mission: "" }
+          - { hero: Ben, mission: "" }
+          - { hero: Joshua, mission: burrard_bridge }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
@@ -54,10 +61,10 @@ jobs:
         working-directory: godot
         run: |
           python3 ../tools/godot_data.py; ../godot-bin --headless --import . > /dev/null 2>&1 || true
-          timeout 900 ../godot-bin --headless --fixed-fps 30 --path . -- --qa /tmp/m --demo --as ${{ matrix.hero }} --climb > m.log 2>&1 || true
+          timeout 1500 ../godot-bin --headless --fixed-fps 30 --path . -- --qa /tmp/m --demo --as ${{ matrix.hero }} ${{ matrix.mission != '' && format('--mission {0}', matrix.mission) || '' }} --climb > m.log 2>&1 || true
           grep -E "^(PASS|FAIL)|demo step|on foot|steal:|unstick|SCRIPT ERROR|QA ALL|QA FAILED" m.log | head -120
           grep -E "^demo [0-9]+s|^  " m.log | tail -40
           grep -q "QA ALL PASS" m.log
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "mission-${{ matrix.hero }}-log", path: godot/m.log, retention-days: 7 }
+        with: { name: "mission-${{ matrix.hero }}-${{ matrix.mission || 'first' }}-log", path: godot/m.log, retention-days: 7 }

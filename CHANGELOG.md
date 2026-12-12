@@ -10,6 +10,7 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
+New mission: Burrard Bridge, Rush Hour (Joshua's second job, after Genius Bar). Pierce reports your car stolen: lose two stars, cross the Burrard Bridge in traffic and get to Dad's garage in Kits. Pays $800. Heroes now have more than one story mission each, in order.
 New: clothes stores. RAIN CITY THREADS (a purple C on the map) sells snapbacks in five colours, or take your cap off. Each hero keeps their look in the save. A new look with one or two stars and no cruiser in sight loses the cops.
 New: gas stations. GASTOWN GAS stations stand on lots beside the big roads (a yellow $ on the map). Holding up the kiosk pays more than a corner store but brings 3 stars. Shoot a pump, ram it or blow it up and both pumps go up; they are back two minutes later.
 Fixed: a car stopped across both lanes no longer boxes you in for good. Traffic stuck 8 seconds backs off to give you room, and stuck cars out of sight leave so the jam clears.

@@ -74,7 +74,7 @@ Fail: WASHED OUT, BOOKED. Reward: $350.
 > HARLAN: "Bill my assistant. Net 90."
 > DAD: "Net 90. He gets his remote back in 90 days."
 
-**3. Burrard Bridge, Rush Hour** (Joshua)
+**3. Burrard Bridge, Rush Hour** (Joshua) *built, `burrard_bridge` in `action.MISSIONS`; starts after Genius Bar (each hero's missions run in table order)*
 Pierce reports Joshua's car stolen (it is) and his vests come hunting; Joshua runs for Dad's across the bridge.
 Where: Steam Clock (715, -129) start; Burrard Street Bridge midspan (-1336, 901; road "Burrard Street Bridge");
 Dad's garage (-2668, 1636). Steps: steal; stars(2); lose_stars; drive_to bridge midspan; drive_to garage;
