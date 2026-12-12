@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: foot chases. On Expo Line the runner bolts at Main Street: run him down before he gets 90 m clear, or drop him. He tires; you're faster, until you're winded.
 Fix: the HUD shows every line under a banner, so the results line under MISSION PASSED is on screen now (only the first line showed).
 New: the story has an ending. After Rainy Day, each hero gets a last word, Mom calls everyone home for dinner, and the city is yours.
 Fix: gridlock next to you clears. A traffic car boxed in at a junction used to U-turn back and forth forever; now it leaves after three tries once you can't see it, and after five anyway.

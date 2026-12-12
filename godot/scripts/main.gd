@@ -875,6 +875,18 @@ func _qa_runner(check: Callable) -> void:
 	check.call(shown.count("\n") == 1 and shown.begins_with("QA line") and "STORY" in shown, "the HUD shows every line under MISSION PASSED (%d lines)" % (shown.count("\n") + 1))
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
+	# a foot chase: he bolts up the street, tires, and you catch him; past 90 m he's gone
+	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "foot_chase", "at": "spot"}, {"type": "pickup", "at": "drop"}]})
+	var rr: Dictionary = A.mission.get("runner", {}); var rn0: Vector3 = rr.node.global_position if rr else Vector3.ZERO
+	for i in 30: A._walk(0.1)
+	var ran: float = rr.node.global_position.distance_to(rn0) if rr else 0.0; var sp: float = rr.get("speed", 0.0)
+	A.hero().global_position = rr.node.global_position + Vector3(1.0, 0, 0) if rr else A.hero().global_position
+	A._mission(0.1)
+	check.call(rr and ran > 12.0 and sp < 5.6 and A.mission.step == 1 and A.mission.at.has("drop") and rr.role == "" and not rr.dead, "a foot chase: he runs (%.0f m in 3 s, slowing to %.1f), you catch him, he drops it" % [ran, sp])
+	A.end_mission(); A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "foot_chase", "at": "spot"}]})
+	var r2: Dictionary = A.mission.runner; r2.node.global_position = A.hero().global_position + Vector3(95, 0, 0); A._mission(0.1)
+	check.call(A.mission.fails == 1 and A.banner.begins_with("MISSION FAILED"), "a foot chase fails when he's 90 m clear")
+	A.end_mission(); check.call(not is_instance_valid(r2.node) or r2.node.is_queued_for_deletion(), "ending the mission clears a runner still running")
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
 	A.epilogue = []; A.run_mission({"title": "QA", "places": {"spot": "here"}, "epilogue": [["ONE", "a"], ["TWO", "b"]], "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 0.5}]})
 	A._mission(0.6); var e_pass: String = A.banner; var e_left: int = A.epilogue.size()
@@ -1993,7 +2005,7 @@ func _demo(dt: float) -> void:
 			var fw := Vector2(-sin(A.car_h), -cos(A.car_h)); var rel: Vector2 = tp - Vector2(me3.x, me3.z)
 			if rel.length() < 16.0 and fw.dot(rel.normalized()) > 0.7: steer_to.call(tp, 100.0, 24.0)  # right behind it: ram
 			else: follow.call(tp)
-	elif typ == "walk_to" or typ == "gull":  # (the gull: on foot, run at it, it hops on)
+	elif typ == "walk_to" or typ == "gull" or typ == "foot_chase":  # (the gull: on foot, run at it, it hops on; the runner: out and after him)
 		if A.car:
 			A.auto.throttle = 0.0; A.auto.steer = 0.0
 			if absf(A.car_v) < 1.0: A.auto.use = true

@@ -140,7 +140,7 @@ Fail: WASHED OUT, BOOKED, leaving the gate zone resets the hold. Reward: $5,000;
 > BEN: "Dad taught me this. Every gate in this city opens on the same four chips."
 > Objective: *Stand by the gate. Look like you belong. You're a guy in a work shirt in Yaletown. You belong.*
 
-**9. Expo Line** (Joshua) *built, `expo_line`: the new `race` step runs a SkyTrain (`action._train`) along a guideway from Stadium–Chinatown to Main Street; its arrival is the timer. The on-foot chase and the rideable train wait*
+**9. Expo Line** (Joshua) *built, `expo_line`: the new `race` step runs a SkyTrain (`action._train`) along a guideway from Stadium–Chinatown to Main Street; its arrival is the timer. The on-foot chase is built: the new `foot_chase` step (the runner tires from 5.6 to 3.4 m/s, caught at 1.8 m, gone at 90 m, he drops it at `drop`). The rideable train waits*
 Pierce's runner snatches the drive outside Granville station and jumps the SkyTrain. Race it along the guideway.
 Where: Granville station (193, 8); Stadium–Chinatown (682, 431); Main Street–Science World (1326, 1122);
 Science World (1082, 1101; White Spot POI).

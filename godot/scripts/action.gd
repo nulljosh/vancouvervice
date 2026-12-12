@@ -329,6 +329,7 @@ func _walk(dt: float) -> void:
 					if p.anim and p.anim.has_animation("Walk_Forward_While_Shooting_inplace") and p.anim.current_animation != "Walk_Forward_While_Shooting_inplace": p.anim.play("Walk_Forward_While_Shooting_inplace")
 					fire_at_hero(n.global_position + Vector3(0, 1.35, 0) + d.normalized() * 0.5, 0.3, 6.0)
 			continue
+		if p.role == "runner": _run_off(p, n, dt); continue
 		if p.get("react_t", 0.0) > 0.0:
 			p.react_t -= dt
 			if p.react_t <= 0.0:  # done filming or running: walk on
@@ -343,6 +344,27 @@ func _walk(dt: float) -> void:
 		var nxt: Vector2 = cur + p.dir * p.speed * dt
 		if city.blocked(nxt + p.dir * 0.6) or randf() < 0.002 or (in_car(nxt + p.dir * 0.6) and not in_car(cur)): p.dir = -p.dir; continue
 		n.global_position = Vector3(nxt.x, 0.0, nxt.y); n.rotation.y = atan2(p.dir.x, p.dir.y)
+
+## A foot_chase runner: sprints away from you along the streets (at a corner or a wall he takes whichever way leads
+## away), 5.6 m/s tiring to 3.4 over 20 s, so a running hero (6.5, winded after 9 s) closes in.
+func _run_off(p: Dictionary, n: Node3D, dt: float) -> void:
+	p.run_t = float(p.get("run_t", 0.0)) + dt
+	var cur := Vector2(n.global_position.x, n.global_position.z); var me := here(); var away := (cur - me).normalized()
+	p.turn_t = float(p.get("turn_t", 0.0)) - dt
+	if p.turn_t <= 0.0 or city.blocked(cur + p.dir * 1.2):
+		p.turn_t = 0.6
+		var sd := street_dir(cur); var best: Vector2 = p.dir; var bs := -INF
+		for d in [sd, -sd, sd.orthogonal(), -sd.orthogonal()]:
+			if city.blocked(cur + d * 3.0): continue
+			var score: float = d.dot(away) + (0.3 if d.dot(p.dir) > 0.9 else 0.0)  # keeps his line unless another way is clearly better
+			if score > bs: bs = score; best = d
+		p.dir = best
+	p.speed = maxf(3.4, 5.6 - 0.11 * p.run_t)
+	if p.anim and p.anim.has_animation("Run_02") and p.anim.current_animation != "Run_02":
+		p.anim.get_animation("Run_02").loop_mode = Animation.LOOP_LINEAR; p.anim.play("Run_02")
+	var nxt: Vector2 = cur + p.dir * p.speed * dt
+	if not city.blocked(nxt): n.global_position = Vector3(nxt.x, 0.0, nxt.y)
+	n.rotation.y = atan2(p.dir.x, p.dir.y)
 
 ## On foot you can't walk through people: you shoulder past, they stagger and stop a second; run into them and they
 ## get knocked a metre and turn to look at you.
@@ -1083,8 +1105,8 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "stadium", "r": 20.0, "slow": 4.0, "text": "Get to Stadium–Chinatown station"},
 			{"type": "walk_to", "at": "stadium", "r": 4.0, "text": "Up to the platform", "say": ["STADIUM–CHINATOWN", "The doors close in your face. He waves."]},
 			{"type": "race", "via": ["stadium", "bend"], "at": "main_st", "r": 22.0, "v": 6.0, "late": "The train beat you to Main Street", "text": "The train has no driver. You do. Beat it to Main Street", "call": ["MOM", "Are you on the SkyTrain? Hold the pole. People lick those poles."]},
-			{"type": "kill", "at": "main_st", "n": 2, "text": "The runner and his ride (red tags)", "say": ["MAIN STREET", "He wasn't expecting you at the bottom of the stairs."]},
-			{"type": "pickup", "at": "main_st", "color": "#3aa0ff", "text": "Grab the drive"},
+			{"type": "foot_chase", "at": "main_st", "late": "The runner got away", "text": "He bolts. Catch him (or drop him)", "say": ["MAIN STREET", "He wasn't expecting you at the bottom of the stairs."]},
+			{"type": "pickup", "at": "drop", "color": "#3aa0ff", "text": "Grab the drive", "say": ["GOT HIM", "\"Pierce pays me forty bucks a day, man.\""]},
 		],
 	},
 	"dads_drive": {
@@ -1318,6 +1340,7 @@ func end_mission() -> void:
 		for k in ["node", "guide"]: if is_instance_valid(mission.train[k]): mission.train[k].queue_free()
 	for t in mission.get("thieves", []):
 		if not t.dead: t.node.queue_free(); peds.erase(t)
+	if mission.has("runner") and not mission.runner.dead: mission.runner.node.queue_free(); peds.erase(mission.runner)
 	mission = {}
 
 ## The step you're on, or {} with no mission or once it's passed.
@@ -1330,6 +1353,7 @@ func goal() -> Vector2:
 	var st := step()
 	if st.is_empty(): return Vector2.INF
 	if st.type == "chase" and mission.has("target"): var p: Vector3 = mission.target.node.global_position; return Vector2(p.x, p.z)
+	if st.type == "foot_chase" and mission.has("runner"): var r: Vector3 = mission.runner.node.global_position; return Vector2(r.x, r.z)
 	if st.type == "gull" and mission.has("gull"): var g: Vector3 = mission.gull.node.global_position; return Vector2(g.x, g.z)
 	return mission.at.get(st.get("at", ""), Vector2.INF)
 
@@ -1364,6 +1388,9 @@ func _enter(i: int) -> void:
 		"chase":
 			mission.target = traffic.flee(mission.at[st.at])
 		"gull": _gull(mission.at[st.at], mission.at[st.to])
+		"foot_chase":  # he bolts from `at`, 12 m up the pavement: catch him (1.8 m) or drop him
+			var c0: Vector2 = mission.at[st.at]
+			mission.runner = add_ped(preload("res://scripts/player.gd").curb(city, c0 + street_dir(c0) * 12.0), "runner"); mission.runner.run_t = 0.0
 		"race":  # beat the SkyTrain: it runs the guideway through `via` to `at`; the timer is its arrival
 			var pts: Array[Vector2] = []
 			for k in st.via: pts.append(mission.at[k] if k is String else Vector2(k[0], k[1]))
@@ -1381,7 +1408,7 @@ func _enter(i: int) -> void:
 	for j in range(i, steps.size()):
 		var s: Dictionary = steps[j]
 		if s.has("at") and mission.at.has(s.at): to = mission.at[s.at]; break
-	if st.type == "chase" or st.type == "gull": _marker(mission.at[st.at], Color(0.95, 0.2, 0.2, 0.3))  # a red marker that rides on the car (or the gull)
+	if st.type == "chase" or st.type == "gull" or st.type == "foot_chase": _marker(mission.at[st.at], Color(0.95, 0.2, 0.2, 0.3))  # a red marker that rides on the car (or the gull)
 	elif to != Vector2.INF: _marker(to)
 	else:
 		for m in mission.markers: m.queue_free()
@@ -1396,6 +1423,13 @@ func _complete(st: Dictionary) -> void:
 			mission.at["drop"] = _clear_of_cars(Vector2(last.x, last.z)); mission.erase("thieves")  # run over, he drops it under the car
 		"pickup":
 			if mission.has("prop"): mission.prop.queue_free(); mission.erase("prop")
+		"foot_chase":  # caught (or down): he drops it where he stands; caught, he puts his hands up, then walks off
+			var r: Dictionary = mission.runner; var rn: Node3D = r.node
+			mission.at["drop"] = _clear_of_cars(Vector2(rn.global_position.x, rn.global_position.z))
+			if not r.dead:
+				r.role = ""; r.speed = 0.0; r.react_t = 4.0
+				if r.anim and r.anim.has_animation("Idle"): r.anim.play("Idle")
+			mission.erase("runner"); main.mark("caught")
 		"chase":  # it's smoking: the driver pulls over and comes out shooting
 			var tc: Dictionary = mission.target; var n: Node3D = tc.node; var drv: Dictionary
 			if tc in traffic.cars: traffic.take(tc, "thief"); cars.append(n); drv = traffic.last_ped
@@ -1498,6 +1532,11 @@ func _mission(dt: float) -> void:
 			if tp.distance_to(pos) > 320.0: _fail("He got away"); return
 			ok = D.hp(tn) <= 45.0
 		"gull": ok = _gull_tick(dt, pos)
+		"foot_chase":
+			var rn: Node3D = mission.runner.node; var rp := Vector2(rn.global_position.x, rn.global_position.z)
+			for mk in mission.markers: mk.global_position = Vector3(rp.x, 20.0, rp.y)
+			if not mission.runner.dead and rp.distance_to(pos) > 90.0: _fail(st.get("late", "He got away")); return
+			ok = mission.runner.dead or (car == null and rp.distance_to(pos) < 1.8)
 		"race":
 			_train_tick(dt); ok = pos.distance_to(at) < float(st.r)
 		"switch": ok = main.who == st.hero and not main.switching
