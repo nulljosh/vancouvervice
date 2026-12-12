@@ -867,6 +867,12 @@ func _qa_runner(check: Callable) -> void:
 	check.call(prop != null and get_tree().get_processed_tweens().size() == tw0, "the pickup prop spins without a looping tween (%d tweens, %d before)" % [get_tree().get_processed_tweens().size(), tw0])
 	A._mission(0.1); check.call(prop != null and not is_equal_approx(prop.rotation.y, r0) and A.mission.step == 1 and not A.mission.has("prop"), "the prop turns, and walking onto it picks it up (step %d)" % A.mission.step)
 	A.end_mission()
+	# the results line on a pass: time on the job, retries (a fail keeps the clock), the story count
+	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0}]})
+	A._mission(1.5); A._fail("QA"); A._mission(1.0); A._mission(1.1)
+	var res: String = A.banner
+	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
+	A.end_mission()
 	# one-liners: the hero speaks on the stars, the cooldown holds the next, the lines take turns
 	A.end_mission(); A.wanted = 0; A.quip_t = 0.0; A.banner_t = 0.0
 	A.crime(1); var q1: String = A.banner

@@ -1332,8 +1332,13 @@ func _enter(i: int) -> void:
 		for m in mission.markers: m.queue_free()
 		mission.markers = []
 		hero().cine_t = 3.5; main.mark("passed")  # the camera swings round the hero while the banner is up
-		_say("MISSION PASSED", ("+%s   " % main.ui.dollars(pay) if pay > 0 else "") + mission.def.get("passed", ""))
 		if mission.id != "" and not mission.id in done: done.append(mission.id)
+		# the results line: time on the job (retries included), retries, and where the story stands
+		var secs := int(mission.get("time", 0.0)); var f: int = mission.fails; var n := 0
+		for id in done: if MISSIONS.has(id): n += 1
+		mission.stats = "%d:%02d   ·   %s   ·   STORY %d / %d" % [secs / 60, secs % 60, "no retries" if f == 0 else ("1 retry" if f == 1 else "%d retries" % f), n, MISSIONS.size()]
+		var top: String = ("+%s   " % main.ui.dollars(pay) if pay > 0 else "") + mission.def.get("passed", "")
+		_say("MISSION PASSED", (top + "\n" if top != "" else "") + mission.stats); banner_t = 6.0
 		main.save_game()  # autosave on a pass
 		return
 	var st: Dictionary = steps[i]
@@ -1408,10 +1413,10 @@ func _fail(why: String) -> void:
 	if mission.has("target"):
 		var tc: Dictionary = mission.target; traffic.cars.erase(tc)
 		if is_instance_valid(tc.node): tc.node.queue_free()
-	var intro_done: bool = mission.get("intro_done", false)
+	var intro_done: bool = mission.get("intro_done", false); var t_on: float = mission.get("time", 0.0)
 	end_mission()
 	at.erase("drop")
-	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails, "intro_done": intro_done}
+	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails, "intro_done": intro_done, "time": t_on}
 	if mc != null and is_instance_valid(mc) and not D.wrecked(mc): mission.car = mc
 	elif mc != null: _mission_car()  # it burned: a fresh one waits back at the start
 	_enter(0)
@@ -1448,6 +1453,7 @@ func objective() -> String:
 func _mission(dt: float) -> void:
 	var st := step()
 	if st.is_empty(): return
+	mission.time = float(mission.get("time", 0.0)) + dt
 	if mission.get("intro", false) and main.ui.mode != "loading": _intro()
 	var pos := here()
 	var steps: Array = mission.def.steps
