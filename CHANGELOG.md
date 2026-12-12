@@ -13,7 +13,7 @@ New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no
 New: boats. A charter boat with a cabin and a rocking hull; the shoreline is its wall and you can only step off onto dry land.
 New mission: False Creek (Joshua). Pierce's vests stake out the Granville Island market. Fight your way to the charter dock and take the boat down False Creek, under the Cambie Bridge, to Olympic Village. Pays $2,500.
 New: the map card shows your story progress, 14 missions in all, and each hero's share.
-Fixed: phone calls queue, so the job giver finishes before Mom rings. Rainy Day ends on a one-star getaway.
+Fixed: phone calls queue, so the job giver finishes before Mom rings. Rainy Day now ends with the drive in hand and a run back to Dad at Waterfront, cops or no cops.
 New: the SkyTrain. A guideway on concrete columns from Stadium–Chinatown to Main Street–Science World, and a four-car Expo Line train that runs it.
 New mission: Expo Line (Joshua). Pierce's runner jumps the SkyTrain with your drive. Steal a car and beat the train to Main Street. Pays $3,000.
 Fixed: mission intros wait for the loading card to clear, so you actually see the letterbox and the call. Far-off windows blend to a steady glow sooner, so night towers no longer sparkle.

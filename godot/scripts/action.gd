@@ -1121,10 +1121,10 @@ const MISSIONS := {
 			{"type": "switch", "hero": "Joshua", "at": "waterfront", "text": "Joshua takes it from here", "say": ["JOSHUA", "\"Dad, keep the engine running. I'll get the drive.\""]},
 			{"type": "steal", "text": "Take Dad's van (E)"},
 			{"type": "drive_to", "at": "marina", "r": 18.0, "slow": 4.0, "text": "Get to the Coal Harbour marina before the yacht leaves"},
-			{"type": "kill", "at": "marina", "n": 2, "text": "Take out the vests on the dock (red tags)", "say": ["COAL HARBOUR", "Pierce's yacht. Vance's money. Your drive."]},
 			{"type": "pickup", "at": "marina", "color": "#3aa0ff", "text": "Grab the drive off the yacht", "say": ["THE DRIVE", "Every backup since you were fifteen."]},
-			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["PIERCE AND VANCE", "BOOKED. The deposits go back to the buyers."]},
-			{"type": "lose_stars", "at": "marina", "text": "Lose the cops", "call": ["DAD", "\"Next time, back up to the cloud like a normal person.\""]},
+			{"type": "kill", "at": "marina", "n": 2, "text": "Pierce's vests on the dock (red tags)", "say": ["COAL HARBOUR", "Pierce's yacht. Vance's money. Your drive."]},
+			{"type": "steal", "text": "Get in a car (E)", "say": ["PIERCE AND VANCE", "BOOKED. The deposits go back to the buyers."]},
+			{"type": "drive_to", "at": "waterfront", "r": 20.0, "text": "Back to Dad at Waterfront. Cops or no cops", "call": ["DAD", "\"Next time, back up to the cloud like a normal person.\""]},
 		],
 	},
 	"no_pay_no_door": {
