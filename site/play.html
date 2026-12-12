@@ -1301,12 +1301,13 @@ function applyGfx() {
 applyGfx();
 let last = performance.now();
 let lastErr = 0;
+let drawN = 0;  // tests set window.GS_DRAW_EVERY: the game ticks every frame but draws every Nth (SwiftShader drawing starved the test timers)
 function frame(now) {
   try { step(now); } catch (e) { console.error(e); if (now - lastErr > 5000) { lastErr = now; toast("Something glitched, still running: " + (e.message || e)); } }
   requestAnimationFrame(frame);
 }
 function step(now) {
-  if (G.weapon === 3 && (G.keys.has("Enter") || G.mouseHeld)) shoot(); radioTick(); const dt = Math.min((now - last) / 1000, .05); last = now; if (!G.paused) tick(dt); sync(now); window.GS_CAMHOOK?.(cam); drawHud(); composer && SET.gfx === "high" ? composer.render() : R.render(scene, cam); }
+  if (G.weapon === 3 && (G.keys.has("Enter") || G.mouseHeld)) shoot(); radioTick(); const dt = Math.min((now - last) / 1000, .05); last = now; if (!G.paused) tick(dt); sync(now); window.GS_CAMHOOK?.(cam); drawHud(); if (!(window.GS_DRAW_EVERY > 1) || ++drawN % window.GS_DRAW_EVERY === 0) composer && SET.gfx === "high" ? composer.render() : R.render(scene, cam); }
 if (DEMO && innerWidth < 700) { // tiny frame on a phone: clean view, one tap opens the full game
   ["hud", "map", "tip", "touch", "hp", "cross"].forEach(id => { const el = document.getElementById(id); if (el) el.style.display = "none"; });
   const go = document.createElement("a"); go.href = "play.html"; go.target = "_top"; go.textContent = "Tap to play"; go.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);background:#c0392b;color:#fff;padding:12px 26px;border-radius:24px;font:700 17px Helvetica,sans-serif;text-decoration:none;z-index:9"; document.body.append(go);
