@@ -480,7 +480,7 @@ func runQA() -> Never {
     let n0 = g.peds.count, a0 = g.ammo; g.shoot()
     check(g.ammo == a0 - 1 && g.peds.count == n0 - 1, "gun hits ped in crosshair")
     check(g.wanted > 0, "shooting raises wanted level")
-    run(g, 60); check(g.cars.contains(where: \.cop), "cops spawn when wanted")
+    run(g, 2); check(g.cars.contains(where: \.cop), "cops spawn when wanted")  // a cop spawns the next frame; over 60 frames wanted could decay (0.08%/frame) and take him away
     let jp = g.player; g.swapHero()
     check(g.heroes[g.cur].name == "Alexandre" && streetName(g.player).contains("Victoria"), "Tab swaps to Alexandre in Victoria")
     g.swapHero(); check(dist(g.player, jp) < 1, "swap back restores Joshua's spot")
