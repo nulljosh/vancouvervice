@@ -7,7 +7,7 @@ const root = new URL("../site/", import.meta.url).pathname, types = { ".html": "
 const srv = createServer((q, r) => { const f = join(root, decodeURIComponent(q.url.split("?")[0]).replace(/\/$/, "/index.html")); if (!existsSync(f)) { r.writeHead(f.endsWith("config.js") ? 200 : 404, { "content-type": "text/javascript" }); return r.end(f.endsWith("config.js") ? "window.CESIUM_TOKEN='';" : ""); } r.writeHead(200, { "content-type": types[extname(f)] || "text/plain" }); r.end(readFileSync(f)); }).listen(8765);
 const b = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 let fails = 0; const check = (ok, what) => { console.log(ok ? "PASS" : "FAIL", what); if (!ok) fails++; };
-async function page(vp = { viewport: { width: 1200, height: 750 } }, pre) {
+async function page(vp = { viewport: { width: 720, height: 450 } }, pre) {
   const p = await b.newPage(vp); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
   if (pre) await p.addInitScript(pre);
   await p.goto("http://localhost:8765/play.html"); await p.waitForFunction(() => window.G && window.GS, null, { timeout: 30000 }); await p.waitForTimeout(800);
@@ -21,7 +21,7 @@ const within = (ms, what, fn) => Promise.race([fn(), new Promise((_, rej) => set
 { const p = await b.newPage(); await p.goto("http://localhost:8765/"); check(await p.locator("text=Download the game").count() === 1, "landing leads with the download"); check(await p.locator("img.shot[src*=key-art]").count() === 1, "landing shows the key art"); check(await p.evaluate(() => [...document.images].filter(i => i.loading !== "lazy").every(i => i.complete && i.naturalWidth)), "landing images load"); await p.close(); }
 
 // title screen: New Game, Continue only with a save, Settings, Quit
-{ const t = await b.newPage({ viewport: { width: 1200, height: 750 } }); await t.addInitScript(() => localStorage.clear()); await t.goto("http://localhost:8765/play.html"); await t.waitForFunction(() => window.G && window.GS, null, { timeout: 30000 });
+{ const t = await b.newPage({ viewport: { width: 720, height: 450 } }); await t.addInitScript(() => localStorage.clear()); await t.goto("http://localhost:8765/play.html"); await t.waitForFunction(() => window.G && window.GS, null, { timeout: 30000 });
   check(await t.evaluate(() => document.getElementById("title").style.display === "flex" && G.paused && document.getElementById("tCont").style.display === "none"), "title screen first, no Continue without a save");
   await t.evaluate(() => document.getElementById("tSet").click()); check(await t.evaluate(() => getComputedStyle(document.getElementById("settings")).display === "flex"), "Settings opens from the title");
   await t.evaluate(() => { const s = document.getElementById("sGfx"); s.value = "low"; s.dispatchEvent(new Event("change")); }); check(await t.evaluate(() => GS.SET.gfx === "low" && JSON.parse(localStorage.gs).settings.gfx === "low"), "graphics setting saves");

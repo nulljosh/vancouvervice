@@ -5,6 +5,9 @@ on:
   workflow_dispatch:
   push:
     paths: ['godot/**', '.github/workflows/ios.yml']
+concurrency:  # a newer push on the same branch supersedes; main always finishes
+  group: ios-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   simulator:
     runs-on: macos-15

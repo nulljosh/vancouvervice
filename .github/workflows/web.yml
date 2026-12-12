@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths: ['godot/**', '.github/workflows/web.yml']
-concurrency: { group: web-build, cancel-in-progress: true }
+concurrency: { group: "web-build-${{ github.ref }}", cancel-in-progress: true }  # per branch: a branch dispatch never cancels main
 jobs:
   export:
     runs-on: ubuntu-24.04
