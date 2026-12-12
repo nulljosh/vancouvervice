@@ -871,6 +871,8 @@ func _qa_runner(check: Callable) -> void:
 	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0}]})
 	A._mission(1.5); A._fail("QA"); A._mission(1.0); A._mission(1.1)
 	var res: String = A.banner
+	ui.street_hud(0, "", res, ""); var shown: String = ui.goal.text
+	check.call(shown.count("\n") == res.count("\n") - 1 and "STORY" in shown, "the HUD shows every line under MISSION PASSED (%d lines)" % (shown.count("\n") + 1))
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done

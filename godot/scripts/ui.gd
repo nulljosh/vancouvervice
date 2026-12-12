@@ -123,6 +123,7 @@ func _ready() -> void:
 	st_bg = ColorRect.new(); st_bg.color = Color(0, 0, 0, 0.6); st_bg.position = Vector2(0, 10); st_bg.size = Vector2(220, 5); hp_bg.add_child(st_bg)
 	st = ColorRect.new(); st.color = Color("#f2c94c"); st.position = Vector2(1, 1); st.size = Vector2(218, 3); st_bg.add_child(st)
 	goal = _label("", 21, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
+	goal.grow_vertical = Control.GROW_DIRECTION_BEGIN; goal.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM  # a second line (the results on a pass) grows up, not off the bottom
 	big = _label("", 58, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_CENTER, display); big.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); big.offset_top = 150
 	keys = _label("", 13, Color(1, 1, 1, .6)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
 	for l in [stars, goal, big, keys, money, ammo]:
@@ -144,7 +145,7 @@ func street_hud(wanted: int, objective: String, banner: String, hint: String) ->
 	goal.text = objective; keys.text = hint
 	var parts := banner.split("\n")
 	big.text = parts[0] if banner != "" else ""
-	if parts.size() > 1 and banner != "": goal.text = parts[1]
+	if parts.size() > 1 and banner != "": goal.text = "\n".join(parts.slice(1))  # every line under the title (a pass has the results line too)
 
 ## Stamina bar on foot: yellow, orange when winded.
 func set_stamina(f: float, winded: bool) -> void:
