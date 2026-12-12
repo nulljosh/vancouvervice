@@ -941,7 +941,7 @@ const MISSIONS := {
 	"burrard_bridge": {
 		"hero": "Joshua", "giver": "DAD", "title": "BURRARD BRIDGE, RUSH HOUR", "sub": "Pierce reported your car stolen. Lose the cops and come to the garage. Take the bridge.",
 		"places": {"start": "home", "bridge": [-1646, 1022], "garage": [-2668, 1636, "curb"]},  # the Kits half of the Burrard Street Bridge deck (map road), Dad's garage on Yew St
-		"car": ["start", "bridge"], "reward": 800, "film": 780.0, "limit": 1200.0, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
+		"car": ["start", "bridge"], "reward": 800, "film": 1100.0, "limit": 1200.0, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Get in a car (E)"},
@@ -1048,7 +1048,7 @@ const MISSIONS := {
 	"rainy_day": {
 		"hero": "Brian", "crew": ["Joshua"], "giver": "JOSHUA", "title": "RAINY DAY", "sub": "Pierce and Vance are sailing out of Coal Harbour with the deposits and my drive. Pick me up at Waterfront.",
 		"places": {"garage": "home", "waterfront": [471, -318, "curb"], "marina": [-457, -801, "curb"]},  # Waterfront station, the Coal Harbour marina
-		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 900.0, "limit": 1500.0, "rain": true,
+		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 1300.0, "limit": 1500.0, "rain": true,
 		"passed": "It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
