@@ -1271,6 +1271,12 @@ func _qa_damage(check: Callable) -> void:
 	var cloud = b.get_meta("smoke", null)
 	var soft: bool = cloud is CPUParticles3D and cloud.color_ramp.get_color(0).a == 0.0 and cloud.scale_amount_curve != null and cloud.color_ramp.sample(0.18).a <= 0.5
 	check.call(soft, "wreck smoke fades in and swells as it rises, no solid black ball")
+	var sane := true
+	for mi in b.find_children("*", "MeshInstance3D", true, false):
+		for k in (mi as MeshInstance3D).get_surface_override_material_count():
+			var om = (mi as MeshInstance3D).get_surface_override_material(k)
+			if om is StandardMaterial3D and (om.metallic < 0.0 or om.metallic > 1.0 or om.roughness < 0.0 or om.roughness > 1.0): sane = false
+	check.call(sane, "a charred wreck keeps metallic and roughness in 0..1 (out of range, the light maths went NaN: a black disc on every explosion)")
 	player.global_position = b.global_position + Vector3(2.0, 0.2, 0.0); var before = A.car; A.use()
 	check.call(A.car != b, "you can't drive off in a wreck")
 	if A.car: A.use()

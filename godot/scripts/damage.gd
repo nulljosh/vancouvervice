@@ -108,7 +108,8 @@ func _scuff(n: Node3D, wear: float) -> void:
 				m.set_meta("paint_%d" % s, base)
 			var mat: StandardMaterial3D = (base as StandardMaterial3D).duplicate()
 			mat.albedo_color = mat.albedo_color.lerp(Color("#141312"), 0.9 if wear > 1.0 else clampf(wear, 0.0, 1.0) * 0.55)  # over 1: a burnt-out wreck
-			mat.roughness = lerpf(mat.roughness, 1.0, wear); mat.metallic = mat.metallic * (1.0 - wear)
+			var w := clampf(wear, 0.0, 1.0)  # a wreck passes 1.6: unclamped, metallic went negative and roughness past 1, the lighting returned NaN and glow smeared it into a black disc
+			mat.roughness = lerpf(mat.roughness, 1.0, w); mat.metallic = mat.metallic * (1.0 - w)
 			m.set_surface_override_material(s, mat)
 
 ## Smoke fades in, swells as it rises and thins out: born at full alpha and full size, dark puffs stacked into a solid black ball.
