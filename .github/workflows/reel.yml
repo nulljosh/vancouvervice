@@ -35,6 +35,7 @@ jobs:
           - { name: 16-demo-day, args: "--demo --as Joshua --mission demo_day --hour 10" }
           - { name: 17-spring-tension, args: "--demo --as Brian --mission spring_tension --hour 9" }
           - { name: 18-smart-garage, args: "--demo --as Ben --mission smart_garage --hour 14" }
+          - { name: 19-expo-line, args: "--demo --as Joshua --mission expo_line --hour 16" }
           - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
     env: { GV: "4.7.2" }
     steps:

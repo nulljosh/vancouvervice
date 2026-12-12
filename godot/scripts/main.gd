@@ -1907,8 +1907,8 @@ func _demo(dt: float) -> void:
 		elif not A.car:
 			var mc: Node3D = car_near.call()
 			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
-	elif typ == "drive_to" and A.car: follow.call(A.goal())
-	elif typ == "drive_to":  # on foot (thrown out, or back from the hospital): get the nearest car
+	elif typ in ["drive_to", "race"] and A.car: follow.call(A.goal())
+	elif typ in ["drive_to", "race"]:  # on foot (thrown out, or back from the hospital): get the nearest car
 		var mc: Node3D = car_near.call()
 		if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
 	elif typ == "chase":  # back in the car and ram it: follow the roads while it's far, then floor it straight at it

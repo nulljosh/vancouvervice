@@ -984,6 +984,21 @@ const MISSIONS := {
 			{"type": "lose_stars", "at": "hall", "text": "Lose the cops"},
 		],
 	},
+	"expo_line": {
+		"giver": "DAD", "hero": "Joshua", "title": "EXPO LINE", "sub": "Pierce's runner grabbed your drive outside Stadium station. He's on the SkyTrain to Main Street.",
+		"places": {"start": "home", "stadium": [682, 431, "curb"], "main_st": [1326, 1122, "curb"], "bend": [1000, 700]},  # Stadium–Chinatown, the viaduct bend, Main Street–Science World
+		"car": ["start", "stadium"], "reward": 3000, "film": 700.0, "limit": 1200.0,
+		"passed": "Joshua: \"That drive has been stolen more times than Dad's bike.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "stadium", "r": 20.0, "slow": 4.0, "text": "Get to Stadium–Chinatown station"},
+			{"type": "walk_to", "at": "stadium", "r": 4.0, "text": "Up to the platform", "say": ["STADIUM–CHINATOWN", "The doors close in your face. He waves."]},
+			{"type": "race", "via": ["stadium", "bend"], "at": "main_st", "r": 22.0, "v": 6.0, "late": "The train beat you to Main Street", "text": "The train has no driver. You do. Beat it to Main Street", "call": ["MOM", "Are you on the SkyTrain? Hold the pole. People lick those poles."]},
+			{"type": "kill", "at": "main_st", "n": 2, "text": "The runner and his ride (red tags)", "say": ["MAIN STREET", "He wasn't expecting you at the bottom of the stairs."]},
+			{"type": "pickup", "at": "main_st", "color": "#3aa0ff", "text": "Grab the drive"},
+		],
+	},
 	"dads_drive": {
 		"hero": "Brian", "giver": "JOSHUA", "title": "DAD'S HARD DRIVE", "sub": "Dad, someone pawned your hard drive. Every backup I own is on it. Get it back.",
 		"places": {"garage": "home", "pawn": "down_street"},
@@ -1189,6 +1204,8 @@ func end_mission() -> void:
 		if is_instance_valid(m): m.queue_free()
 	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.queue_free()
 	if mission.has("gull") and is_instance_valid(mission.gull.node): mission.gull.node.queue_free()
+	if mission.has("train"):
+		for k in ["node", "guide"]: if is_instance_valid(mission.train[k]): mission.train[k].queue_free()
 	for t in mission.get("thieves", []):
 		if not t.dead: t.node.queue_free(); peds.erase(t)
 	mission = {}
@@ -1231,6 +1248,11 @@ func _enter(i: int) -> void:
 		"chase":
 			mission.target = traffic.flee(mission.at[st.at])
 		"gull": _gull(mission.at[st.at], mission.at[st.to])
+		"race":  # beat the SkyTrain: it runs the guideway through `via` to `at`; the timer is its arrival
+			var pts: Array[Vector2] = []
+			for k in st.via: pts.append(mission.at[k] if k is String else Vector2(k[0], k[1]))
+			pts.append(mission.at[st.at])
+			mission.left = _train(pts, float(st.get("v", 10.0)))
 		"switch":  # control passes to another hero, who's waiting at `at` (the camera flies over in a real game)
 			var sp: Vector2 = mission.at.get(st.get("at", ""), here())
 			main.spots[st.hero] = city.open_spot(sp + Vector2(4, 4)); main.hero_areas[st.hero] = main.area
@@ -1287,9 +1309,10 @@ func _fail(why: String) -> void:
 	if mission.has("target"):
 		var tc: Dictionary = mission.target; traffic.cars.erase(tc)
 		if is_instance_valid(tc.node): tc.node.queue_free()
+	var intro_done: bool = mission.get("intro_done", false)
 	end_mission()
 	at.erase("drop")
-	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails}
+	mission = {"def": def, "id": id, "at": at, "markers": [], "step": 0, "left": -1.0, "held": 0.0, "fails": fails, "intro_done": intro_done}
 	if mc != null and is_instance_valid(mc) and not D.wrecked(mc): mission.car = mc
 	elif mc != null: _mission_car()  # it burned: a fresh one waits back at the start
 	_enter(0)
@@ -1336,7 +1359,7 @@ func _mission(dt: float) -> void:
 		_fail("The %s's totalled" % ("van" if mission.def.get("body", "") == "van" else "car")); return
 	if mission.left >= 0.0:
 		mission.left -= dt
-		if mission.left <= 0.0: _fail("Out of time"); return
+		if mission.left <= 0.0: _fail(st.get("late", "Out of time")); return
 	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.rotation.y = fmod(mission.prop.rotation.y + dt * PI, TAU)
 	var at: Vector2 = mission.at.get(st.get("at", ""), Vector2.INF)
 	var ok := false
@@ -1356,6 +1379,8 @@ func _mission(dt: float) -> void:
 			if tp.distance_to(pos) > 320.0: _fail("He got away"); return
 			ok = D.hp(tn) <= 45.0
 		"gull": ok = _gull_tick(dt, pos)
+		"race":
+			_train_tick(dt); ok = pos.distance_to(at) < float(st.r)
 		"switch": ok = main.who == st.hero and not main.switching
 		"stars": ok = wanted >= int(st.n)
 		"lose_stars": ok = wanted == 0
@@ -1363,6 +1388,44 @@ func _mission(dt: float) -> void:
 			mission.held = mission.held + dt if pos.distance_to(at) < float(st.r) else 0.0
 			ok = mission.held >= float(st.s)
 	if ok: _complete(st)
+
+## The SkyTrain (Expo Line): a guideway on columns along `pts`, and a four-car train that runs it at `v` m/s.
+## Returns the seconds it needs, so the race step's timer is the train's arrival.
+const GUIDE_H := 11.0
+func _train(pts: Array[Vector2], v: float) -> float:
+	var guide := Node3D.new(); main.add_child(guide)
+	var concrete := StandardMaterial3D.new(); concrete.albedo_color = Color("#b9bec4"); concrete.roughness = 0.9
+	var total := 0.0
+	for i in pts.size() - 1:
+		var a: Vector2 = pts[i]; var b: Vector2 = pts[i + 1]; var len := a.distance_to(b); total += len
+		var beam := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(6.0, 1.4, len + 3.0); beam.mesh = bm; beam.material_override = concrete
+		guide.add_child(beam); beam.global_position = Vector3((a.x + b.x) * 0.5, GUIDE_H, (a.y + b.y) * 0.5); beam.rotation.y = atan2(b.x - a.x, b.y - a.y)
+		for c in int(len / 36.0) + 1:
+			var p := a.lerp(b, (float(c) + 0.5) / (int(len / 36.0) + 1))
+			var col := MeshInstance3D.new(); var cm := CylinderMesh.new(); cm.top_radius = 0.9; cm.bottom_radius = 1.1; cm.height = GUIDE_H; col.mesh = cm; col.material_override = concrete
+			guide.add_child(col); col.global_position = Vector3(p.x, GUIDE_H * 0.5, p.y)
+	var train := Node3D.new(); main.add_child(train)
+	var body := StandardMaterial3D.new(); body.albedo_color = Color("#eef1f4"); body.roughness = 0.35; body.metallic = 0.3
+	var stripe := StandardMaterial3D.new(); stripe.albedo_color = Color("#1f5fbf"); stripe.emission_enabled = true; stripe.emission = Color("#1f5fbf") * 0.3
+	var glass := StandardMaterial3D.new(); glass.albedo_color = Color("#1a2430"); glass.roughness = 0.1
+	for k in 4:
+		var car := MeshInstance3D.new(); var m := BoxMesh.new(); m.size = Vector3(2.7, 3.0, 12.4); car.mesh = m; car.material_override = body
+		train.add_child(car); car.position = Vector3(0, 1.5, -k * 13.0)
+		var s := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(2.75, 0.45, 12.0); s.mesh = sm; s.material_override = stripe; car.add_child(s); s.position.y = -0.7
+		var w := MeshInstance3D.new(); var wm := BoxMesh.new(); wm.size = Vector3(2.76, 0.9, 10.6); w.mesh = wm; w.material_override = glass; car.add_child(w); w.position.y = 0.45
+	mission.train = {"node": train, "guide": guide, "pts": pts, "d": 0.0, "v": v, "len": total}
+	_train_tick(0.0); main.mark("train")
+	return total / v
+func _train_tick(dt: float) -> void:
+	var tr: Dictionary = mission.train; tr.d = minf(float(tr.d) + float(tr.v) * dt, float(tr.len))
+	var d: float = tr.d; var pts: Array[Vector2] = tr.pts
+	for i in pts.size() - 1:
+		var len := pts[i].distance_to(pts[i + 1])
+		if d <= len or i == pts.size() - 2:
+			var p := pts[i].lerp(pts[i + 1], clampf(d / maxf(len, 0.01), 0.0, 1.0)); var dir := (pts[i + 1] - pts[i]).normalized()
+			var n: Node3D = tr.node; n.global_position = Vector3(p.x, GUIDE_H + 0.7, p.y); n.rotation.y = atan2(-dir.x, -dir.y)
+			return
+		d -= len
 
 ## The gull step (Seagull Season): a gull with your stuff hops perch to perch towards `to`. Get within 7 m on foot
 ## and it takes off for the next perch; at the last one, walk up and it drops what it took. A car scares it off
