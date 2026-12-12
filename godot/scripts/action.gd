@@ -205,6 +205,7 @@ var _fits := {}   # kind -> [scale, offset]
 
 ## A car body to parent under a node that faces the car's heading. "sedan" is the tintable default.
 func car_body(kind := "sedan") -> Node3D:
+	if kind == "boat": return _boat_body()
 	if kind == "sedan" or not BODIES.has(kind) or not ResourceLoader.exists(BODIES[kind][0]):
 		var s: Node3D = (load(CAR) as PackedScene).instantiate(); s.scale = Vector3.ONE * CAR_SCALE; s.position.y = CAR_LIFT; s.rotation.y = CAR_TURN; return s
 	var m: Node3D = (load(BODIES[kind][0]) as PackedScene).instantiate()
@@ -222,6 +223,21 @@ func car_body(kind := "sedan") -> Node3D:
 	var f: Array = _fits[kind]
 	m.rotation.y = turn; m.scale = Vector3.ONE * float(f[0]); m.position = f[1]
 	return m
+
+## The charter boat (False Creek): a white hull with a blue stripe, a pointed bow and a cabin aft. Bow is -Z, like the cars.
+func _boat_body() -> Node3D:
+	var b := Node3D.new()
+	var white := StandardMaterial3D.new(); white.albedo_color = Color("#f2f4f6"); white.roughness = 0.3
+	var blue := StandardMaterial3D.new(); blue.albedo_color = Color("#1f5fbf")
+	var glass := StandardMaterial3D.new(); glass.albedo_color = Color("#16202a"); glass.roughness = 0.08; glass.metallic = 0.4
+	var deck := StandardMaterial3D.new(); deck.albedo_color = Color("#a8814f"); deck.roughness = 0.8
+	var parts := [[Vector3(2.4, 0.9, 5.2), Vector3(0, 0.15, 0.6), white], [Vector3(2.42, 0.2, 5.22), Vector3(0, -0.15, 0.6), blue],
+		[Vector3(2.2, 0.06, 5.0), Vector3(0, 0.62, 0.6), deck], [Vector3(1.7, 0.95, 1.9), Vector3(0, 1.1, 1.3), white], [Vector3(1.72, 0.45, 1.6), Vector3(0, 1.25, 1.2), glass]]
+	for p in parts:
+		var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = p[0]; mi.mesh = bm; mi.material_override = p[2]; b.add_child(mi); mi.position = p[1]
+	var bow := MeshInstance3D.new(); var pm := PrismMesh.new(); pm.size = Vector3(2.4, 1.9, 0.9); bow.mesh = pm; bow.material_override = white
+	b.add_child(bow); bow.rotation = Vector3(-PI / 2, 0, 0); bow.position = Vector3(0, 0.15, -2.95)
+	return b
 
 func add_car(at: Vector2, dir: Vector2, kind := "sedan") -> Node3D:
 	var c := Node3D.new(); add_child(c); c.set_meta("kind", kind)
@@ -612,8 +628,16 @@ func use(quick := false) -> void:
 		var e: Vector3 = D.half(car); var fw := Vector3(-sin(car_h), 0, -cos(car_h))
 		var side := Vector3(cos(car_h), 0, -sin(car_h)) * (e.x + 1.4)
 		var step := side  # kerb side, then the other side, then behind and in front: never into a wall or another car
-		for o in [side, -side, -fw * (e.z + 0.9), fw * (e.z + 0.9)]:
-			if hero_fits(car.global_position + o): step = o; break
+		var boat: bool = car.get_meta("kind", "") == "boat"
+		if boat:  # off a boat: only onto dry land within a short hop
+			step = Vector3.INF
+			for o in [side, -side, -fw * (e.z + 0.9), fw * (e.z + 0.9), side * 2.5, -side * 2.5, fw * (e.z + 4.0)]:
+				var q: Vector3 = car.global_position + o
+				if not city.wet(Vector2(q.x, q.z)) and hero_fits(q): step = o; break
+			if step == Vector3.INF: _say("NOT HERE", "Pull up to the shore."); return
+		else:
+			for o in [side, -side, -fw * (e.z + 0.9), fw * (e.z + 0.9)]:
+				if hero_fits(car.global_position + o): step = o; break
 		var out: Vector3 = car.global_position + step
 		var seat: Vector3 = car.global_position + step.normalized() * (step.length() - 1.0)  # the open door, just clear of the body
 		car = null; car_v = 0.0; _car_audio_off()
@@ -689,7 +713,8 @@ func _drive(dt: float) -> void:
 	var thr := Input.get_axis("back", "forward"); var st := Input.get_axis("right", "left")
 	if auto.has("throttle"): thr = auto.throttle
 	if auto.has("steer"): st = auto.steer
-	var top := 26.0 if Input.is_action_pressed("run") else 19.0
+	var boat: bool = car.get_meta("kind", "") == "boat"
+	var top := (24.0 if Input.is_action_pressed("run") else 17.0) if boat else (26.0 if Input.is_action_pressed("run") else 19.0)
 	var eng: float = D.engine(car)
 	if eng <= 0.0:
 		thr = 0.0
@@ -704,7 +729,10 @@ func _drive(dt: float) -> void:
 	var sp := absf(car_v); var dir3 := Vector3(fwd.x, 0, fwd.y) * signf(car_v)
 	var bumper := car.global_position + dir3 * 2.2 + Vector3(0, 0.75, 0)
 	var parked = _parked_hit(cur, nxt + fwd * signf(car_v) * 0.4)
-	if traffic.hits(cur, nxt + fwd * signf(car_v) * 0.4, car_h):  # rear-ended or T-boned a car in traffic
+	if boat:  # on the water the shore is the wall: bump off it, and the hull rocks with the speed
+		if not city.wet(nxt + fwd * signf(car_v) * 3.2): car_v = -car_v * 0.25; nxt = cur
+		var hull: Node3D = car.get_child(0); hull.rotation.x = -clampf(car_v / 60.0, -0.08, 0.12); hull.rotation.z = sin(float(Engine.get_physics_frames()) * 0.05) * 0.03 - st * clampf(car_v / 40.0, 0.0, 0.08)
+	elif traffic.hits(cur, nxt + fwd * signf(car_v) * 0.4, car_h):  # rear-ended or T-boned a car in traffic
 		var tc: Dictionary = traffic.last
 		if tc.get("flee", false):  # the car you're chasing: it crumples and slows, but keeps running until it's smoking
 			if sp > 4.0 and get_meta("ram_t", 0.0) < clock:
@@ -726,7 +754,7 @@ func _drive(dt: float) -> void:
 			if sp > 24.0 and _eject(sp, bumper): return
 			if not cops.any(func(k): return k.node == parked): D.shove(parked, fwd * car_v * 2.0)
 		else: car_v = -car_v * 0.3; nxt = cur
-	elif city.blocked(nxt + fwd * signf(car_v) * 2.3):  # bumper hits a wall: bounce, and crumple if you were moving
+	elif not boat and city.blocked(nxt + fwd * signf(car_v) * 2.3):  # bumper hits a wall: bounce, and crumple if you were moving
 		if sp > 5.0: D.hit(car, bumper, -dir3, maxf(2.0, (sp - 8.0) * 1.2)); D.crunch(bumper, sp)
 		if sp > 24.0 and _eject(sp, bumper): return
 		car_v = -car_v * 0.25; nxt = cur
@@ -984,6 +1012,27 @@ const MISSIONS := {
 			{"type": "lose_stars", "at": "hall", "text": "Lose the cops"},
 		],
 	},
+	"false_creek": {
+		"giver": "DAD", "hero": "Joshua", "title": "FALSE CREEK", "sub": "Pierce's vests have the Granville Island market staked out. Your only way out is a charter boat. It's a car that's wet. Go.",
+		"places": {"start": "home", "market": [-1184, 1179], "dock": [-1200, 1150], "boat": [-1200, 1121, "water"], "landing": [760, 1204, "water"], "village": [780, 1290],
+			"w1": [-1100, 1116, "water"], "w2": [-1000, 1232, "water"], "w3": [-900, 1324, "water"], "w4": [-800, 1496, "water"], "w5": [-500, 1536, "water"], "w6": [-200, 1488, "water"],
+			"w7": [0, 1348, "water"], "w8": [200, 1292, "water"], "w9": [400, 1224, "water"], "w10": [600, 1112, "water"]},  # midstream down the creek, under the Cambie Bridge
+		"car": ["boat", "w1"], "body": "boat", "reward": 2500, "film": 700.0, "limit": 1200.0,
+		"passed": "Joshua: \"I don't know how to drive a boat.\" Dad: \"You do now.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "market", "r": 25.0, "slow": 4.0, "text": "Drive to the Granville Island market", "call": ["MOM", "Get me the good bread from the market. The one with the seeds."]},
+			{"type": "walk_to", "at": "market", "r": 8.0, "text": "Walk through the market"},
+			{"type": "kill", "at": "market", "n": 2, "text": "Pierce's vests were waiting (red tags)", "say": ["GRANVILLE ISLAND", "It's not really an island. They've blocked the bridge."]},
+			{"type": "walk_to", "at": "dock", "r": 6.0, "text": "Run for the charter dock"},
+			{"type": "steal", "this": true, "text": "Take the charter boat (E)", "say": ["JOSHUA", "\"I don't know how to drive a boat.\""]},
+			{"type": "stars", "n": 1, "text": "Harbour patrol is on you"},
+			{"type": "drive_to", "at": "landing", "via": ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10"], "r": 16.0, "text": "Down False Creek to Olympic Village. Under the Cambie Bridge", "call": ["DAD", "\"It's a car that's wet. Go.\""]},
+			{"type": "walk_to", "at": "village", "r": 8.0, "text": "Get off at the Village"},
+			{"type": "lose_stars", "at": "village", "text": "Lose the cops"},
+		],
+	},
 	"expo_line": {
 		"giver": "DAD", "hero": "Joshua", "title": "EXPO LINE", "sub": "Pierce's runner grabbed your drive outside Stadium station. He's on the SkyTrain to Main Street.",
 		"places": {"start": "home", "stadium": [682, 431, "curb"], "main_st": [1326, 1122, "curb"], "bend": [1000, 700]},  # Stadium–Chinatown, the viaduct bend, Main Street–Science World
@@ -1180,6 +1229,7 @@ func _mission_car() -> void:
 	if not def.has("car"): return
 	var a: Vector2 = mission.at[def.car[0]]; var b: Vector2 = mission.at[def.car[1]]; var d := street_dir(a)
 	if d.dot(b - a) < 0.0: d = -d  # along the street, nose toward where you're going
+	if def.get("body", "") == "boat": d = (b - a).normalized()
 	var mc := add_car(a, d, def.get("body", "sedan")); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
 	mission.car = mc
 	# The opening shot: letterbox, the camera swings round the hero, and whoever gives the job phones it in.
@@ -1193,6 +1243,7 @@ func _intro() -> void:
 
 func _place(spec, home: Vector2) -> Vector2:
 	if spec is Array:
+		if spec.size() > 2 and spec[2] == "water": return Vector2(spec[0], spec[1])  # a point on the water, as given (a boat or its route)
 		var q: Vector2 = city.open_spot(Vector2(spec[0], spec[1]))
 		if spec.size() > 3: q = city.open_spot(q + street_dir(q) * float(spec[3]))  # [x, z, "curb", m]: m metres down the same street
 		return preload("res://scripts/player.gd").curb(city, q) if spec.size() > 2 and spec[2] == "curb" else q

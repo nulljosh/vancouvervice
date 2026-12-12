@@ -58,6 +58,7 @@ jobs:
           - { hero: Brian, mission: rainy_day }
           - { hero: Joshua, mission: demo_day }
           - { hero: Joshua, mission: expo_line }
+          - { hero: Joshua, mission: false_creek }
           - { hero: Brian, mission: spring_tension }
           - { hero: Ben, mission: smart_garage }
     env: { GV: "4.7.2" }

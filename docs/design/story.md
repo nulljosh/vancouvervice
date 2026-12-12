@@ -118,7 +118,7 @@ Fail: WASHED OUT, gull leaves the map edge, timer(150). Reward: Dad's "Seagull W
 > DAD: "Fourteen years in Kits. First time I've chased one."
 > Objective: *Follow that gull. Guard your fries.*
 
-**7. False Creek** (Joshua)
+**7. False Creek** (Joshua) *built, `false_creek`: boats are a car `kind` (`action._boat_body`) that only drives on water and lets you off onto dry land; `[x, z, "water"]` places and a `via` list of buoys for the bot. Harbour patrol is one star*
 Pierce's vests corner Joshua at the Granville Island market; the only way out is a charter boat.
 Where: Granville Island Public Market (-1184, 1179; JJ Bean POI); Blue Pacific Yacht Charters POI (-1321, 1338);
 Olympic Village waterfront (777, 1479).

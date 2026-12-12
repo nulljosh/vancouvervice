@@ -1912,6 +1912,13 @@ func _demo(dt: float) -> void:
 		elif not A.car:
 			var mc: Node3D = car_near.call()
 			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
+	elif typ == "drive_to" and A.car and A.car.get_meta("kind", "") == "boat":  # on the water: buoy to buoy down the route, no roads
+		var vi: int = get_meta("via_i", 0); var via: Array = st.get("via", []); var goal: Vector2 = A.goal()
+		var c3: Vector3 = A.car.global_position; var me2 := Vector2(c3.x, c3.z)
+		while vi < via.size() and me2.distance_to(m.at[via[vi]]) < 40.0: vi += 1
+		set_meta("via_i", vi)
+		var aim: Vector2 = m.at[via[vi]] if vi < via.size() else goal
+		steer_to.call(aim, me2.distance_to(goal), 16.0)
 	elif typ in ["drive_to", "race"] and A.car: follow.call(A.goal())
 	elif typ in ["drive_to", "race"]:  # on foot (thrown out, or back from the hospital): get the nearest car
 		var mc: Node3D = car_near.call()

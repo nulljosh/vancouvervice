@@ -31,6 +31,7 @@ func wrecked(n: Node3D) -> bool: return n != null and n.get_meta("wreck", false)
 func half(n: Node3D) -> Vector3:
 	match String(n.get_meta("kind", "sedan")):
 		"van": return Vector3(1.05, 1.15, 2.8)
+		"boat": return Vector3(1.2, 0.9, 3.4)
 		"taxi": return Vector3(0.95, 0.8, 2.3)
 	return Vector3(1.0, 0.8, 2.3)
 
