@@ -3,7 +3,7 @@
 
   python3 tools/make_trailer.py <footage dir> [out.mp4]
 
-The footage dir holds <name>.avi and <name>.log for flyover, Joshua, Brian, Ben, crash and police, recorded with
+The footage dir holds <name>.avi and <name>.log for flyover, Joshua, Brian, Ben, crash, police, Expo, Boat and Finale, recorded with
 GodotQA and --write-movie. The logs carry "MARK <event> <frame>" lines, so each shot is placed on an event, not by
 hand. The score is built from godot/assets/audio/music_*.ogg, with the game sound mixed in under it.
 """
@@ -25,13 +25,13 @@ ACT1 = [("flyover", "title", 0, 3.0, 2, ""), ("Ben", "step_drive_to", 0, 6.0, 1,
         ("Joshua", "step_drive_to", 0, 25.0, 1, ""), ("Brian", "step_drive_to", 0, 4.0, 1, "RENT IS DUE."),
         ("police", "start_Joshua", 0, 14.0, 1, ""), ("flyover", "title", 0, 14.0, 1, "")]
 ACT2 = [("Joshua", "start_Joshua", 0, 1.5, 1, "JOSHUA"), ("Joshua", "step_kill", 0, 1.0, 2, ""),
-        ("Joshua", "step_pickup", 0, 0.5, 1, ""),
+        ("Expo", "train", 0, 3.0, 1, ""),
         ("Brian", "step_kill", 0, 0.5, 2, "BRIAN"), ("Brian", "step_chase", 0, 2.0, 1, ""),
-        ("Ben", "start_Ben", 0, 1.0, 1, "BEN"), ("Ben", "step_hold", 0, 1.0, 2, ""), ("Ben", "step_stars", 0, 0.5, 1, "")]
+        ("Ben", "start_Ben", 0, 1.0, 1, "BEN"), ("Ben", "step_hold", 0, 1.0, 2, ""), ("Boat", "step_drive_to", 1, 6.0, 1, "")]
 ACT3 = [("police", "police", 0, 2.0, 1, ""), ("police", "shot_at", 0, -0.5, 1, ""), ("police", "roadblock", 0, 1.0, 1, ""),
-        ("Joshua", "step_chase", 0, 1.0, 1, ""), ("Joshua", "ram", 0, -0.8, 1, ""), ("Brian", "ram", 0, -0.8, 1, ""),
+        ("Joshua", "step_chase", 0, 1.0, 1, ""), ("Expo", "step_foot_chase", 0, 0.5, 1, ""), ("Brian", "ram", 0, -0.8, 1, ""),
         ("crash", "crash", 0, -0.8, 1, ""), ("crash", "boom", 0, -0.4, 1.5, ""), ("Joshua", "kill_thief", 0, -1.2, 1, ""),
-        ("police", "shot_at", 3, -0.5, 1, ""), ("Brian", "kill_thief", 0, -1.2, 1, ""), ("police", "canucked", 0, -0.6, 1.5, ""),
+        ("Finale", "step_ride", 0, 6.0, 1, ""), ("Finale", "kill_thief", 0, -1.2, 1, ""), ("police", "canucked", 0, -0.6, 1.5, ""),
         ("crash", "boom", 1, -0.4, 1, ""), ("police", "crash", 0, -0.6, 1, ""), ("Joshua", "passed", 0, -3.0, 1.5, ""),
         ("Ben", "passed", 0, 0.3, 1, ""), ("Brian", "passed", 0, 0.3, 1, "")]
 
@@ -45,7 +45,7 @@ def marks(src):
     except FileNotFoundError: pass
     return out
 
-M = {s: marks(s) for s in ["flyover", "Joshua", "Brian", "Ben", "crash", "police"]}
+M = {s: marks(s) for s in ["flyover", "Joshua", "Brian", "Ben", "crash", "police", "Expo", "Boat", "Finale"]}
 
 def length(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
@@ -85,7 +85,14 @@ def pick(path, src, t0, dur):
     USED.setdefault(src, []).append((best - 1.0, best + dur + 1.0))
     return best, score
 
+# A 5.0 take that wasn't filmed this round falls back to the shot it replaced.
+FALLBACK = {("Expo", "train"): ("Joshua", "step_pickup", 0, 0.5), ("Boat", "step_drive_to"): ("Ben", "step_stars", 0, 0.5),
+            ("Expo", "step_foot_chase"): ("Joshua", "ram", 0, -0.8), ("Finale", "step_ride"): ("police", "shot_at", 3, -0.5),
+            ("Finale", "kill_thief"): ("Brian", "kill_thief", 0, -1.2)}
+
 def shot(i, src, ev, nth, off, dur, text):
+    if not any(os.path.exists(os.path.join(F, src + x)) for x in (".avi", ".mp4")) and (src, ev) in FALLBACK:
+        src, ev, nth, off = FALLBACK[(src, ev)]
     avi = os.path.join(F, src + ".avi")
     if not os.path.exists(avi): avi = os.path.join(F, src + ".mp4")  # the Trailer footage workflow uploads mp4
     if not os.path.exists(avi): avi = os.path.join(F, "Joshua.mp4" if os.path.exists(os.path.join(F, "Joshua.mp4")) else "Joshua.avi"); ev = None
