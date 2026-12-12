@@ -1035,7 +1035,7 @@ const MISSIONS := {
 		"hero": "Ben", "title": "SLIDING DOORS", "sub": "Harlan Vance's presale deposits paid for FastFollow. The ledger is in his parkade office.",
 		"places": {"home": "home", "gate": [-168, 868, "curb"], "office": [-168, 868, "curb", 25.0], "garage": [-2668, 1636, "curb"]},  # Vance's presale centre by the brewery in Yaletown, Dad's garage
 		"car": ["home", "gate"], "body": "van", "reward": 5000, "film": 900.0, "limit": 1500.0,
-		"passed": "Dad: \"Deposits from four hundred condos. For an app that copies apps.\"",
+		"passed": "Dad, on the phone: \"Deposits from four hundred condos. For an app that copies apps.\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},
@@ -1047,7 +1047,7 @@ const MISSIONS := {
 			{"type": "steal", "text": "Get a car (E)", "say": ["THE LEDGER", "Presale deposits, wired to FastFollow. Every one."]},
 			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["VANCE CALLED IT IN", "He has the police chief's cell."]},
 			{"type": "lose_stars", "at": "office", "text": "Lose the cops"},
-			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get the ledger to Dad's garage"},
+			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Get the ledger home to Yaletown"},
 		],
 	},
 }
