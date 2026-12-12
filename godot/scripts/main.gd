@@ -1668,6 +1668,8 @@ func _demo(dt: float) -> void:
 		if "--shops" in OS.get_cmdline_user_args() and shops: action.end_mission(); set_meta("shops_demo", true)
 		set_meta("p0", player.global_position)
 		check.call(who == as_who and (has_meta("crash") or has_meta("shops_demo") or not action.mission.is_empty()), "the mission starts as %s" % as_who)
+		if not action.mission.is_empty() and action.mission.def.has("car"):
+			check.call(ui._bars.size() == 2 and player.cine_t > 0.0, "the mission opens on a letterboxed shot round %s%s" % [as_who, (", %s phones it in" % action.mission.def.giver) if action.mission.def.has("giver") else ""])
 		return
 	demo_t += dt
 	if "--nohud" in OS.get_cmdline_user_args():  # trailer footage: no HUD, and no in-game score (the trailer has its own)

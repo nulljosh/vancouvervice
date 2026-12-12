@@ -10,6 +10,10 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
+New: mission intros. Every mission opens on a letterboxed shot round the hero while whoever gives the job (Dad, Ben, Joshua, Mom, the Apple Store) phones it in.
+New mission: Demo Day (Joshua). Crash FastFollow's investor pitch at the convention centre and swap their deck for your changelog. Pays $1,500.
+New mission: Spring Tension (Brian). A snapped torsion spring on West 4th, a Tesla trapped behind the door, and an owner on a call with Singapore. Pays $250.
+New mission: Smart Garage (Ben). A Gastown startup's AI door app bricked forty doors in Yaletown. Get their master remote and hold the reset for six seconds. Pays $700.
 New mission: Rainy Day, the finale (Brian, then Joshua). Pierce and Vance try to sail out of Coal Harbour with the deposits and the drive. Dad drives the van to Waterfront station, then control switches to Joshua for the dock. It rains. Pays $10,000.
 New: Mom calls. Christine phones during every story mission (a caller card, top left), mostly to ask if you ate.
 New mission: Seagull Season (Brian's third job). A gull takes Dad's fish and chips at Kits Beach, and the backup USB with them. Chase it on foot from perch to perch before it gets away, and pick up the USB where it lands. Pays $600.

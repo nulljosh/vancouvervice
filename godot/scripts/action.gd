@@ -921,7 +921,7 @@ func _cruiser(q: Vector2) -> Dictionary:
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
 	"genius_bar": {
-		"hero": "Joshua", "title": "GENIUS BAR", "sub": "Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.",
+		"hero": "Joshua", "giver": "APPLE STORE", "title": "GENIUS BAR", "sub": "Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.",
 		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # Apple Store on Robson, FastFollow by the Steam Clock
 		"car": ["store", "clock"], "reward": 1200, "passed": "Approved overnight. First week of sales: half the rent.",
 		"fail": ["CANUCKED", "BOOKED"],
@@ -939,7 +939,7 @@ const MISSIONS := {
 		],
 	},
 	"burrard_bridge": {
-		"hero": "Joshua", "title": "BURRARD BRIDGE, RUSH HOUR", "sub": "Pierce reported your car stolen. Lose the cops and get to Dad's in Kits.",
+		"hero": "Joshua", "giver": "DAD", "title": "BURRARD BRIDGE, RUSH HOUR", "sub": "Pierce reported your car stolen. Lose the cops and come to the garage. Take the bridge.",
 		"places": {"start": "home", "bridge": [-1646, 1022], "garage": [-2668, 1636, "curb"]},  # the Kits half of the Burrard Street Bridge deck (map road), Dad's garage on Yew St
 		"car": ["start", "bridge"], "reward": 800, "film": 780.0, "limit": 1200.0, "passed": "Dad: \"Your whole app is on my drive? Since you were fifteen?\"",
 		"fail": ["CANUCKED", "BOOKED"],
@@ -953,7 +953,7 @@ const MISSIONS := {
 		],
 	},
 	"launch_party": {
-		"hero": "Joshua", "title": "LAUNCH PARTY", "sub": "FastFollow's launch party on Granville. Pierce is demoing your app with a new icon.",
+		"hero": "Joshua", "giver": "BEN", "title": "LAUNCH PARTY", "sub": "FastFollow's launch party on Granville. Pierce is demoing your app with a new icon.",
 		"places": {"start": "home", "club": [-239, 392, "curb"]},  # the club strip on Granville (by the Roxy: the mall blocks cars further north)
 		"car": ["start", "club"], "reward": 2000, "film": 600.0, "limit": 1200.0,
 		"passed": "Pierce's laptop: Harlan Vance's money is all over FastFollow.",
@@ -969,8 +969,23 @@ const MISSIONS := {
 			{"type": "lose_stars", "at": "drop", "text": "Lose the cops"},
 		],
 	},
+	"demo_day": {
+		"giver": "BEN", "hero": "Joshua", "title": "DEMO DAY", "sub": "FastFollow is pitching investors at the convention centre. Slide 3 says \"We're Uber for apps that already exist.\"",
+		"places": {"start": "home", "hall": [552, -612, "curb"]},  # Canada Place and the convention centre
+		"car": ["start", "hall"], "reward": 1500, "film": 600.0, "limit": 1200.0,
+		"passed": "The investors fund your app instead. Pierce says it's \"a pivot\".",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "hall", "r": 18.0, "slow": 4.0, "time": 240.0, "text": "Get to the convention centre before the pitch", "call": ["MOM", "Are you wearing the nice shirt? Wear the nice shirt."]},
+			{"type": "walk_to", "at": "hall", "r": 3.0, "text": "Walk in like you're on the guest list"},
+			{"type": "hold", "at": "hall", "r": 6.0, "s": 8.0, "text": "Swap their pitch deck for your changelog", "say": ["DEMO DAY", "Slide 3: \"We're Uber for apps that already exist.\""]},
+			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SECURITY", "Pierce's head of security is also his roommate. He called it in."]},
+			{"type": "lose_stars", "at": "hall", "text": "Lose the cops"},
+		],
+	},
 	"dads_drive": {
-		"hero": "Brian", "title": "DAD'S HARD DRIVE", "sub": "Someone pawned Dad's hard drive. Get it back.",
+		"hero": "Brian", "giver": "JOSHUA", "title": "DAD'S HARD DRIVE", "sub": "Dad, someone pawned your hard drive. Every backup I own is on it. Get it back.",
 		"places": {"garage": "home", "pawn": "down_street"},
 		"car": ["garage", "pawn"],   # a car waits at the garage, nose toward the pawn shop
 		"reward": 500, "passed": "Dad's hard drive is home", "fail": ["CANUCKED", "BOOKED"],
@@ -986,7 +1001,7 @@ const MISSIONS := {
 		],
 	},
 	"repo": {
-		"hero": "Brian", "title": "REPO", "sub": "Pierce took Dad's work van as \"collateral\". It's in his condo parkade in Olympic Village.",
+		"hero": "Brian", "giver": "BEN", "title": "REPO", "sub": "Pierce took your work van as \"collateral\". It's in his condo parkade in Olympic Village.",
 		"places": {"garage": "home", "parkade": [777, 1479, "curb"], "van": [777, 1479, "curb", 30.0]},  # Dad's garage on Yew St, Pierce's parkade by the Village, the van round the corner
 		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 1500.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
 		"fail": ["CANUCKED", "BOOKED"],
@@ -1015,15 +1030,30 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get the backup home to the garage"},
 		],
 	},
+	"spring_tension": {
+		"giver": "MOM", "hero": "Brian", "title": "SPRING TENSION", "sub": "A torsion spring snapped on West 4th. There's a Tesla trapped behind the door and its owner is \"working from the car\".",
+		"places": {"garage": "home", "client": [-2400, 1532, "curb"]},  # a house on West 4th in Kits
+		"car": ["garage", "client"], "body": "van", "reward": 250, "film": 420.0, "limit": 900.0,
+		"passed": "The Tesla owner offers to pay in exposure. Dad invoices him anyway.",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "this": true, "text": "Get in the van (E)"},
+			{"type": "drive_to", "at": "client", "r": 16.0, "slow": 4.0, "time": 120.0, "text": "Get the spring to West 4th before his standup"},
+			{"type": "walk_to", "at": "client", "r": 3.0, "text": "Walk up to the garage"},
+			{"type": "hold", "at": "client", "r": 5.0, "s": 8.0, "text": "Wind the new spring. Thirty quarter turns", "say": ["WEST 4TH", "\"Can you do it quietly? I'm on a call with Singapore.\""]},
+			{"type": "steal", "this": true, "text": "Back in the van (E)", "call": ["MOM", "Did he pay? Brian. Did he pay."]},
+			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Back to the garage"},
+		],
+	},
 	"rainy_day": {
-		"hero": "Brian", "crew": ["Joshua"], "title": "RAINY DAY", "sub": "Pierce and Vance are sailing out of Coal Harbour with the deposits. And the drive. Dad drives.",
+		"hero": "Brian", "crew": ["Joshua"], "giver": "JOSHUA", "title": "RAINY DAY", "sub": "Pierce and Vance are sailing out of Coal Harbour with the deposits and my drive. Pick me up at Waterfront.",
 		"places": {"garage": "home", "waterfront": [471, -318, "curb"], "marina": [-457, -801, "curb"]},  # Waterfront station, the Coal Harbour marina
 		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 900.0, "limit": 1500.0, "rain": true,
 		"passed": "It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
-			{"type": "steal", "this": true, "text": "Get in the van (E)", "call": ["MOM", "Bring a jacket. It's going to rain. It's always going to rain."]},
-			{"type": "drive_to", "at": "waterfront", "r": 18.0, "slow": 4.0, "text": "Pick up Joshua at Waterfront station"},
+			{"type": "steal", "this": true, "text": "Get in the van (E)"},
+			{"type": "drive_to", "at": "waterfront", "r": 18.0, "slow": 4.0, "text": "Pick up Joshua at Waterfront station", "call": ["MOM", "Bring a jacket. It's going to rain. It's always going to rain."]},
 			{"type": "switch", "hero": "Joshua", "at": "waterfront", "text": "Joshua takes it from here", "say": ["JOSHUA", "\"Dad, keep the engine running. I'll get the drive.\""]},
 			{"type": "steal", "text": "Take Dad's van (E)"},
 			{"type": "drive_to", "at": "marina", "r": 18.0, "slow": 4.0, "text": "Get to the Coal Harbour marina before the yacht leaves"},
@@ -1034,7 +1064,7 @@ const MISSIONS := {
 		],
 	},
 	"no_pay_no_door": {
-		"hero": "Ben", "title": "NO PAY, NO DOOR", "sub": "Dad: \"Harlan Vance's showhome door is off its track. Take the van. No discounts.\"",
+		"hero": "Ben", "giver": "DAD", "title": "NO PAY, NO DOOR", "sub": "Harlan Vance's showhome door is off its track. Take the van. No discounts.",
 		"places": {"home": "home", "show": [-893, 400, "curb"], "remote": [-846, 378, "curb"]},  # Ben's in Yaletown, Vance's showhome at Davie and Burrard
 		"car": ["home", "show"], "body": "van", "reward": 350, "passed": "Dad: \"Net 90. He gets his remote back in 90 days.\"",
 		"fail": ["CANUCKED", "BOOKED"],
@@ -1050,7 +1080,7 @@ const MISSIONS := {
 		],
 	},
 	"sliding_doors": {
-		"hero": "Ben", "title": "SLIDING DOORS", "sub": "Harlan Vance's presale deposits paid for FastFollow. The ledger is in his parkade office.",
+		"hero": "Ben", "giver": "JOSHUA", "title": "SLIDING DOORS", "sub": "Harlan Vance's presale deposits paid for FastFollow. The ledger is in his parkade office. Clone the gate.",
 		"places": {"home": "home", "gate": [-168, 868, "curb"], "office": [-168, 868, "curb", 25.0], "garage": [-2668, 1636, "curb"]},  # Vance's presale centre by the brewery in Yaletown, Dad's garage
 		"car": ["home", "gate"], "body": "van", "reward": 5000, "film": 900.0, "limit": 1500.0,
 		"passed": "Dad, on the phone: \"Deposits from four hundred condos. For an app that copies apps.\"",
@@ -1066,6 +1096,22 @@ const MISSIONS := {
 			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["VANCE CALLED IT IN", "He has the police chief's cell."]},
 			{"type": "lose_stars", "at": "office", "text": "Lose the cops"},
 			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Get the ledger home to Yaletown"},
+		],
+	},
+	"smart_garage": {
+		"giver": "DAD", "hero": "Ben", "title": "SMART GARAGE", "sub": "A Gastown startup's AI garage door app bricked forty doors in Yaletown. Their master remote is in their office.",
+		"places": {"home": "home", "office": [1046, -33, "curb"]},  # Maple Tree Square, Gastown
+		"car": ["home", "office"], "body": "van", "reward": 700, "film": 600.0, "limit": 1200.0,
+		"passed": "Dad: \"Forty doors. Forty service calls. Tell them we take cash.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "this": true, "text": "Get in the van (E)"},
+			{"type": "drive_to", "at": "office", "r": 18.0, "slow": 4.0, "time": 300.0, "text": "Drive to the startup in Gastown", "call": ["MOM", "Ben, wear a hat. It's Gastown. Someone will try to sell you a scarf."]},
+			{"type": "kill", "at": "office", "n": 1, "text": "Their head of security wants a word (red tag)", "say": ["DOORLY.AI", "\"Our doors use machine learning.\" They learned to stay shut."]},
+			{"type": "pickup", "at": "office", "color": "#5fd35a", "text": "Grab the master remote"},
+			{"type": "hold", "at": "office", "r": 6.0, "s": 6.0, "text": "Factory reset. Hold the button for six seconds", "say": ["THE REMOTE", "It's always six seconds."]},
+			{"type": "steal", "this": true, "text": "Back in the van (E)"},
+			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Back to Yaletown. Forty doors to fix"},
 		],
 	},
 }
@@ -1109,7 +1155,10 @@ func _mission_car() -> void:
 	if d.dot(b - a) < 0.0: d = -d  # along the street, nose toward where you're going
 	var mc := add_car(a, d, def.get("body", "sedan")); mc.global_position = Vector3(a.x, 0, a.y); mc.rotation.y = atan2(-d.x, -d.y)  # in the lane, not at the kerb
 	mission.car = mc
-	_say(def.title, def.get("sub", ""))
+	# The opening shot: letterbox, the camera swings round the hero, and whoever gives the job phones it in.
+	if def.has("giver"): _say(def.title, ""); main.ui.call_card(def.giver, def.get("sub", ""))
+	else: _say(def.title, def.get("sub", ""))
+	hero().cine_t = 3.0; main.ui.letterbox(2.6); main.mark("intro")
 
 func _place(spec, home: Vector2) -> Vector2:
 	if spec is Array:

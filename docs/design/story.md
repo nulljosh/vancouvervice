@@ -24,6 +24,10 @@ Harlan Vance (presale developer, Coal Harbour yacht). Christine, Mom (phone only
 Pierce's "community": guys in vests. The targets are always tech bros, developers and hired muscle; never the
 people the city is hardest on (CLAUDE.md rule).
 
+**Side jobs (built).** Demo Day (Joshua, convention centre pitch), Spring Tension (Brian, a Kits spring repair), Smart Garage (Ben, the Doorly.AI master remote in Gastown). 12 missions in all.
+
+**Mission intros (built).** `giver` on a mission def: the job opens on a letterboxed orbit (`ui.letterbox`, `player.cine_t`) and the giver phones the sub line in.
+
 **Phone calls (built).** A step can carry `"call": [who, line]`; `ui.call_card` shows it top left for 6 s. Mom calls once in every story mission.
 
 **Fail states (all missions, new).** WASHED OUT: the hero goes down. BOOKED: busted at 4+ stars, or stopped next to

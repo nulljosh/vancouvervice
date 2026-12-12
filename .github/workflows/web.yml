@@ -56,6 +56,9 @@ jobs:
           - { hero: Ben, mission: sliding_doors }
           - { hero: Brian, mission: seagull_season }
           - { hero: Brian, mission: rainy_day }
+          - { hero: Joshua, mission: demo_day }
+          - { hero: Brian, mission: spring_tension }
+          - { hero: Ben, mission: smart_garage }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4

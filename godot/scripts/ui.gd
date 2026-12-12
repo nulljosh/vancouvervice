@@ -311,6 +311,22 @@ func _next_tip(bar: Control) -> void:
 	tw.tween_callback(func(): _tip = (_tip + 1) % TIPS.size(); tip.text = TIPS[_tip])
 	tw.tween_property(tip, "modulate:a", 1.0, 0.35)
 
+## Letterbox bars for a mission's opening shot: in, held for `secs`, out. Behind the rest of the HUD.
+var _bars: Array[ColorRect] = []
+var _bars_tw: Tween
+var bars_on := 0.0
+func letterbox(secs: float) -> void:
+	if _bars.is_empty():
+		for i in 2:
+			var r := ColorRect.new(); r.color = Color(0, 0, 0, 1); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(r); move_child(r, 0); _bars.append(r)
+	if _bars_tw and _bars_tw.is_valid(): _bars_tw.kill()
+	_bars_tw = create_tween(); _bars_tw.tween_method(_set_bars, bars_on, 1.0, 0.45).set_trans(Tween.TRANS_CUBIC)
+	_bars_tw.tween_interval(secs); _bars_tw.tween_method(_set_bars, 1.0, 0.0, 0.45).set_trans(Tween.TRANS_CUBIC)
+func _set_bars(f: float) -> void:
+	bars_on = f; var vs := get_viewport().get_visible_rect().size; var h := vs.y * 0.11 * f
+	_bars[0].position = Vector2.ZERO; _bars[0].size = Vector2(vs.x, h)
+	_bars[1].position = Vector2(0, vs.y - h); _bars[1].size = Vector2(vs.x, h)
+
 ## A phone call mid-mission (Mom, mostly): a card top left with who's calling and what they say, gone after 6 s.
 var phone: PanelContainer
 var _phone_tw: Tween
