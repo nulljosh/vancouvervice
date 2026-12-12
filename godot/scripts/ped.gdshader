@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_disabled;  // the walker models are thin shells (no body under the jacket): back faces must draw or the torso vanishes
 // Pedestrian clothes. The two walker models share their textures (ped_f: yellow jacket, ped_m: grey hoodie);
 // this turns the top to the walker's own colour (hue), or a dark one for some, and leaves skin, hair and jeans alone.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
