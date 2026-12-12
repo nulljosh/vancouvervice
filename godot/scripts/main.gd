@@ -1268,6 +1268,9 @@ func _qa_damage(check: Callable) -> void:
 	var lit: bool = b in D.burning and b.has_meta("fire")
 	for k in 90: D.tick(1.0 / 15.0)
 	check.call(lit and D.wrecked(b), "a burning car blows up and leaves a wreck")
+	var cloud = b.get_meta("smoke", null)
+	var soft: bool = cloud is CPUParticles3D and cloud.color_ramp.get_color(0).a == 0.0 and cloud.scale_amount_curve != null and cloud.color_ramp.sample(0.18).a <= 0.5
+	check.call(soft, "wreck smoke fades in and swells as it rises, no solid black ball")
 	player.global_position = b.global_position + Vector3(2.0, 0.2, 0.0); var before = A.car; A.use()
 	check.call(A.car != b, "you can't drive off in a wreck")
 	if A.car: A.use()

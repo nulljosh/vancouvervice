@@ -63,7 +63,7 @@ func hit(n: Node3D, at: Vector3, push: Vector3, dmg: float) -> void:
 	n.set_meta("engine", maxf(0.0, engine(n) - dmg * (1.3 if front else 0.45)))
 	dent(n, at, push, clampf(dmg * 0.006, 0.02, 0.28))
 	_scuff(n, 1.0 - left / 100.0)
-	if left < 55.0 and not n.has_meta("smoke"): n.set_meta("smoke", _smoke(n, Color(0.35, 0.35, 0.36, 0.55), 1.6))
+	if left < 55.0 and not n.has_meta("smoke"): n.set_meta("smoke", _smoke(n, Color(0.35, 0.35, 0.36, 0.45), 1.6))
 	if left < 25.0 and not n in burning:
 		burning.append(n); n.set_meta("fuse", FUSE); n.set_meta("fire", _fire(n))
 	if left <= 0.0 and n in burning: n.set_meta("fuse", minf(float(n.get_meta("fuse", FUSE)), 0.6))
@@ -111,9 +111,13 @@ func _scuff(n: Node3D, wear: float) -> void:
 			mat.roughness = lerpf(mat.roughness, 1.0, wear); mat.metallic = mat.metallic * (1.0 - wear)
 			m.set_surface_override_material(s, mat)
 
+## Smoke fades in, swells as it rises and thins out: born at full alpha and full size, dark puffs stacked into a solid black ball.
 func _smoke(n: Node3D, col: Color, size: float) -> CPUParticles3D:
-	var p := _parts(col, size, 18, 1.8); p.local_coords = false
-	p.direction = Vector3.UP; p.spread = 18.0; p.gravity = Vector3(0, 1.6, 0); p.initial_velocity_min = 0.6; p.initial_velocity_max = 1.6
+	var p := _parts(col, size, 18, 3.0); p.local_coords = false
+	p.direction = Vector3.UP; p.spread = 30.0; p.gravity = Vector3(0, 1.2, 0); p.initial_velocity_min = 1.2; p.initial_velocity_max = 2.6
+	var g := Gradient.new(); g.set_color(0, Color(col.r, col.g, col.b, 0.0)); g.set_color(1, Color(col.r * 1.3, col.g * 1.3, col.b * 1.3, 0.0))
+	g.add_point(0.18, col); g.add_point(0.6, Color(col.r * 1.15, col.g * 1.15, col.b * 1.15, col.a * 0.55)); p.color_ramp = g
+	var c := Curve.new(); c.add_point(Vector2(0.0, 0.35)); c.add_point(Vector2(1.0, 1.0)); p.scale_amount_curve = c
 	n.add_child(p); p.position = Vector3(0, 1.0, -half(n).z + 0.6); p.emitting = true
 	return p
 
@@ -211,7 +215,7 @@ func explode(n: Node3D) -> void:
 	burst(at, Color(1.0, 0.6, 0.15), 40, 9.0, 0.7, 0.9, 2.0)
 	burst(at, Color(1.0, 0.9, 0.5), 20, 13.0, 0.35, 0.35, 0.0)
 	burst(at, Color(0.12, 0.12, 0.12, 0.8), 16, 6.0, 1.6, 0.25)
-	var cloud := _smoke(n, Color(0.12, 0.12, 0.13, 0.7), 2.4); cloud.amount = 24; n.set_meta("smoke", cloud)
+	var cloud := _smoke(n, Color(0.2, 0.2, 0.21, 0.5), 2.4); cloud.amount = 24; n.set_meta("smoke", cloud)
 	var l := OmniLight3D.new(); l.light_color = Color(1.0, 0.6, 0.25); l.omni_range = 28.0; l.light_energy = 14.0; add_child(l); l.global_position = at
 	var tw := create_tween(); tw.tween_property(l, "light_energy", 0.0, 0.9); tw.tween_callback(l.queue_free)
 	_scuff(n, 1.6)
