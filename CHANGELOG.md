@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New mission: Door Hangers (Ben). A growth hacker in a vest is hanging flyers on Dad's customers' doors on Harwood Street, with Dad's logo and somebody else's QR code. Take the van to the West End, run him down and bring his clipboard home. Pays $500. That makes 15 missions.
 New: foot chases. On Expo Line the runner bolts at Main Street: run him down before he gets 90 m clear, or drop him. He tires; you're faster, until you're winded.
 Fix: the HUD shows every line under a banner, so the results line under MISSION PASSED is on screen now (only the first line showed).
 New: the story has an ending. After Rainy Day, each hero gets a last word, Mom calls everyone home for dinner, and the city is yours.

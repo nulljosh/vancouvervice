@@ -1246,6 +1246,22 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Back to Yaletown. Forty doors to fix"},
 		],
 	},
+	"door_hangers": {
+		"giver": "DAD", "hero": "Ben", "title": "DOOR HANGERS", "sub": "Someone's hanging flyers on my customers' doors on Harwood. My logo, a QR code, and it's not my number.",
+		"places": {"home": "home", "harwood": [-959, 579, "curb"]},  # Harwood Street in the West End, a block off Burrard
+		"car": ["home", "harwood"], "body": "van", "reward": 500, "film": 600.0, "limit": 1200.0,
+		"passed": "Dad: \"Scan to book. Book what? A guy in a vest?\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "this": true, "text": "Get in the van (E)"},
+			{"type": "drive_to", "at": "harwood", "r": 18.0, "slow": 4.0, "text": "Drive to Harwood Street in the West End", "call": ["MOM", "Ben, there's no parking in the West End. Put the flashers on like your father."]},
+			{"type": "walk_to", "at": "harwood", "r": 4.0, "text": "Find the guy with the flyers", "say": ["HARWOOD STREET", "A vest, a lanyard and a stack of door hangers. He sees the van."]},
+			{"type": "foot_chase", "at": "harwood", "late": "He got away with the list", "text": "Catch the flyer guy (or drop him)"},
+			{"type": "pickup", "at": "drop", "color": "#f2c14e", "text": "Grab his clipboard", "say": ["GOT HIM", "\"It's a growth hack, bro. Door to door is so back.\""]},
+			{"type": "steal", "this": true, "text": "Back in the van (E)", "say": ["THE CLIPBOARD", "Every one of Dad's customers on Harwood. \"FastFollow Doors, beta.\""]},
+			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Get the list home to Yaletown"},
+		],
+	},
 }
 
 var done: Array = []          # ids of passed missions, saved with the game
