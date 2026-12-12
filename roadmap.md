@@ -2,24 +2,45 @@
 
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 and ships from one branch to every screen: Mac, Windows, Linux, iPhone and iPad, and the browser on desktop and phones. The three.js browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
 
-## Where we are (3.0.0, 2026-12-10)
-Three heroes on Tab (Joshua, Dad, Ben), each in their own town. Walk, sprint, shoot six kinds of gun, eat to heal, steal and drive cars whose engine and body wear out, with a twelve-station original radio. Hard crashes throw you through the windshield. Traffic, parked cars, walkers that bump and fly. Wanted stars, cops, roadblocks. Three story missions. Three save slots, a first-run tutorial and a five-tab Settings screen. The whole Lower Mainland and up to Whistler and Blaine: 24 towns joined by a half-scale highway map, now with grass, fields, fir forests and freeways with lane lines and barriers. The QA autopilot drives across it with a speed and safety score. 3.0 made it a living city: day and night, rain, traffic lights that cars stop at, eight kinds of walkers, awnings and balconies downtown, and light standards and town signs along Highway 1.
+## Where we are (main, 2026-12-12)
+Tagged release: 3.0.0. On main and live on the web, not yet tagged: 4.0 (gun store, armour, respray and upgrades, gas stations and corner stores to rob, safehouses, clothes) and 5.0 (15 story missions for Joshua, Brian and Ben, mission givers on the phone, letterboxed intros, one-liners, foot chases, boats, the SkyTrain race, Rainy Day's passenger-seat ride and an epilogue). Every mission is played start to finish by the demo bot in CI on each push to main, and the web build fails on any QA fail or engine error.
 
-Honest grade: GTA 3 B, Vice City C+, GTA 4 C-, GTA V D, GTA VI F.
+Honest grade: GTA 3 B+, Vice City B-, GTA IV C-, GTA V D, GTA VI F.
+
+## The gap to GTA VI (2026-12-12)
+GTA VI (out 19 November 2026) is the bar, not a template. It took a studio of thousands about ten years. We won't match its crowd counts, its ray-traced light, its thousand animation sets or its voice cast on Godot's Mobile renderer and an 8 GB Mac. What we can match is most of what makes Leonida feel alive: people who react, a world that runs without you and talks about you, tight missions, and streets that look great at night in the rain. `docs/research/gta6.md` has the detail.
+
+So "GTA VI level" here means: **ten minutes in downtown Vancouver stands up next to ten minutes in Vice City in every row below, apart from raw rendering.** Each row's "done" line is the test, judged on a CI video.
+
+| Area | GTA VI | Us now | Grade | Done when |
+|---|---|---|---|---|
+| Crowds | 100+ unique people at a tram station, about 1,000 ambient animations, mixed ages and builds | Up to 32 walkers, 10 looks, walk, bump, panic at gunfire | F | 60+ walkers in a busy block, 20+ looks with random build and hair, 8 idle scenes (sit, phone, smoke, talk, bus stop, busk) |
+| People react | They film you, call it in, chat about what just happened | Panic and run | F | Flee, cower, film and call states; stars only land when a call finishes or a cop sees you |
+| A world that runs itself | Street events, schedules, transit with riders | Nothing happens unless you start it | F | A street director stages a scene every 2 to 4 minutes (fender bender, pull-over, purse snatch, bike-lane fight, busker) |
+| Media | Phone with a social feed, texts, radio news about you, ads | Phone calls from mission givers only | F | Talk radio with ads and news that names what you did; a phone feed that posts about it |
+| Characters | Scanned faces, facial animation, hair and cloth | Three hero models, borrowed clips, no faces | F | Blinks and mouth flaps on calls, hair cards, a run and turn set of our own |
+| Light and weather | Ray-traced light, storms, wet streets, wind in every tree | Day and night, rain streaks, lit windows, wind sway | F | Wet roads that mirror the city at night, headlight beams, lightning, rain on the screen |
+| Driving | Hundreds of cars, weighty handling, deep damage | Sedan, van, taxi, boat, dents, smoke, fire | D | 8+ car models, body roll, handbrake slides, skid marks, tire smoke |
+| Combat and police | Cover, a weapon wheel, ragdolls, flanking SWAT, helicopters | 6 guns, armour, stars, roadblocks | D- | Cover, a weapon wheel, ragdolls, cops on foot that flank, a helicopter at 4 stars |
+| Story | A long voiced story, cutscenes, two leads | 15 missions, 3 heroes, phone calls, intros, an epilogue | D+ | Animated cutscenes at key beats, text-to-speech one-liners, a heist that uses all three |
+| Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
+| Stability | Ships at 30 fps on PS5 with some drops | 7 ms frames headless, every mission played in CI, zero engine errors gated | B | No stuck spots in a full demo run, a frame budget gate on a real GPU in CI |
+
+### Timeline
+Dates assume the loop keeps its current pace (5.0 went from 3 missions to 15 in four days). One theme per major. A major ships when a player would notice the leap in the first ten minutes.
+
+| Version | Target | Theme | Closes these rows |
+|---|---|---|---|
+| 5.0 | Dec 2026 | The story | Story to D+ (tag pending) |
+| 6.0 | Jan 2027 | A city that notices | People react, a world that runs itself, media (talk radio and phone feed) |
+| 7.0 | Feb 2027 | Night and rain | Light and weather, characters (faces on calls, hair) |
+| 8.0 | Mar 2027 | Fights and chases | Combat and police, driving feel |
+| 9.0 | Apr 2027 | Crowds and cars | Crowds to 60+ with idle scenes, 8+ car models |
+| 10.0 | May 2027 | Heists, then ship it | Story to C, Steam page, controller, the A+ trailer |
+| 11 to 20 | 2027 | Every screen, done right | The GTA VI test passes in downtown Vancouver on desktop |
 
 ## Releases to 10.0
-One theme per major version. Targets assume the loop runs most days at the pace of 2026-12-09 (sixteen minor versions in two days); 1.0 shipped 2026-09-21 and 2.0 on 2026-11-02. A major ships when a player would notice the leap in the first ten minutes. Minor versions ship along the way.
-
-| Version | Target | Theme | Done when |
-|---|---|---|---|
-| 3.0 | Shipped Dec 10, 2026 | A living city | 10+ walker looks, buildings with roofs, balconies and awnings, scenery along the highway, day and night, rain, traffic lights that cars obey |
-| 4.0 | Dec 24, 2026 | Money and shops | Gun store, clothes, car upgrades and a respray, gas stations and corner stores you can rob, safehouses to save at |
-| 5.0 | Jan 2027 | The story | 15+ missions across the Lower Mainland for all three heroes, mission givers on a phone, short cutscenes, voiced one-liners |
-| 6.0 | Feb 2027 | Fights and chases | Weapon wheel, melee, cover, ragdolls, a police helicopter at 4 stars, cops on foot that flank |
-| 7.0 | Feb 2027 | Ways to get around | Motorbikes, boats in the harbour and the Fraser, a helicopter, SkyTrain and SeaBus rides, many more car models |
-| 8.0 | Mar 2027 | Heists | Plan, pick a crew, all three heroes in one job, a big score at the end |
-| 9.0 | Apr 2027 | Online | Co-op free roam and races with a friend |
-| 10.0 | May 2027 | Ship it | Steam page, controller support, accessibility, a performance pass, a trailer |
+3.0 shipped Dec 10, 2026 (a living city). 4.0 (money and shops) and 5.0 (the story) are on main; see the timeline above for 6.0 to 10.0, reordered on 2026-12-12 around the GTA VI gaps.
 
 ## 11 to 100
 Ten versions per era. Each era starts once the one before it is solid, and the next era's first items join "Next" only when the current era is two versions from done.
@@ -37,6 +58,7 @@ Ten versions per era. Each era starts once the one before it is solid, and the n
 | 91 to 100 | 2035 to 2036 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
 
 ## Next, in order (the loop takes the top item)
+Now (2026-12-12): tag 5.0.0 once Joshua says yes; a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
 0. Every screen (2.17), in progress 2026-12-10: touch controls are in (`godot/scripts/touch.gd`). Left: the iPhone app past its loading screen (2026-12-10: the CI simulator, on Apple's software renderer, still shows LOADING at 4 min while headless boot reaches the intro in 5.4 s; `boot <step> ms` prints now show where it stalls) (the cloud simulator run in `.github/workflows/ios.yml` pulls the Godot log), then on a real iPhone through TestFlight; the native game in the browser at `/native/` (`tools/web_native.sh`, Worker stitching) tested on desktop and phone; the landing page offers it. QA each platform with video until it grades A+.
 From the two gap reports of 2026-12-09 (`docs/research/gameplay.md`, `docs/research/visuals.md`), merged with what was already queued.
 1. Autopilot benchmark at A+ over a full Vancouver to Brookswood run, then a player autopilot hotkey with a speed setting.
