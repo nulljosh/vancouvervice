@@ -10,6 +10,7 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
+Fixed: phone calls queue, so the job giver finishes before Mom rings. Rainy Day ends on a one-star getaway.
 New: the SkyTrain. A guideway on concrete columns from Stadium–Chinatown to Main Street–Science World, and a four-car Expo Line train that runs it.
 New mission: Expo Line (Joshua). Pierce's runner jumps the SkyTrain with your drive. Steal a car and beat the train to Main Street. Pays $3,000.
 Fixed: mission intros wait for the loading card to clear, so you actually see the letterbox and the call. Far-off windows blend to a steady glow sooner, so night towers no longer sparkle.

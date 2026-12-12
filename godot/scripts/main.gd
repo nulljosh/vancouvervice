@@ -836,12 +836,14 @@ func _qa_bump(check: Callable) -> void:
 
 ## The mission runner's newer steps on a throwaway mission: hold, stars, lose_stars, and a timer that runs out.
 func _qa_runner(check: Callable) -> void:
-	var A: Node3D = action; var me: Vector2 = A.here()
+	var A: Node3D = action; var me: Vector2 = A.here(); ui.hang_up()
 	A.run_mission({"title": "QA", "places": {"spot": "here", "far": [me.x + 900.0, me.y]}, "steps": [
 		{"type": "hold", "at": "spot", "r": 30.0, "s": 1.0, "text": "Hold the spot", "call": ["MOM", "Are you eating?"]},
 		{"type": "stars", "n": 2}, {"type": "lose_stars"},
 		{"type": "walk_to", "at": "far", "r": 5.0, "time": 0.5, "text": "Run"}]})
 	check.call(ui.phone != null and ui.phone.visible and (ui.phone.get_node("Box/Who") as Label).text.ends_with("MOM"), "a step's phone call shows the caller card (Mom)")
+	ui.call_card("DAD", "Second call."); check.call(ui.calls.size() == 1 and (ui.phone.get_node("Box/Line") as Label).text != "Second call.", "a second call waits for the first to hang up")
+	ui.calls.clear()
 	var calls := 0
 	for mid in A.MISSIONS: for st in A.MISSIONS[mid].steps: if st.has("call"): calls += 1
 	check.call(calls >= 8, "Mom calls during the story missions (%d calls)" % calls)

@@ -330,8 +330,14 @@ func _set_bars(f: float) -> void:
 ## A phone call mid-mission (Mom, mostly): a card top left with who's calling and what they say, gone after 6 s.
 var phone: PanelContainer
 var _phone_tw: Tween
+var calls: Array = []  # calls waiting: one ringing while another is up waits its turn
+func hang_up() -> void:
+	calls.clear()
+	if phone: phone.visible = false
+	if _phone_tw and _phone_tw.is_valid(): _phone_tw.kill()
 func call_card(who: String, line: String) -> void:
 	if "--nohud" in OS.get_cmdline_user_args(): return
+	if phone != null and phone.visible and phone.modulate.a > 0.99: calls.append([who, line]); return
 	if phone == null:
 		phone = PanelContainer.new(); phone.position = Vector2(24, 24); phone.custom_minimum_size = Vector2(360, 0)
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.045, 0.06, 0.88); sb.border_color = Color("#5fd35a"); sb.border_width_left = 4
@@ -345,7 +351,9 @@ func call_card(who: String, line: String) -> void:
 	phone.visible = true; phone.modulate.a = 1.0
 	if _phone_tw and _phone_tw.is_valid(): _phone_tw.kill()
 	_phone_tw = create_tween(); _phone_tw.tween_property(phone, "modulate:a", 0.0, 0.5).set_delay(6.0)
-	_phone_tw.tween_callback(func(): phone.visible = false)
+	_phone_tw.tween_callback(func():
+		phone.visible = false
+		if not calls.is_empty(): var c: Array = calls.pop_front(); call_card(c[0], c[1]))
 
 func say(text: String) -> void:
 	if "--nohud" in OS.get_cmdline_user_args(): return  # trailer footage: no radio or pickup toasts
