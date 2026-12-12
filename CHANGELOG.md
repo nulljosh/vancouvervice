@@ -10,6 +10,7 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
+New: Mom calls. Christine phones during every story mission (a caller card, top left), mostly to ask if you ate.
 New mission: Seagull Season (Brian's third job). A gull takes Dad's fish and chips at Kits Beach, and the backup USB with them. Chase it on foot from perch to perch before it gets away, and pick up the USB where it lands. Pays $600.
 New mission: Sliding Doors (Ben's second job). Clone the gate remote at Harlan Vance's Yaletown presale centre, take out his guards, grab the ledger that shows the presale deposits paid for FastFollow, lose the cops and get it home. Pays $5,000.
 New mission: Launch Party (Joshua's third job). Crash FastFollow's launch at a club on Granville, get past the bouncers, wreck the getaway car with Pierce's laptop and lose the cops. The laptop shows Harlan Vance's money behind FastFollow. Pays $2,000.

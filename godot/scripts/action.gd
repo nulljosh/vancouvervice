@@ -933,7 +933,7 @@ const MISSIONS := {
 			{"type": "kill", "at": "drop", "n": 1, "text": "Pierce is out and shooting. Drop him", "say": ["HE'S OUT", "\"It's a fork, not a copy!\""]},
 			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your MacBook", "say": ["GOT HIM", "Grab the MacBook."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Pierce ships his copy Friday. Ship yours first."]},
-			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Apple Store"},
+			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Apple Store", "call": ["MOM", "Did you eat today? Your father says you're stealing cars now."]},
 			{"type": "walk_to", "at": "store", "r": 3.0, "text": "Walk in for the free Wi-Fi"},
 			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to App Review. Stay in the store", "say": ["APPLE STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
 		],
@@ -947,7 +947,7 @@ const MISSIONS := {
 			{"type": "steal", "text": "Get in a car (E)"},
 			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["PIERCE CALLED IT IN", "He reported your car stolen. It is."]},
 			{"type": "lose_stars", "at": "start", "text": "Lose the cops"},
-			{"type": "drive_to", "at": "bridge", "r": 30.0, "text": "Get over the Burrard Bridge", "say": ["DAD", "\"Come to the garage. Bring the laptop.\""]},
+			{"type": "drive_to", "at": "bridge", "r": 30.0, "text": "Get over the Burrard Bridge", "call": ["MOM", "Don't take the bridge at rush hour. You're on the bridge at rush hour. Joshua."], "say": ["DAD", "\"Come to the garage. Bring the laptop.\""]},
 			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Get to Dad's garage on Yew Street", "say": ["THE BRIDGE", "Backed up. It's always backed up."]},
 			{"type": "walk_to", "at": "garage", "r": 3.0, "text": "Knock on the garage door"},
 		],
@@ -964,7 +964,7 @@ const MISSIONS := {
 			{"type": "kill", "at": "club", "n": 2, "text": "Get past the bouncers (red tags)", "say": ["LAUNCH PARTY", "Same app. New icon. Same bugs."]},
 			{"type": "chase", "at": "club", "text": "Pierce's driver has the laptop. Wreck his car", "say": ["HE'S RUNNING", "The driver took Pierce's laptop. After him."]},
 			{"type": "kill", "at": "drop", "n": 1, "text": "The driver's out. Drop him", "say": ["HE'S OUT", "\"I just drive the car, man!\""]},
-			{"type": "pickup", "at": "drop", "color": "#9aa3ad", "text": "Grab Pierce's laptop"},
+			{"type": "pickup", "at": "drop", "color": "#9aa3ad", "text": "Grab Pierce's laptop", "call": ["MOM", "Your cousin says your app was on stage at a party. Were you at a party? Did you eat?"]},
 			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["THE LAPTOP", "Harlan Vance's name is on every invoice."]},
 			{"type": "lose_stars", "at": "drop", "text": "Lose the cops"},
 		],
@@ -976,7 +976,7 @@ const MISSIONS := {
 		"reward": 500, "passed": "Dad's hard drive is home", "fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
-			{"type": "drive_to", "at": "pawn", "r": 14.0, "text": "Drive to Granville Pawn (yellow marker)"},
+			{"type": "drive_to", "at": "pawn", "r": 14.0, "text": "Drive to Granville Pawn (yellow marker)", "call": ["MOM", "Brian, the garage door is open. Again. And where is your old hard drive?"]},
 			{"type": "kill", "at": "pawn", "n": 1, "text": "Take out the guy who pawned it (red tag)", "say": ["GRANVILLE PAWN", "There he is."]},
 			{"type": "chase", "at": "pawn", "text": "His buddy's driving off with it. Wreck the car", "say": ["THE OTHER ONE'S RUNNING", "He's got Dad's drive. Ram him off the road."]},
 			{"type": "kill", "at": "drop", "n": 1, "text": "He's out. Take him down (red tag)", "say": ["HE'S OUT", "And he's armed."]},
@@ -994,7 +994,7 @@ const MISSIONS := {
 			{"type": "steal", "text": "Get a car (E)"},
 			{"type": "drive_to", "at": "parkade", "r": 18.0, "slow": 4.0, "text": "Drive to Pierce's parkade in Olympic Village"},
 			{"type": "kill", "at": "parkade", "n": 2, "text": "Take out the vests guarding the van (red tags)", "say": ["OLYMPIC VILLAGE", "Two vests. One of them is eating a sandwich in your van."]},
-			{"type": "steal", "this": true, "text": "Take back the van (E)", "say": ["THE VAN", "Still smells like garage door grease. Good."]},
+			{"type": "steal", "this": true, "text": "Take back the van (E)", "call": ["MOM", "Brian. Is that your van on the news?"], "say": ["THE VAN", "Still smells like garage door grease. Good."]},
 			{"type": "stars", "n": 2, "text": "Lose the cops", "say": ["PIERCE CALLED IT IN", "He reported his collateral stolen."]},
 			{"type": "lose_stars", "at": "parkade", "text": "Lose the cops"},
 			{"type": "drive_to", "at": "garage", "r": 14.0, "slow": 4.0, "text": "Bring the van home to the garage"},
@@ -1008,7 +1008,7 @@ const MISSIONS := {
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Get in a car (E)"},
-			{"type": "drive_to", "at": "beach", "r": 22.0, "slow": 5.0, "text": "Drive down to Kits Beach for fish and chips"},
+			{"type": "drive_to", "at": "beach", "r": 22.0, "slow": 5.0, "text": "Drive down to Kits Beach for fish and chips", "call": ["MOM", "Fish and chips again? Your cholesterol, Brian."]},
 			{"type": "gull", "at": "beach", "to": "gelato", "time": 150.0, "text": "Follow that gull. On foot. Guard your fries", "say": ["KITS BEACH", "A gull took Dad's fish and chips. And the USB."]},
 			{"type": "pickup", "at": "gelato", "color": "#e8b21c", "text": "Grab the USB"},
 			{"type": "steal", "text": "Get a car (E)", "say": ["THE USB", "Slightly greasy. Still works."]},
@@ -1022,7 +1022,7 @@ const MISSIONS := {
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "this": true, "text": "Get in Dad's van (E)"},
-			{"type": "drive_to", "at": "show", "r": 16.0, "slow": 4.0, "time": 200.0, "text": "Get to Harlan's showhome before it opens"},
+			{"type": "drive_to", "at": "show", "r": 16.0, "slow": 4.0, "time": 200.0, "text": "Get to Harlan's showhome before it opens", "call": ["MOM", "Ben, Harlan Vance's wife is in my book club. Be nice. Not too nice."]},
 			{"type": "walk_to", "at": "show", "r": 3.0, "text": "Walk to the garage door"},
 			{"type": "hold", "at": "show", "r": 5.0, "s": 6.0, "text": "Put the door back on its track", "say": ["SHOWHOME", "Off its track. Two cables and a bent roller."]},
 			{"type": "pickup", "at": "remote", "color": "#3aa0ff", "text": "No pay, no door. Take his remote", "say": ["HARLAN", "\"Bill my assistant. Net 90.\""]},
@@ -1041,7 +1041,7 @@ const MISSIONS := {
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},
 			{"type": "drive_to", "at": "gate", "r": 16.0, "slow": 4.0, "text": "Drive to Vance's presale centre"},
 			{"type": "walk_to", "at": "gate", "r": 3.0, "text": "Walk up to the parkade gate"},
-			{"type": "hold", "at": "gate", "r": 5.0, "s": 10.0, "text": "Clone the gate remote. Look like you belong", "say": ["BEN", "\"Every gate in this city opens on the same four chips.\""]},
+			{"type": "hold", "at": "gate", "r": 5.0, "s": 10.0, "text": "Clone the gate remote. Look like you belong", "call": ["MOM", "Ben, you sound like you're standing in a parkade. Call me back."], "say": ["BEN", "\"Every gate in this city opens on the same four chips.\""]},
 			{"type": "kill", "at": "office", "n": 2, "text": "Take out Vance's guards (red tags)", "say": ["GATE'S OPEN", "Two guards. Neither one is a garage door guy."]},
 			{"type": "pickup", "at": "office", "color": "#c9a227", "text": "Grab the ledger"},
 			{"type": "steal", "text": "Get a car (E)", "say": ["THE LEDGER", "Presale deposits, wired to FastFollow. Every one."]},
@@ -1171,6 +1171,7 @@ func _enter(i: int) -> void:
 		for m in mission.markers: m.queue_free()
 		mission.markers = []
 	if st.has("say"): _say(st.say[0], st.say[1])
+	if st.has("call"): main.ui.call_card(st.call[0], st.call[1]); main.mark("call")
 
 func _complete(st: Dictionary) -> void:
 	match st.type:

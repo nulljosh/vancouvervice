@@ -24,6 +24,8 @@ Harlan Vance (presale developer, Coal Harbour yacht). Christine, Mom (phone only
 Pierce's "community": guys in vests. The targets are always tech bros, developers and hired muscle; never the
 people the city is hardest on (CLAUDE.md rule).
 
+**Phone calls (built).** A step can carry `"call": [who, line]`; `ui.call_card` shows it top left for 6 s. Mom calls once in every story mission.
+
 **Fail states (all missions, new).** WASHED OUT: the hero goes down. BOOKED: busted at 4+ stars, or stopped next to
 a cruiser for 3 s. Retry puts you back at the mission's yellow marker.
 

@@ -311,6 +311,26 @@ func _next_tip(bar: Control) -> void:
 	tw.tween_callback(func(): _tip = (_tip + 1) % TIPS.size(); tip.text = TIPS[_tip])
 	tw.tween_property(tip, "modulate:a", 1.0, 0.35)
 
+## A phone call mid-mission (Mom, mostly): a card top left with who's calling and what they say, gone after 6 s.
+var phone: PanelContainer
+var _phone_tw: Tween
+func call_card(who: String, line: String) -> void:
+	if "--nohud" in OS.get_cmdline_user_args(): return
+	if phone == null:
+		phone = PanelContainer.new(); phone.position = Vector2(24, 24); phone.custom_minimum_size = Vector2(360, 0)
+		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.045, 0.06, 0.88); sb.border_color = Color("#5fd35a"); sb.border_width_left = 4
+		sb.content_margin_left = 18; sb.content_margin_right = 16; sb.content_margin_top = 10; sb.content_margin_bottom = 12; phone.add_theme_stylebox_override("panel", sb)
+		var box := VBoxContainer.new(); box.name = "Box"; phone.add_child(box)
+		var top := _label("", 15, Color("#5fd35a"), HORIZONTAL_ALIGNMENT_LEFT); top.name = "Who"; box.add_child(top)
+		var body_l := _label("", 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT); body_l.name = "Line"; body_l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; body_l.custom_minimum_size = Vector2(320, 0); box.add_child(body_l)
+		add_child(phone)
+	(phone.get_node("Box/Who") as Label).text = "PHONE   " + who
+	(phone.get_node("Box/Line") as Label).text = line
+	phone.visible = true; phone.modulate.a = 1.0
+	if _phone_tw and _phone_tw.is_valid(): _phone_tw.kill()
+	_phone_tw = create_tween(); _phone_tw.tween_property(phone, "modulate:a", 0.0, 0.5).set_delay(6.0)
+	_phone_tw.tween_callback(func(): phone.visible = false)
+
 func say(text: String) -> void:
 	if "--nohud" in OS.get_cmdline_user_args(): return  # trailer footage: no radio or pickup toasts
 	toast.text = text; toast.modulate.a = 1
