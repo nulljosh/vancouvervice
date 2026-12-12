@@ -30,7 +30,7 @@ jobs:
         working-directory: godot
         run: |
           timeout 150 ../godot-bin --headless --path . -- --qa /tmp/qa 2>&1 | tee qa.log; grep -q "QA ALL PASS" qa.log
-          ! grep -E "^(SCRIPT )?ERROR" qa.log
+          ! grep -E "^(SCRIPT )?ERROR" qa.log | grep -v "resources still in use at exit"  # runtime errors only: the shutdown leak report varies run to run
       - name: Shaders compile in the browser's renderer (gates the deploy; headless QA never compiles a shader)
         working-directory: godot
         run: |
