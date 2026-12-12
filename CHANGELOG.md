@@ -10,7 +10,7 @@ New: people drop a little cash when they go down. Walk over it.
 New: hold up a 24/7. Every town has corner stores (green $ on the map). Press E in the doorway: the alarm goes, the till empties over 8 seconds while you stay put, and you leave with 2 stars. Walk off early and you keep what you got.
 On a phone, tap the gun counter's rows to buy.
 New: safehouses. Each hero has a HOME door (white H on the map). Walk in with no stars to save and top up your health. Park a car on the GARAGE pad beside it and it waits there next time, paint and upgrades included.
-New mission: Launch Party (Joshua's third job). Crash FastFollow's launch on Granville, get past the bouncers, wreck the getaway car with Pierce's laptop and lose the cops. The laptop shows Harlan Vance's money behind FastFollow. Pays $2,000.
+New mission: Launch Party (Joshua's third job). Crash FastFollow's launch at a club on Granville, get past the bouncers, wreck the getaway car with Pierce's laptop and lose the cops. The laptop shows Harlan Vance's money behind FastFollow. Pays $2,000.
 New mission: Repo (Brian's second job). Pierce took Dad's work van as "collateral": go to his Olympic Village parkade, deal with the two vests, take the van back, lose the cops and bring it home. Pays $900.
 New mission: Burrard Bridge, Rush Hour (Joshua's second job, after Genius Bar). Pierce reports your car stolen: lose two stars, cross the Burrard Bridge in traffic and get to Dad's garage in Kits. Pays $800. Heroes now have more than one story mission each, in order.
 New: clothes stores. RAIN CITY THREADS (a purple C on the map) sells snapbacks in five colours, or take your cap off. Each hero keeps their look in the save. A new look with one or two stars and no cruiser in sight loses the cops.

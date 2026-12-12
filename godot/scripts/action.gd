@@ -954,7 +954,7 @@ const MISSIONS := {
 	},
 	"launch_party": {
 		"hero": "Joshua", "title": "LAUNCH PARTY", "sub": "FastFollow's launch party on Granville. Pierce is demoing your app with a new icon.",
-		"places": {"start": "home", "club": [288, 4, "curb"]},  # the club strip on Granville
+		"places": {"start": "home", "club": [-239, 392, "curb"]},  # the club strip on Granville (by the Roxy: the mall blocks cars further north)
 		"car": ["start", "club"], "reward": 2000, "film": 600.0, "limit": 1200.0,
 		"passed": "Pierce's laptop: Harlan Vance's money is all over FastFollow.",
 		"fail": ["CANUCKED", "BOOKED"],
