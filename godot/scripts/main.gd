@@ -1117,6 +1117,7 @@ func _qa_solid(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; var D: Node3D = A.D; var h: CharacterBody3D = player
 	if A.car: A.use(true)
 	var others: Array = A.cars.duplicate() + T.cars.map(func(c): return c.node) + A.cops.map(func(k): return k.node)
+	others += A.peds.filter(func(p): return not p.dead).map(func(p): return p.node)  # a walker in the way stopped him a metre short (flaky, 2026-12-12)
 	var spot := Vector2.INF
 	for q in city.road_points_near(A.here(), 90.0):
 		var qv: Vector2 = q; var free := true
