@@ -195,8 +195,9 @@ func _kit(n: Node3D) -> void:
 		var um := StandardMaterial3D.new(); um.albedo_color = Color("#f2efe8"); cup.material = um
 		var ci := MeshInstance3D.new(); ci.mesh = cup; ci.position = Vector3(-0.24, 1.0, 0.16); n.add_child(ci)
 
+const CREW := [1, 2, 3]  # Pierce's people (thieves, runners): the hoodie, the bomber, the suit. Never the hi-vis worker, the grandma or the teen
 func add_ped(at: Vector2, role := "") -> Dictionary:
-	var pick := randi() % PEDS.size()
+	var pick: int = CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size()
 	var n: Node3D = (load(PEDS[pick]) as PackedScene).instantiate(); add_child(n)
 	n.global_position = Vector3(at.x, 0.0, at.y); n.scale = Vector3.ONE * randf_range(0.92, 1.06)
 	var d := street_dir(at) * (1.0 if randf() < 0.5 else -1.0)
@@ -1128,7 +1129,7 @@ const MISSIONS := {
 	"repo": {
 		"hero": "Brian", "giver": "BEN", "title": "REPO", "sub": "Pierce took your work van as \"collateral\". It's in his condo parkade in Olympic Village.",
 		"places": {"garage": "home", "parkade": [777, 1479, "curb"], "van": [777, 1479, "curb", 30.0]},  # Dad's garage on Yew St, Pierce's parkade by the Village, the van round the corner
-		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 1500.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
+		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 2100.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Get a car (E)"},
@@ -1244,6 +1245,22 @@ const MISSIONS := {
 			{"type": "hold", "at": "office", "r": 6.0, "s": 6.0, "text": "Factory reset. Hold the button for six seconds", "say": ["THE REMOTE", "It's always six seconds."]},
 			{"type": "steal", "this": true, "text": "Back in the van (E)"},
 			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Back to Yaletown. Forty doors to fix"},
+		],
+	},
+	"door_hangers": {
+		"giver": "DAD", "hero": "Ben", "title": "DOOR HANGERS", "sub": "Someone's hanging flyers on my customers' doors on Harwood. My logo, a QR code, and it's not my number.",
+		"places": {"home": "home", "harwood": [-959, 579, "curb"]},  # Harwood Street in the West End, a block off Burrard
+		"car": ["home", "harwood"], "body": "van", "reward": 500, "film": 600.0, "limit": 1200.0,
+		"passed": "Dad: \"Scan to book. Book what? A guy in a vest?\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "this": true, "text": "Get in the van (E)"},
+			{"type": "drive_to", "at": "harwood", "r": 18.0, "slow": 4.0, "text": "Drive to Harwood Street in the West End", "call": ["MOM", "Ben, there's no parking in the West End. Put the flashers on like your father."]},
+			{"type": "walk_to", "at": "harwood", "r": 4.0, "text": "Find the guy with the flyers", "say": ["HARWOOD STREET", "A vest, a lanyard and a stack of door hangers. He sees the van."]},
+			{"type": "foot_chase", "at": "harwood", "late": "He got away with the list", "text": "Catch the flyer guy (or drop him)"},
+			{"type": "pickup", "at": "drop", "color": "#f2c14e", "text": "Grab his clipboard", "say": ["GOT HIM", "\"It's a growth hack, bro. Door to door is so back.\""]},
+			{"type": "steal", "this": true, "text": "Back in the van (E)", "say": ["THE CLIPBOARD", "Every one of Dad's customers on Harwood. \"FastFollow Doors, beta.\""]},
+			{"type": "drive_to", "at": "home", "r": 14.0, "slow": 4.0, "text": "Get the list home to Yaletown"},
 		],
 	},
 }

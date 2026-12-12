@@ -852,6 +852,17 @@ func _qa_runner(check: Callable) -> void:
 	var calls := 0
 	for mid in A.MISSIONS: for st in A.MISSIONS[mid].steps: if st.has("call"): calls += 1
 	check.call(calls >= 8, "Mom calls during the story missions (%d calls)" % calls)
+	var kinds := ["steal", "drive_to", "walk_to", "kill", "chase", "foot_chase", "pickup", "stars", "lose_stars", "hold", "gull", "switch", "race"]
+	var odd := []  # every step is a kind the runner knows, at a place the mission names ("drop" only after something drops it)
+	for mid in A.MISSIONS:
+		var md: Dictionary = A.MISSIONS[mid]; var have: Array = md.get("places", {}).keys()
+		for st in md.steps:
+			if not st.type in kinds or (st.has("at") and not st.at in have): odd.append("%s %s %s" % [mid, st.type, st.get("at", "")])
+			if st.type in ["kill", "chase", "foot_chase"]: have.append("drop")
+	check.call(odd.is_empty(), "every mission step is a known kind at a named place (%d missions%s)" % [A.MISSIONS.size(), (": " + ", ".join(odd)) if odd else ""])
+	var d1: Array = A.done.duplicate(); A.done = ["no_pay_no_door", "sliding_doors", "smart_garage"]
+	check.call(A.next_for("Ben") == "door_hangers", "Ben's fourth job comes after Smart Garage (%s)" % A.next_for("Ben"))
+	A.done = d1
 	A._mission(0.6); check.call(A.mission.step == 0 and A.objective() == "Hold the spot  1s", "hold counts down in the objective (%s)" % A.objective())
 	A._mission(0.6); check.call(A.mission.step == 1, "hold: 1 s inside the marker finishes the step")
 	A._mission(0.1); check.call(A.wanted >= 2 and A.mission.step == 2, "stars step raises the wanted level (%d)" % A.wanted)
@@ -888,6 +899,10 @@ func _qa_runner(check: Callable) -> void:
 	check.call(A.mission.fails == 1 and A.banner.begins_with("MISSION FAILED"), "a foot chase fails when he's 90 m clear")
 	var r3: Dictionary = A.mission.get("runner", {})  # the retry's fresh runner
 	A.end_mission(); check.call(r3 and r3 != r2 and r3.node.is_queued_for_deletion() and not r3 in A.peds, "ending the mission clears a runner still running")
+	var looks := {}
+	for i in 12:
+		var cp: Dictionary = A.add_ped(A.here() + Vector2(40, 0), "thief"); looks[cp.node.scene_file_path.get_file()] = true; cp.node.queue_free(); A.peds.erase(cp)
+	check.call(looks.keys().all(func(f): return f in ["ped_m.glb", "ped_b.glb", "ped_s.glb"]), "Pierce's people wear the hoodie, the bomber or the suit, never hi-vis (%s)" % ", ".join(looks.keys()))
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
 	A.epilogue = []; A.run_mission({"title": "QA", "places": {"spot": "here"}, "epilogue": [["ONE", "a"], ["TWO", "b"]], "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 0.5}]})
 	A._mission(0.6); var e_pass: String = A.banner; var e_left: int = A.epilogue.size()
@@ -1690,6 +1705,12 @@ func _grab() -> void:
 
 ## --demo: Dad's whole first mission, played by script for the QA video. Runs, shoots, jacks the car, drives to
 ## Granville Pawn, takes out the two thieves, drives the drive home. Prints PASS/FAIL like the normal QA.
+## The demo bot on foot: is there a building between a and b (sampled every 1.5 m)?
+func _sight_blocked(a: Vector2, b: Vector2) -> bool:
+	var n := int(a.distance_to(b) / 1.5)
+	for i in range(1, n): if city.blocked(a.lerp(b, float(i) / n)): return true
+	return false
+
 func car_near_dbg(m: Dictionary) -> Node3D:
 	var best = m.get("car") if m.get("car") != null and is_instance_valid(m.get("car")) else null
 	if best: return best
@@ -1852,7 +1873,27 @@ func _demo(dt: float) -> void:
 			if not A.D.wrecked(c) and c.global_position.distance_to(player.global_position) < bd: bd = c.global_position.distance_to(player.global_position); best = c
 		return best
 	var run_to := func(to: Vector3) -> float:  # on foot: face it and run
-		var d: Vector3 = A.detour(player.global_position, to) - player.global_position; d.y = 0  # round cars, not into them
+		var tgt := to; var me0 := Vector2(player.global_position.x, player.global_position.z); var to0 := Vector2(to.x, to.z)
+		if me0.distance_to(to0) > 12.0 and _sight_blocked(me0, to0):  # a building in the way (back to the van after a foot chase): walk the streets
+			set_meta("foot_t", get_meta("foot_t", 0.0) - dt)
+			if get_meta("foot_t") <= 0.0 or not has_meta("foot_aim"):
+				var fp: PackedVector2Array = map.astar.get_point_path(map.nearest(me0), map.nearest(to0)); var aim0: Vector2 = fp[0] if fp.size() > 0 else to0
+				for i in range(fp.size() - 1, -1, -1):  # the furthest street point in plain sight
+					if not _sight_blocked(me0, fp[i]): aim0 = fp[i]; break
+				set_meta("foot_aim", aim0); set_meta("foot_t", 0.5)
+			var fa: Vector2 = get_meta("foot_aim"); tgt = Vector3(fa.x, to.y, fa.y)
+		elif has_meta("foot_aim"): remove_meta("foot_aim")
+		# wedged 3 s on something the map doesn't know (a bench, a tree, a hedge): step out onto the street, a snap-back like the car's
+		if me0.distance_to(to0) <= 6.0: set_meta("fprog_t", 0.0)
+		elif not has_meta("fprog_at") or me0.distance_to(get_meta("fprog_at")) > 1.5: set_meta("fprog_at", me0); set_meta("fprog_t", 0.0)
+		set_meta("fprog_t", get_meta("fprog_t", 0.0) + dt)
+		if get_meta("fprog_t") > 3.0:
+			var fp2: PackedVector2Array = map.astar.get_point_path(map.nearest(me0), map.nearest(to0))
+			for q in fp2:
+				if q.distance_to(me0) > 3.0 and A.hero_fits(Vector3(q.x, player.global_position.y, q.y)):
+					player.global_position = Vector3(q.x, player.global_position.y, q.y); break
+			set_meta("unstick", get_meta("unstick", 0) + 1); bench_add("unstick"); set_meta("fprog_t", 0.0); remove_meta("foot_aim"); print("demo unstick on foot at ", me0.round())
+		var d: Vector3 = A.detour(player.global_position, tgt) - player.global_position; d.y = 0  # round cars, not into them
 		player.yaw = rotate_toward(player.yaw, atan2(-d.x, -d.z), 2.5 * dt)
 		Input.action_press("forward"); Input.action_press("run")
 		return Vector2(to.x - player.global_position.x, to.z - player.global_position.z).length()
@@ -1973,7 +2014,7 @@ func _demo(dt: float) -> void:
 		if A.car and st.get("this", false) and A.car != m.get("car") and absf(A.car_v) < 1.0: A.auto.use = true  # wrong car: get out
 		elif not A.car:
 			var mc: Node3D = car_near.call()
-			if mc and (run_to.call(mc.global_position) < 3.5 or in_reach.call()): stop.call(); A.auto.use = true
+			if mc and (run_to.call(mc.global_position) < 4.2 or in_reach.call()): stop.call(); A.auto.use = true  # E takes a car within 4.5 m (a boat at the dock edge is never closer than ~3.8)
 	elif typ == "drive_to" and A.car and A.car.get_meta("kind", "") == "boat":  # on the water: buoy to buoy down the route, no roads
 		var vi: int = get_meta("via_i", 0); var via: Array = st.get("via", []); var goal: Vector2 = A.goal()
 		var c3: Vector3 = A.car.global_position; var me2 := Vector2(c3.x, c3.z)

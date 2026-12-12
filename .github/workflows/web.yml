@@ -61,6 +61,7 @@ jobs:
           - { hero: Joshua, mission: false_creek }
           - { hero: Brian, mission: spring_tension }
           - { hero: Ben, mission: smart_garage }
+          - { hero: Ben, mission: door_hangers }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
