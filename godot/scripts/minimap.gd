@@ -326,6 +326,8 @@ func _mission_card() -> void:
 		if nxt != "": lines.append(["Next: %s" % String(A.MISSIONS[nxt].get("title", nxt)), 16, Color("#ffd23f"), ui.body])
 		else: lines.append(["Free roam. Set a waypoint and drive.", 15, Color(1, 1, 1, 0.75), ui.body])
 	lines.append(["", 8, Color.WHITE, ui.body])
+	lines.append([A.story_line(), 13, Color(1, 1, 1, 0.6), ui.body])
+	lines.append(["", 8, Color.WHITE, ui.body])
 	for k in [["#ffd23f", "Job marker"], ["#ff4fd8", "Your route"], ["#ff3b30", "Targets and cops"], ["#ffffff", "You"]]:
 		lines.append(["●  " + k[1], 14, Color(k[0]), ui.body])
 	var h := 24.0

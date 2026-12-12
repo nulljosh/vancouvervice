@@ -844,6 +844,9 @@ func _qa_runner(check: Callable) -> void:
 	check.call(ui.phone != null and ui.phone.visible and (ui.phone.get_node("Box/Who") as Label).text.ends_with("MOM"), "a step's phone call shows the caller card (Mom)")
 	ui.call_card("DAD", "Second call."); check.call(ui.calls.size() == 1 and (ui.phone.get_node("Box/Line") as Label).text != "Second call.", "a second call waits for the first to hang up")
 	ui.calls.clear()
+	var d0: Array = A.done.duplicate(); A.done = ["genius_bar", "dads_drive"]
+	check.call(A.story_line().begins_with("STORY  2 / %d" % A.MISSIONS.size()) and "Joshua 1/" in A.story_line() and "Ben 0/" in A.story_line(), "the map shows story progress (%s)" % A.story_line())
+	A.done = d0
 	var calls := 0
 	for mid in A.MISSIONS: for st in A.MISSIONS[mid].steps: if st.has("call"): calls += 1
 	check.call(calls >= 8, "Mom calls during the story missions (%d calls)" % calls)

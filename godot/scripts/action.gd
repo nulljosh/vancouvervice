@@ -1137,6 +1137,18 @@ func start_mission(id := "dads_drive") -> void:
 	run_mission(MISSIONS[id], id)
 
 ## The hero's next mission in story order, or "".
+## Story progress for the map card: "STORY  5 / 13" and each hero's share ("Joshua 2/5").
+func story_line() -> String:
+	var per := {}; var n := 0
+	for id in MISSIONS:
+		var h: String = MISSIONS[id].get("hero", "")
+		if not per.has(h): per[h] = [0, 0]
+		per[h][1] += 1
+		if id in done: per[h][0] += 1; n += 1
+	var parts := []
+	for h in per: parts.append("%s %d/%d" % [h, per[h][0], per[h][1]])
+	return "STORY  %d / %d     %s" % [n, MISSIONS.size(), "  ·  ".join(parts)]
+
 func next_for(hero_name: String) -> String:
 	for id in MISSIONS:
 		if MISSIONS[id].get("hero", "") == hero_name and not id in done: return id
