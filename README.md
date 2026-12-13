@@ -35,20 +35,7 @@ New to it? The [player guide](docs/guide.md) has the controls and the basics.
 W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to aim, click to shoot. E to jack a car, comma and period for the radio, M for the map, Tab to switch characters, Esc for the menu. Every key is listed in Settings > Controls. On phones: stick on the left, drag to look, buttons on the right.
 
 ## Timeline
-| Version | What it added |
-|---|---|
-| 2.12 | Original score that builds with the stars, a death screen, the zoomable map |
-| 2.13 | The whole Lower Mainland: 20 towns joined by Highway 1 |
-| 2.14 | Each hero stays in their own town; the camera flies between them |
-| 2.15 | Six guns on the street, food that heals, stamina, Settings tabs |
-| 2.16 | Car radio, engine and body damage, windshield ejection, save slots, tutorial, grass, forests and freeways, Blaine to Whistler, walkers who run and film, planes, smooth 5K full screen |
-| 2.17 | Solid cars on foot, no freeze on mission pickups, Play now in the browser |
-| 3.0 | A living city: day and night, rain, traffic lights, 8 walker looks, awnings and balconies, highway lights and signs |
-| 5.0 | The story: 15 missions for three heroes, mission givers on the phone, foot chases, boats, the SkyTrain race, Dad drives the finale. Also 4.0's money and shops: gun store, armour, respray, robberies, clothes, safehouses |
-| 6.0, about Jan 2027 | A city that notices: walkers who film you and call it in, street events, talk radio about you |
-| 10.0, about May 2027 | Ship it: Steam, controllers, a trailer |
-
-The full plan to 10.0 is in the [roadmap](roadmap.md); every release is in the [changelog](CHANGELOG.md).
+Every version, shipped and planned, with dates: see the [roadmap](roadmap.md#timeline). Every release is in the [changelog](CHANGELOG.md).
 
 ## Build
 The native game runs on Godot: `Godot --path godot`, or `sh tools/godot_app.sh` for the app. Benchmarks and the Unreal plan are in [How it works](docs/tech/architecture.md).

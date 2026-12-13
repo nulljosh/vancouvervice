@@ -36,36 +36,66 @@ Still missing, slotted into the majors below:
 - 9.0: car tuning at the respray (paint, wheels, neon), not just colour and armour.
 - 10.0: a bank heist with guards, a cashier, a vault and a getaway.
 
-### Timeline
-Dates assume the loop keeps its current pace (5.0 went from 3 missions to 15 in four days). One theme per major. A major ships when a player would notice the leap in the first ten minutes.
+## Timeline
+Every version, shipped and planned, with a date. Dates after today (2026-12-12) assume the loop keeps its pace: 5.0 went from 3 missions to 15 in four days. One theme per major, and a major ships when a player would notice the leap in the first ten minutes. Point releases (5.1, 5.2) ship whenever a batch of fixes is green. Every release is in the [changelog](CHANGELOG.md).
 
-| Version | Target | Theme | Closes these rows |
+### Shipped
+| Version | Shipped | What it added |
+|---|---|---|
+| 0.1 to 0.4 | 2026 | A top-down Vancouver in one Swift file, then first person, third person, guns and Victoria |
+| 1.0 to 1.9 | 2026 | Weapons, car damage, radio, saves, first story missions, weather, three heroes, Kits Beach |
+| 1.10 to 1.19 | 2026 | Real downtown streets from OpenStreetMap, 2,609 real places to walk into, traffic and cop chases |
+| 1.20 to 1.24 | 2026 | A mixed crowd, hero switching, native apps on every platform, renamed Vancouver Vice |
+| 1.25 to 1.26 | Sep 22, 2026 | SkyTrain on the real map, the Langley map, the Stanley Park geese |
+| 2.0 | Nov 2, 2026 | The Godot game: free roam across the Lower Mainland, six guns, Dad playable, the Apple Store heist |
+| 2.1 to 2.11 | Dec 9, 2026 | Cash, health, clouds, trees, crashes that crumple, bullet holes, a run of fixes |
+| 2.12 | Dec 9, 2026 | Original score that builds with the stars, a death screen, the zoomable map |
+| 2.13 | Dec 9, 2026 | The whole Lower Mainland: 20 towns joined by Highway 1 |
+| 2.14 | Dec 9, 2026 | Each hero stays in their own town; the camera flies between them |
+| 2.15 to 2.16 | Dec 9, 2026 | Guns on the street, food, stamina, car radio, engine damage, save slots, tutorial, Blaine to Whistler |
+| 2.17 | Dec 10, 2026 | Solid cars on foot, no freeze on mission pickups, Play now in the browser |
+| 3.0 | Dec 10, 2026 | A living city: day and night, rain, traffic lights, 8 walker looks, highway lights and signs |
+| 4.0 | Folded into 5.0 | Money and shops: gun store, armour, respray, robberies, clothes, safehouses |
+| 5.0 | Dec 12, 2026 | The story: 15 missions for three heroes, foot chases, boats, the SkyTrain race, Dad drives the finale; a signed, notarized Mac DMG |
+
+### Planned to 10.0
+| Version | ETA | Theme | What ships |
 |---|---|---|---|
-| 5.0 | Shipped Dec 12, 2026 | The story | Story to D+ |
-| 6.0 | Jan 2027 | A city that notices | People react, a world that runs itself, media (talk radio and phone feed) |
-| 7.0 | Feb 2027 | Night and rain | Light and weather, characters (faces on calls, hair) |
-| 8.0 | Mar 2027 | Fights and chases | Combat and police, driving feel |
-| 9.0 | Apr 2027 | Crowds and cars | Crowds to 60+ with idle scenes, 8+ car models |
-| 10.0 | May 2027 | Heists, then ship it | Story to C, Steam page, controller, the A+ trailer |
-| 11 to 20 | 2027 | Every screen, done right | The GTA VI test passes in downtown Vancouver on desktop |
+| 5.1 | Dec 2026 | Getting around | GPS to any town (T on the big map), bumpers and bonnets that fly off, brass from every shot, smooth driving at any frame rate |
+| 5.2 | Dec 2026 | Faster | City building in C++ (vvcore) for quicker loads, a lighter download, a map of the whole region |
+| 6.0 | Jan 2027 | A city that notices | Walkers who film you and call it in, street events, talk radio about you, a phone with texts, a camera and a social feed that posts your crashes, voiced lines |
+| 7.0 | Feb 2027 | Night and rain | Wet streets that reflect, storms, wind in the trees, faces that blink and talk on calls, hair |
+| 8.0 | Mar 2027 | Fights and chases | Melee (bat, fists, takedowns), cover, a weapon wheel, helicopters and SWAT, reload animations per gun, cars that die with their engine |
+| 9.0 | Apr 2027 | Crowds and cars | 60+ walkers with idle scenes, a dog that follows you, animals in the parks, a club with dancers, 8+ car models, tuning (paint, wheels, neon) |
+| 10.0 | May 2027 | Heists, then ship it | A bank heist with guards, a vault and a getaway; story to C; Steam page; controllers; the A+ trailer |
 
-## Releases to 10.0
-3.0 shipped Dec 10, 2026 (a living city). 4.0 (money and shops) and 5.0 (the story) are on main; see the timeline above for 6.0 to 10.0, reordered on 2026-12-12 around the GTA VI gaps.
+### 11 to 20: every screen, done right (2027)
+| Version | ETA | What ships |
+|---|---|---|
+| 11 | Jun 2027 | iPhone and iPad on the App Store |
+| 12 | Jul 2027 | Android on Google Play |
+| 13 | Aug 2027 | The full game in any browser, not a lighter web build |
+| 14 | Aug 2027 | Controllers everywhere, with rebinding |
+| 15 | Sep 2027 | Cloud saves that follow you between phone and computer |
+| 16 | Oct 2027 | Steam Deck verified |
+| 17 | Oct 2027 | Apple TV |
+| 18 | Nov 2027 | Accessibility: subtitles, colour-blind modes, one-hand controls |
+| 19 | Nov 2027 | 60 fps on a five-year-old phone |
+| 20 | Dec 2027 | The GTA VI test passes in downtown Vancouver on desktop |
 
-## 11 to 100
-Ten versions per era. Each era starts once the one before it is solid, and the next era's first items join "Next" only when the current era is two versions from done.
+### 21 to 100
+One version about every five weeks, ten a year. Each era starts once the one before it is solid, and its first items join "Next" only when the current era is two versions from done.
 
-| Versions | Target | Era | What it means |
+| Versions | ETA, version by version | Era | What it means |
 |---|---|---|---|
-| 11 to 20 | 2027 | Every screen, done right | App Store and Google Play releases, the full game in any browser, controllers, cloud saves that follow you between phone and computer, Steam Deck and Apple TV |
-| 21 to 30 | 2028 | All of BC | Vancouver Island (Victoria, Nanaimo, Tofino), the Sea-to-Sky and Whistler in full, the Fraser Valley, the Okanagan, BC Ferries you ride, real terrain everywhere |
-| 31 to 40 | 2029 | A city that lives | Walkers with homes, jobs and schedules, a full week cycle, seasons with snow on the mountains, Canucks game nights, the PNE, fireworks at English Bay |
-| 41 to 50 | 2030 | A life in the city | Rent and property, businesses you own and run, side careers (cab, delivery, landscaping), a phone with apps, friends and rivals who remember you |
-| 51 to 60 | 2031 | The online city | A persistent shared Lower Mainland, crews, player businesses, live events, moderation that works |
-| 61 to 70 | 2032 | Make your own | Mission editor, mods, photo mode and a replay editor, community missions in the game |
-| 71 to 80 | 2033 | Any city on Earth | The map pipeline works for any place: pick a city and the game builds its streets, buildings, landmarks and radio from open data |
-| 81 to 90 | 2034 | Looks real | Real lighting where the hardware allows, scanned characters, crowds in the thousands, weather you can feel |
-| 91 to 100 | 2035 to 2036 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
+| 21 to 30 | 21 Jan, 22 Feb, 23 Mar, 24 Apr, 25 Jun, 26 Jul, 27 Aug, 28 Sep, 29 Nov, 30 Dec 2028 | All of BC | Vancouver Island (Victoria, Nanaimo, Tofino), the Sea-to-Sky and Whistler in full, the Fraser Valley, the Okanagan, BC Ferries you ride, real terrain everywhere |
+| 31 to 40 | 31 Jan, 32 Feb, 33 Mar, 34 Apr, 35 Jun, 36 Jul, 37 Aug, 38 Sep, 39 Nov, 40 Dec 2029 | A city that lives | Walkers with homes, jobs and schedules, a full week cycle, seasons with snow on the mountains, Canucks game nights, the PNE, fireworks at English Bay |
+| 41 to 50 | 41 Jan, 42 Feb, 43 Mar, 44 Apr, 45 Jun, 46 Jul, 47 Aug, 48 Sep, 49 Nov, 50 Dec 2030 | A life in the city | Rent and property, businesses you own and run, side careers (cab, delivery, landscaping), a phone with apps, friends and rivals who remember you |
+| 51 to 60 | 51 Jan, 52 Feb, 53 Mar, 54 Apr, 55 Jun, 56 Jul, 57 Aug, 58 Sep, 59 Nov, 60 Dec 2031 | The online city | A persistent shared Lower Mainland, crews, player businesses, live events, moderation that works |
+| 61 to 70 | 61 Jan, 62 Feb, 63 Mar, 64 Apr, 65 Jun, 66 Jul, 67 Aug, 68 Sep, 69 Nov, 70 Dec 2032 | Make your own | Mission editor, mods, photo mode and a replay editor, community missions in the game |
+| 71 to 80 | 71 Jan, 72 Feb, 73 Mar, 74 Apr, 75 Jun, 76 Jul, 77 Aug, 78 Sep, 79 Nov, 80 Dec 2033 | Any city on Earth | The map pipeline works for any place: pick a city and the game builds its streets, buildings, landmarks and radio from open data |
+| 81 to 90 | 81 Jan, 82 Feb, 83 Mar, 84 Apr, 85 Jun, 86 Jul, 87 Aug, 88 Sep, 89 Nov, 90 Dec 2034 | Looks real | Real lighting where the hardware allows, scanned characters, crowds in the thousands, weather you can feel |
+| 91 to 100 | 91 Feb, 92 May, 93 Jul, 94 Oct, 95 Dec 2035; 96 Mar, 97 May, 98 Aug, 99 Oct, 100 Dec 2036 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
 
 ## Next, in order (the loop takes the top item)
 Now (2026-12-12): a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
