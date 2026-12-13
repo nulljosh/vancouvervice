@@ -128,10 +128,15 @@ func here() -> Vector2: return Vector2(hero().global_position.x, hero().global_p
 func street_dir(p: Vector2) -> Vector2:
 	return city.drive_dir(p)
 
+## Runs 8 times a second and spawns at most one walker and one car per run (5.1). It used to run once a second and
+## fill every free slot at once: at driving speed that was a dozen GLB instances in one frame, a 100 to 360 ms hitch
+## every second on the 8 GB iMac. QA calls it with dt 1.0 and still gets a full second's worth.
+var pop_acc := 0.0
 func _populate(dt: float) -> void:
-	spawn_t -= dt
+	spawn_t -= dt; pop_acc += dt
 	if spawn_t > 0.0: return
-	spawn_t = 1.0
+	spawn_t = 0.125
+	var el := pop_acc; pop_acc = 0.0; var budget := maxi(1, int(el * 8.0)); var ped_n := 0; var car_n := 0
 	var me := here()
 	for p in peds.duplicate():
 		if p.node.global_position.distance_to(hero().global_position) > 110.0 and p.get("role", "") == "": p.node.queue_free(); peds.erase(p)
@@ -145,25 +150,25 @@ func _populate(dt: float) -> void:
 		if c == car or c == mission.get("car") or c.get_meta("keep", false) or not c.get_meta("tow", false): continue
 		var cp := Vector2(c.global_position.x, c.global_position.z)
 		if cp.distance_to(c.get_meta("tow_at", Vector2.INF)) > 0.5: c.set_meta("tow_at", cp); c.set_meta("tow_t", 0.0); continue
-		var tt: float = float(c.get_meta("tow_t", 0.0)) + 1.0; c.set_meta("tow_t", tt)
+		var tt: float = float(c.get_meta("tow_t", 0.0)) + el; c.set_meta("tow_t", tt)
 		if city.road_dist(cp, 3.0) > 2.6: continue
 		var in_shot: bool = cam != null and cam.is_position_in_frustum(c.global_position)
 		if tt > 120.0 or tt > 20.0 and not in_shot: c.queue_free(); cars.erase(c); towed += 1
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	for q in near:
-		if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
+		if peds.size() >= MAX_PEDS or ped_n >= budget or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
 		if q.distance_to(me) < 15.0: continue
 		var s: Vector2 = preload("res://scripts/player.gd").curb(city, q)
-		if s != q: add_ped(s)
+		if s != q: add_ped(s); ped_n += 1
 	var far: Array = city.road_points_near(me, 120.0); far.shuffle()
 	for q in far:
-		if cars.size() >= MAX_CARS: break
+		if cars.size() >= MAX_CARS or car_n >= budget: break
 		if q.distance_to(me) < 8.0: continue
 		var ok := true
 		for c in cars: if Vector2(c.global_position.x, c.global_position.z).distance_to(q) < 12.0: ok = false
 		if ok:
 			var roll := randf(); var kind := "taxi" if roll < 0.1 else ("van" if roll < 0.24 else "sedan")
-			var pc := add_car(q, street_dir(q), kind)
+			var pc := add_car(q, street_dir(q), kind); car_n += 1
 			if kind == "sedan": paint(pc, Color(traffic.PAINT[randi() % traffic.PAINT.size()]))
 
 func paint(n: Node3D, col: Color) -> void:
