@@ -2,12 +2,11 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
-## Unreleased
-Fix: no more black disc on explosions. Charring a wreck pushed its paint's metallic below 0 and roughness past 1, the lighting returned NaN, and the glow spread it into a black disc (and sometimes a black screen up close). Both stay in range now. The smoke rework that shipped in 5.0.0 for the same glitch was the wrong cause; it stays, as a softer plume.
-
 ## 5.0.0: The story
 Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.
 
+Fix: no more black disc on explosions. Charring a wreck pushed its paint's metallic below 0 and roughness past 1, the lighting returned NaN, and the glow spread it into a black disc (and sometimes a black screen up close). Both stay in range now. Wreck smoke also fades in and swells as it rises.
+Fix: the browser test suite runs in 11 minutes, not 22. Under test the old browser game ticks every frame and draws every sixth; drawing every frame on the software renderer was starving the test timers.
 Rainy Day's finale ride: Joshua climbs into Dad's van at Waterfront and rides shotgun to the marina while Dad drives. Pierce's vests line the route; Dad pulls up beside each one until it's down, waits behind traffic and won't let you out until you're there.
 Fix: no more see-through walkers. The jacket, hoodie and bomber walkers are thin shells with no body underneath, and the recolour shader only drew the front of each face, so from some angles their torso vanished. It draws both sides now.
 Fix: trees load faster. The far crowns copied the near crowns back off the GPU for every chunk; now each tree is written to both, and the 520 engine errors every QA run printed are gone. Any engine error now fails the web build.
