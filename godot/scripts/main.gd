@@ -70,6 +70,9 @@ func _ready() -> void:
 	demo = "--demo" in args
 	var f := FileAccess.get_file_as_string(CFG)
 	if f != "": settings.merge(JSON.parse_string(f), true)
+	var desktop: bool = not (OS.has_feature("web") or OS.has_feature("mobile"))
+	if desktop: fs_default(settings)
+	if desktop and qa == "": desktop_scale(get_tree().root)
 	_sky()
 	ui = preload("res://scripts/ui.gd").new(); ui.main = self; add_child(ui)
 	var TouchUI := preload("res://scripts/touch.gd")
@@ -429,7 +432,7 @@ func set_setting(k: String, v, store := true) -> void:
 		"cam": if player: player.arm_len = v
 		"view": city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
 		"shadows": sun.shadow_enabled = v
-		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if v or "--fullscreen" in OS.get_cmdline_args() else (DisplayServer.WINDOW_MODE_WINDOWED if qa != "" else DisplayServer.WINDOW_MODE_MAXIMIZED))  # windowed means a big window
+		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if (v and qa == "") or "--fullscreen" in OS.get_cmdline_args() else (DisplayServer.WINDOW_MODE_WINDOWED if qa != "" else DisplayServer.WINDOW_MODE_MAXIMIZED))  # windowed means a big window
 		"quality":  # only when picked in the menu: at launch the saved scale, AA, view and shadows win
 			if store:
 				for qk in QUALITY[int(v)]: set_setting(qk, QUALITY[int(v)][qk], true)
@@ -658,6 +661,11 @@ func _qa(dt: float) -> void:
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0):
 		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
+		var byl: Array = ui.find_children("*", "Label", true, false).filter(func(l): return l.text == "A  JAYBULB  GAME")
+		var bigb: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.get_theme_font_size("font_size") >= 28)
+		var fs := {"fullscreen": false}; fs_default(fs); var fs_off := {"fullscreen": false, "fs2": true}; fs_default(fs_off)
+		var sw := Window.new(); desktop_scale(sw); var scaled: bool = sw.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and sw.content_scale_size == Vector2i(1280, 720); sw.free()
+		check.call(byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20 and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
 		var tb: Control = ui._tip_bar(64.0, true); var tl: Label = tb.get_meta("tip"); var kk: float = ui._k()
 		check.call(tl.get_theme_font_size("font_size") == int(17 * kk) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
 	if at.call(8.0):
@@ -1602,6 +1610,15 @@ func _pick_area() -> void:
 ## Phone browsers (iPhone/Android Safari, Chrome) get the small towns and the low preset: the full downtown loses the WebGL context mid-load.
 const PHONE_HEAVY := ["downtown", "corridor"]
 static var _phone := -1
+## 5.1: the game opens true full screen once for everyone (Settings > Graphics > Full screen turns it off and that sticks).
+static func fs_default(s: Dictionary) -> void:
+	if not s.has("fs2"): s["fs2"] = true; s["fullscreen"] = true
+
+## 5.1: menus and the HUD were laid out in raw pixels, so on a full-screen 5K iMac the title list and "A JAYBULB GAME" were
+## specks. Every canvas item now scales from a 1280x720 base (the 3D view still renders at the screen's own resolution).
+static func desktop_scale(w: Window) -> void:
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS; w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; w.content_scale_size = Vector2i(1280, 720)
+
 static func phone_web() -> bool:
 	if _phone < 0: _phone = 1 if OS.has_feature("web_ios") or OS.has_feature("web_android") or ipad_web() else 0
 	return _phone == 1
