@@ -1852,9 +1852,11 @@ func _demo(dt: float) -> void:
 	if "--portrait" in OS.get_cmdline_user_args() and demo_t >= 0.0:  # the landing's crew cards: once the demo has set him up (below), the hero stands on the street, turned three-quarters to the camera, no HUD
 		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
 		if ph.model: ph.model.rotation.y = ph.yaw + ph.turn + 0.45; ph._play("idle")
-		ui.hud.visible = false; map.visible = false; action.banner_t = 0.0
+		ui.hud.visible = false; map.visible = false; settings.minimap = false; action.banner_t = 0.0
+		var pcam: Camera3D = ph.arm.get_child(0)
+		if not pcam.current: pcam.current = true; switching = false  # the hero switch leaves the fly-in camera up: the close shot is the player's own
 		if qa_t > 12.0:
-			check.call(ph.visible and not ui.hud.visible and not action.car, "portrait of %s, on foot, facing the camera" % who)
+			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current, "portrait of %s, on foot, close, facing the camera" % who)
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
