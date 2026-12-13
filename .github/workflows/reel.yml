@@ -40,6 +40,7 @@ jobs:
               - { name: 19-expo-line, args: "--demo --as Joshua --mission expo_line --hour 16" }
               - { name: 20-false-creek, args: "--demo --as Joshua --mission false_creek --hour 15" }
               - { name: 21-door-hangers, args: "--demo --as Ben --mission door_hangers --hour 11" }  # Ben runs down a growth hacker in the West End
+              - { name: 22-drive-to-brookswood, args: "--demo --as Joshua --drive-to brookswood --hour 15", fps: 10, speed: 8, timeout: 240 }  # coast to the valley: downtown, Highway 1, every handoff, into Brookswood; filmed at 10 fps, played 8x
               - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
           CLIPS
           python3 - <<'PY'
@@ -61,7 +62,7 @@ jobs:
   clip:
     needs: plan
     runs-on: macos-15
-    timeout-minutes: 75  # contended macOS runners ran 6 and 7 past 30 min on 2026-12-11
+    timeout-minutes: ${{ matrix.timeout || 75 }}  # contended macOS runners ran 6 and 7 past 30 min on 2026-12-11; the long drive gets 4 h
     strategy:
       fail-fast: false
       max-parallel: 3
@@ -80,9 +81,12 @@ jobs:
         run: |
           G=../Godot.app/Contents/MacOS/Godot; mkdir -p ../out
           $G --headless --import . > /dev/null 2>&1 || true
-          $G ${{ matrix.engine }} --path . --resolution 1280x720 --fixed-fps 30 --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
+          $G ${{ matrix.engine }} --path . --resolution 1280x720 --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
           cd ../out
-          ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4 && rm -f ${{ matrix.name }}.avi
+          SP=${{ matrix.speed || 1 }}
+          if [ "$SP" = 1 ]; then ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4
+          else ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -vf "setpts=PTS/$SP,fps=30" -an -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -movflags +faststart ${{ matrix.name }}.mp4; fi  # a time-lapse: no audio
+          rm -f ${{ matrix.name }}.avi
           { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(PASS|FAIL)|QA ALL|QA FAILED|BENCH|SCRIPT ERROR|SHADER ERROR|boot ' ${{ matrix.name }}.log | head -150; echo '```'; } >> $GITHUB_STEP_SUMMARY
           grep -E '^FAIL|SCRIPT ERROR|SHADER ERROR' ${{ matrix.name }}.log || true
       - uses: actions/upload-artifact@v4
