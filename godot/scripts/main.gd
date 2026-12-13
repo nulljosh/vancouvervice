@@ -2018,10 +2018,16 @@ func _demo(dt: float) -> void:
 			var fa: Vector2 = get_meta("foot_aim"); tgt = Vector3(fa.x, to.y, fa.y)
 		elif has_meta("foot_aim"): remove_meta("foot_aim")
 		# wedged 3 s on something the map doesn't know (a bench, a tree, a hedge): step out onto the street, a snap-back like the car's
-		if me0.distance_to(to0) <= 6.0: set_meta("fprog_t", 0.0)
+		var near: bool = me0.distance_to(to0) <= 6.0
+		if near and str(A.step().get("type", "")) in ["kill", "chase", "hold"]: set_meta("fprog_t", 0.0)  # fighting by the target: standing still is the point
 		elif not has_meta("fprog_at") or me0.distance_to(get_meta("fprog_at")) > 1.5: set_meta("fprog_at", me0); set_meta("fprog_t", 0.0)
 		set_meta("fprog_t", get_meta("fprog_t", 0.0) + dt)
-		if get_meta("fprog_t") > 3.0:
+		if get_meta("fprog_t") > 3.0 and near:  # wedged beside the goal (a wreck between him and the MacBook): round to a free spot next to it
+			for k in 8:
+				var q2: Vector2 = to0 + Vector2.from_angle(k * TAU / 8.0) * 1.2
+				if A.hero_fits(Vector3(q2.x, player.global_position.y, q2.y)): player.global_position = Vector3(q2.x, player.global_position.y, q2.y); break
+			set_meta("unstick", get_meta("unstick", 0) + 1); bench_add("unstick"); set_meta("fprog_t", 0.0); print("demo unstick beside the goal at ", me0.round())
+		elif get_meta("fprog_t") > 3.0:
 			var fp2: PackedVector2Array = map.astar.get_point_path(map.nearest(me0), map.nearest(to0))
 			for q in fp2:
 				if q.distance_to(me0) > 3.0 and A.hero_fits(Vector3(q.x, player.global_position.y, q.y)):
