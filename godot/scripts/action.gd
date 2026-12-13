@@ -937,6 +937,13 @@ func blown(n: Node3D, at: Vector3) -> void:
 
 # --- police --------------------------------------------------------------------------------
 
+## Can a cruiser at `a` see the hero at `b`? No building footprint on the line between them (sampled every 4 m).
+func sees(a: Vector3, b: Vector3) -> bool:
+	var p := Vector2(a.x, a.z); var q := Vector2(b.x, b.z); var n := int(p.distance_to(q) / 4.0)
+	for i in range(1, n):
+		if city.blocked(p.lerp(q, float(i) / float(n))): return false
+	return true
+
 ## Two stars and up, VPD cruisers come for you: lights, siren, and they stay on your bumper until the stars fade.
 func _police(dt: float) -> void:
 	var want := 0 if wanted < 2 else mini(wanted, 4)   # 2 stars: 2 cruisers, up to 4 at 4 and 5
@@ -953,7 +960,7 @@ func _police(dt: float) -> void:
 		var n: Node3D = c.node; c.t += dt; c.gun_t = float(c.get("gun_t", 2.0)) - dt
 		var dd := tgt - n.global_position; dd.y = 0.0
 		if dd.length() > 170.0: cops.erase(c); n.queue_free(); cop_t = 8.0; continue  # it lost you
-		if dd.length() < 55.0: near = true
+		if dd.length() < 20.0 or dd.length() < 55.0 and sees(n.global_position, tgt): near = true  # out of sight round a building, the stars count down
 		if wanted >= 3 and dd.length() < 28.0 and c.gun_t <= 0.0: c.gun_t = randf_range(1.4, 2.2); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
 		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
@@ -975,7 +982,7 @@ func _police(dt: float) -> void:
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
 	book_t = book_t + dt if held else 0.0
 	if book_t >= 3.0: booked()
-	# stars only fade while no cruiser is close: get away and they count down, 20 s a star
+	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star
 	searching = wanted > 0 and not near
 	if wanted > 0:
 		wanted_t = wanted_t + dt if searching else 0.0

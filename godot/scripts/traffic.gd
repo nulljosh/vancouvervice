@@ -100,7 +100,7 @@ func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
 	var mc = action.mission.get("car")
 	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false, false, "mission car")
 	for n in action.cars:  # parked and abandoned cars, the hero's included
-		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false, false, "parked %s at %s rot %.2f" % [n.get_meta("kind", "?"), Vector2(n.global_position.x, n.global_position.z).round(), n.rotation.y])
+		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false, false, "parked")
 	check.call(action.here(), 2.0, true, false, "hero")
 	return res
 
