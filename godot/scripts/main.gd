@@ -1490,24 +1490,30 @@ func _qa_police(check: Callable) -> void:
 	A.wanted = 1; A.wanted_t = 0.0; A.cop_t = 0.0
 	for k in 44: A._police(0.5)
 	check.call(A.wanted == 0, "with nobody chasing, a star fades in 20 s")
-	# line of sight: a cruiser behind a building lets the stars count down, one in plain view holds them
-	var hero3: Vector3 = player.global_position; var hid := Vector2.INF; var vis := Vector2.INF
-	for rr in [25.0, 35.0, 45.0, 54.0]:
-		for k in 48:
-			var q: Vector2 = Vector2(hero3.x, hero3.z) + Vector2.from_angle(k * TAU / 48.0) * rr
-			if A.city.blocked(q): continue
-			var seen: bool = A.sees(Vector3(q.x, 0.0, q.y), hero3)
-			if seen and vis == Vector2.INF: vis = q
-			if not seen and hid == Vector2.INF: hid = q
+	# line of sight: a cruiser behind a building lets the stars count down, one in plain view holds them. Where the
+	# steps above leave the hero varies (open ground some runs), so test from the first nearby road spot that has both.
+	var home3: Vector3 = player.global_position; var hid := Vector2.INF; var vis := Vector2.INF; var spot := Vector2.INF
+	var road_spots: Array = A.city.road_points_near(Vector2(home3.x, home3.z), 400.0)
+	for sp in road_spots.slice(0, 60):
+		var at2: Vector2 = sp; hid = Vector2.INF; vis = Vector2.INF
+		for rr in [25.0, 35.0, 45.0, 54.0]:
+			for k in 24:
+				var q: Vector2 = at2 + Vector2.from_angle(k * TAU / 24.0) * rr
+				if A.city.blocked(q): continue
+				var in_view: bool = A.sees(Vector3(q.x, 0.0, q.y), Vector3(at2.x, 0.0, at2.y))
+				if in_view and vis == Vector2.INF: vis = q
+				if not in_view and hid == Vector2.INF: hid = q
+		if hid != Vector2.INF and vis != Vector2.INF: spot = at2; break
 	var los := []
-	if hid != Vector2.INF and vis != Vector2.INF:
+	if spot != Vector2.INF:
+		player.global_position = Vector3(spot.x, home3.y, spot.y)
 		A.wanted = 2; A.cop_t = 99.0; A.cops.append(A._cruiser(hid))
 		for q in [hid, vis]:
 			var kc: Dictionary = A.cops[0]; kc.node.global_position = Vector3(q.x, 0.0, q.y); kc.v = 0.0
 			A._police(0.05); los.append(A.searching)
 		for c in A.cops: c.node.queue_free()
-		A.cops.clear()
-	check.call(los == [true, false], "a cruiser round a building can't see you: the stars count down; in plain view they hold (%s)" % str(los))
+		A.cops.clear(); player.global_position = home3
+	check.call(los == [true, false], "a cruiser round a building can't see you: the stars count down; in plain view they hold (%s, %d road spots)" % [str(los), road_spots.size()])
 	A.wanted = 0; health = 100.0
 
 # --- the Lower Mainland: one map per area, handed off at the edges ---------------------------------------
