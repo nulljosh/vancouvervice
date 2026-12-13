@@ -1849,12 +1849,12 @@ func _demo(dt: float) -> void:
 	var check := func(ok: bool, what: String):
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
-	if "--portrait" in OS.get_cmdline_user_args():  # the landing's crew cards: the hero stands on the street, turned three-quarters to the camera, no HUD, 8 s
+	if "--portrait" in OS.get_cmdline_user_args() and demo_t >= 0.0:  # the landing's crew cards: once the demo has set him up (below), the hero stands on the street, turned three-quarters to the camera, no HUD
 		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
 		if ph.model: ph.model.rotation.y = ph.yaw + ph.turn + 0.45; ph._play("idle")
 		ui.hud.visible = false; map.visible = false; action.banner_t = 0.0
-		if qa_t > 8.0:
-			check.call(ph.visible and not ui.hud.visible, "portrait of %s, facing the camera" % who)
+		if qa_t > 12.0:
+			check.call(ph.visible and not ui.hud.visible and not action.car, "portrait of %s, on foot, facing the camera" % who)
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
@@ -1867,6 +1867,7 @@ func _demo(dt: float) -> void:
 		var as_who := "Brian"; var ai := OS.get_cmdline_user_args().find("--as")
 		if ai >= 0: as_who = OS.get_cmdline_user_args()[ai + 1]
 		new_game(); _become(as_who); demo_t = 0.0; mark("start_" + as_who)
+		if "--portrait" in OS.get_cmdline_user_args(): action.end_mission(); print("demo portrait of ", who); return  # no mission: he just stands for the camera
 		if "--moves" in OS.get_cmdline_user_args(): action.end_mission(); set_meta("moves", 0); print("demo moves"); return
 		if "--drive-to" in OS.get_cmdline_user_args():  # the long drive: straight into a car, no mission
 			action.end_mission(); var me0: Vector2 = action.here(); var d0: Vector2 = action.street_dir(me0)
