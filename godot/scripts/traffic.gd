@@ -71,7 +71,7 @@ func spawn(at_id: int) -> Dictionary:
 	var c := {"node": n, "a": at_id, "b": b, "c": -1, "t": 0.0, "v": 0.0, "cruise": randf_range(9.0, 13.0), "h": 0.0, "wait": -9.0, "blocked_t": 0.0, "honk_t": 0.0, "moved": 0.0}
 	c.c = _next(c.a, c.b)
 	var p := rail(c); var d := _dir(c)
-	c.h = atan2(-d.x, -d.y); n.global_position = Vector3(p.x, 0.0, p.y); n.rotation.y = c.h
+	c.h = atan2(-d.x, -d.y); n.global_position = Vector3(p.x, 0.0, p.y); n.rotation.y = c.h; action.smooth(n)
 	cars.append(c)
 	return c
 

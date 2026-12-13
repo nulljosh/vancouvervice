@@ -55,6 +55,7 @@ var demo := false   # --demo: the QA run plays Dad's mission start to finish (fo
 var demo_t := -1.0
 
 func _ready() -> void:
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (physics interpolation is on: the hero, the cars and the cruisers opt in, action.smooth(); everything moved per frame stays as it is)
 	DisplayServer.window_set_title("Vancouver Vice")
 	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "" and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)  # recording QA: keep the window out of sight
@@ -1022,6 +1023,9 @@ func _qa_shops(check: Callable) -> void:
 	for m in c.find_children("*", "MeshInstance3D", true, false): fixed = fixed and not m.has_meta("orig")
 	check.call(dented and fixed and c.has_meta("paint"), "the respray: dents out, smoke gone, new paint (%s), no stars, -$100" % c.get_meta("paint", "?"))
 	A.cars.erase(c); c.queue_free()
+	S.drop(A.here() + Vector2(40, 0), 60); var cd: Node3D = S.drops[-1].node
+	check.call(cd.find_children("*", "Label3D", true, false).is_empty() and cd.find_children("*", "MeshInstance3D", true, false).size() >= 4 and cd.position.y < 0.1, "a body drops bundles of bills on the ground, not a floating $ (%d meshes)" % cd.find_children("*", "MeshInstance3D", true, false).size())
+	cd.queue_free(); S.drops.pop_back()
 	cash = 0; S.drop(A.here() + Vector2(0.3, 0), 25); S._process(0.05)
 	check.call(cash == 25 and S.drops.is_empty(), "walk over a body's cash and it's yours ($%d)" % cash)
 	check.call(S.stores.size() >= 3, "corner stores to hold up: %d" % S.stores.size())
@@ -1271,6 +1275,12 @@ func _qa_damage(check: Callable) -> void:
 	A.auto.erase("throttle"); A.auto.erase("steer")
 	check.call(D.hp(b) < 100.0 and D.hp(a) < hp_a and b.global_position.distance_to(b0) > 2.0, "a 20 m/s crash: both cars crumple (hp %.0f and %.0f), the other one slides %.0f m" % [D.hp(a), D.hp(b), b.global_position.distance_to(b0)])
 	A.car = null; A.car_v = 0.0
+	var tcs: Array = A.traffic.cars.filter(func(t): return is_instance_valid(t.node))
+	var smooth_ok: bool = ProjectSettings.get_setting("physics/common/physics_interpolation", false) and player.is_physics_interpolated() and not player.cam_pivot.is_physics_interpolated() and a.is_physics_interpolated() and (tcs.is_empty() or tcs[0].node.is_physics_interpolated())
+	var was_driving: bool = player.driving; player.driving = true; player.drive_car = a; player.drive_v = 20.0; player.drive_st = 0.0; player.look_t = 2.0; player.cine_t = 0.0
+	player.yaw = a.rotation.y + 1.0; for k in 30: player._process(1.0 / 60.0)
+	var off: float = absf(angle_difference(player.yaw, a.rotation.y)); player.driving = was_driving; player.drive_car = null
+	check.call(smooth_ok and off < 0.6, "driving is smooth: hero, cars and cruisers are drawn between physics ticks, the camera moves per frame and swings in behind the car (%.2f rad off after 0.5 s)" % off)
 	# 5. keep hurting it: smoke, fire, then it blows up and stays a wreck nobody can drive
 	D.hit(b, b.global_position + Vector3(0, 0.8, 0), Vector3.DOWN, 90.0)
 	var lit: bool = b in D.burning and b.has_meta("fire")

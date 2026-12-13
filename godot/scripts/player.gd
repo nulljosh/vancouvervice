@@ -45,6 +45,9 @@ func fling(v: Vector3) -> void:
 	velocity = v; fling_t = 2.2; floor_snap_length = 0.0
 var aimer: SkeletonModifier3D  # arms up while shooting or aiming (aim.gd)
 var speed_kick := 0.0       # extra field of view at speed, set by the car
+var drive_car: Node3D       # the car he drives: the chase camera swings in behind it every frame (action._drive sets these)
+var drive_st := 0.0
+var drive_v := 0.0
 var turn := 0.0
 var feet: Array[int] = []   # foot/toe bones, for planting the soles on the ground
 var sole := 0.0             # bind-pose height of the lowest foot bone above the mesh's lowest point
@@ -79,7 +82,8 @@ func _ready() -> void:
 	cs.shape = cap; cs.position.y = 0.9; add_child(cs)
 	collision_mask = 3  # layer 1 the world, layer 2 car boxes (action.solid): he bumps into cars, never through
 	floor_snap_length = 0.3; floor_max_angle = deg_to_rad(50)
-	cam_pivot = Node3D.new(); cam_pivot.top_level = true; add_child(cam_pivot)
+	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON  # he moves on the physics tick: drawn between ticks so he glides at any frame rate
+	cam_pivot = Node3D.new(); cam_pivot.top_level = true; add_child(cam_pivot); cam_pivot.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # the camera moves per frame
 	arm = SpringArm3D.new(); arm.spring_length = ARM; arm.margin = 0.2
 	var probe := SphereShape3D.new(); probe.radius = 0.25; arm.shape = probe  # a ball, not a ray: the near plane never pokes through walls
 	arm.add_excluded_object(get_rid()); cam_pivot.add_child(arm)
@@ -329,7 +333,9 @@ func _physics_process(dt: float) -> void:
 
 func _process(dt: float) -> void:
 	if model and is_on_floor(): _ground_feet(minf(1.0, 12.0 * dt))
-	var target := global_position + Vector3(0, 1.6, 0)
+	var at := get_global_transform_interpolated().origin  # where he's drawn this frame, not the last physics tick: a car at 26 m/s moves 43 cm a tick, and chasing those steps shook the camera
+	if at.distance_to(global_position) > 6.0: at = global_position; reset_physics_interpolation()  # a teleport: no smear
+	var target := at + Vector3(0, 1.6, 0)
 	var p := cam_pivot.global_position
 	# snappy sideways, softer vertically so jumps and curbs don't jolt the view
 	p = Vector3(lerpf(p.x, target.x, minf(1.0, 16.0 * dt)), lerpf(p.y, target.y, minf(1.0, 8.0 * dt)), lerpf(p.z, target.z, minf(1.0, 16.0 * dt)))
@@ -350,6 +356,10 @@ func _process(dt: float) -> void:
 	arm.position.x = lerpf(arm.position.x, 0.6 if aiming else 0.0, minf(1.0, 10.0 * dt))  # over the right shoulder
 	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
 	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
+	if driving and is_instance_valid(drive_car) and look_t > 1.5 and cine_t <= 0.0 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car, leans into turns and drops lower with speed
+		var bz := drive_car.get_global_transform_interpolated().basis.z; var ch := atan2(bz.x, bz.z)
+		var fast := clampf(absf(drive_v) / 26.0, 0.0, 1.0)
+		yaw = lerp_angle(yaw, ch + drive_st * 0.2 * clampf(drive_v / 12.0, -1.0, 1.0), minf(1.0, (2.0 + fast * 1.5) * dt)); pitch = lerpf(pitch, -0.22 + fast * 0.08, minf(1.0, 1.5 * dt))
 	if cine_t > 0.0: cine_t -= dt; yaw += dt * 0.55; pitch = lerpf(pitch, -0.32, minf(1.0, 2.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
 	shake = move_toward(shake, 0.0, 1.6 * dt)

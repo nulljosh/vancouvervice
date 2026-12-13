@@ -25,7 +25,7 @@ var gun_name := ""
 var spray_at := Vector2.INF    # the middle of the respray bay, on the road
 var spray_dir := Vector2.RIGHT
 var open := false              # the gun counter is open
-var drops := []                # cash on the ground: {at: Vector2, cash: int, node: Label3D, t: float}
+var drops := []                # cash on the ground: {at: Vector2, cash: int, node: Node3D (bundles of bills), t: float}
 var sprays := 0
 var bought := 0
 var picked := 0
@@ -409,17 +409,28 @@ func respray(n: Node3D) -> bool:
 	main.mark("respray")
 	return true
 
-## Cash where a body fell. It sits there for 90 s.
+## Cash where a body fell: a few banded bundles of bills on the ground, turning slowly so they catch the eye. 90 s.
+var _bill_mat: StandardMaterial3D; var _band_mat: StandardMaterial3D; var _bill_mesh: BoxMesh; var _band_mesh: BoxMesh
 func drop(at: Vector2, amount: int) -> void:
-	var l := Label3D.new(); l.font = load("res://assets/Anton.woff2"); l.font_size = 64; l.pixel_size = 0.01; l.text = "$"
-	l.modulate = Color("#5fd35a"); l.outline_size = 12; l.outline_modulate = Color(0, 0, 0, 0.8); l.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	l.position = Vector3(at.x, 0.6, at.y); add_child(l)
-	drops.append({"at": at, "cash": amount, "node": l, "t": 0.0})
+	if _bill_mat == null:
+		_bill_mat = StandardMaterial3D.new(); _bill_mat.albedo_color = Color("#6f9a5c"); _bill_mat.roughness = 0.85
+		_bill_mat.emission_enabled = true; _bill_mat.emission = Color("#3f7a35"); _bill_mat.emission_energy_multiplier = 0.35  # still reads at night
+		_band_mat = StandardMaterial3D.new(); _band_mat.albedo_color = Color("#efe9d6"); _band_mat.roughness = 0.7
+		_bill_mesh = BoxMesh.new(); _bill_mesh.size = Vector3(0.17, 0.05, 0.08)
+		_band_mesh = BoxMesh.new(); _band_mesh.size = Vector3(0.035, 0.054, 0.084)
+	var n := Node3D.new(); n.name = "Cash"; add_child(n); n.position = Vector3(at.x, 0.03, at.y); n.rotation.y = randf() * TAU
+	var piles := clampi(1 + amount / 40, 2, 4)
+	for i in piles:  # a couple on the ground, one stacked across them
+		var stack := Node3D.new(); n.add_child(stack)
+		stack.position = Vector3(-0.07 + 0.14 * (i % 2), 0.05 * (i / 2), -0.03 + 0.06 * (i % 3)); stack.rotation.y = randf_range(-0.5, 0.5) + (PI / 2.0 if i >= 2 else 0.0)
+		var bill := MeshInstance3D.new(); bill.mesh = _bill_mesh; bill.material_override = _bill_mat; bill.position.y = 0.025; stack.add_child(bill)
+		var band := MeshInstance3D.new(); band.mesh = _band_mesh; band.material_override = _band_mat; band.position.y = 0.025; stack.add_child(band)
+	drops.append({"at": at, "cash": amount, "node": n, "t": 0.0})
 
 func _process(dt: float) -> void:
 	_t += dt
 	for d in drops.duplicate():
-		d.t += dt; d.node.position.y = 0.6 + sin(_t * 3.0 + d.at.x) * 0.08
+		d.t += dt; d.node.rotation.y += dt * 0.8
 		if d.t > 90.0: d.node.queue_free(); drops.erase(d)
 	if main == null or main.state != "play" or main.player == null:
 		if _panel: _panel.visible = false

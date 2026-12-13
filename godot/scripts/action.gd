@@ -262,6 +262,11 @@ func _boat_body() -> Node3D:
 	b.add_child(bow); bow.rotation = Vector3(-PI / 2, 0, 0); bow.position = Vector3(0, 0.15, -2.95)
 	return b
 
+## Physics interpolation: a node moved on the physics tick (60 Hz) is drawn between its last two spots, so it glides
+## at any frame rate instead of stepping. Call after placing it, so it doesn't streak in from where it was made.
+func smooth(n: Node3D) -> void:
+	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON; n.reset_physics_interpolation()
+
 func add_car(at: Vector2, dir: Vector2, kind := "sedan") -> Node3D:
 	var c := Node3D.new(); add_child(c); c.set_meta("kind", kind)
 	var m: Node3D = car_body(kind); c.add_child(m)
@@ -269,7 +274,7 @@ func add_car(at: Vector2, dir: Vector2, kind := "sedan") -> Node3D:
 	var p := at + side
 	if city.blocked(p): p = at - side
 	c.global_position = Vector3(p.x, 0.0, p.y); c.rotation.y = atan2(-dir.x, -dir.y)
-	solid(c); cars.append(c)
+	solid(c); cars.append(c); smooth(c)
 	return c
 
 ## Cars are solid on foot: one box per car (its D.half extents) on physics layer 2. The hero's capsule collides with
@@ -711,7 +716,7 @@ func use(quick := false) -> void:
 			var tw := create_tween(); tw.tween_property(h, "global_position", out + Vector3(0, 0.2, 0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 			await tw.finished
 			entering = false; auto.erase("use")  # a scripted press made while he climbed out is stale: it would put him straight back in
-		h.global_position = out + Vector3(0, 0.2, 0); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3  # world and cars
+		h.global_position = out + Vector3(0, 0.2, 0); h.reset_physics_interpolation(); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3  # world and cars
 		return
 	if entering: return
 	var best: Node3D = null; var bd := 4.5
@@ -728,7 +733,7 @@ func use(quick := false) -> void:
 	await _get_in(h, best)
 	auto.erase("use")  # a scripted press made during the climb-in is stale: it would pull him straight back out
 	if not is_instance_valid(best) or D.wrecked(best): h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3; return  # it blew up as he got in: he's still on foot
-	car = best; car_h = best.rotation.y; car_v = 0.0
+	car = best; car_h = best.rotation.y; car_v = 0.0; smooth(best)
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	h.driving = true
 	engine.play()
@@ -742,7 +747,7 @@ func _door(at: Vector3) -> void:
 
 ## Straight into the driver's seat, rolling at v (an area handoff, QA).
 func drive_now(c: Node3D, v: float) -> void:
-	var h := hero(); car = c; car_h = c.rotation.y; car_v = v
+	var h := hero(); car = c; car_h = c.rotation.y; car_v = v; smooth(c); h.reset_physics_interpolation()
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	h.driving = true; engine.play()
 
@@ -827,9 +832,7 @@ func _drive(dt: float) -> void:
 			kill(p, car.global_position, cf * absf(car_v) * 0.75 + Vector3(0, absf(car_v) * 0.35, 0) if absf(car_v) > 9.0 else Vector3.ZERO)
 	h.global_position = car.global_position + Vector3(0, 0.2, 0)
 	h.speed_kick = minf(absf(car_v) * 0.45, 14.0)
-	if h.look_t > 1.5 and h.cine_t <= 0.0 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car, leans into turns and drops lower with speed
-		var fast := clampf(absf(car_v) / 26.0, 0.0, 1.0)
-		h.yaw = lerp_angle(h.yaw, car_h + st * 0.2 * clampf(car_v / 12.0, -1.0, 1.0), minf(1.0, (2.0 + fast * 1.5) * dt)); h.pitch = lerpf(h.pitch, -0.22 + fast * 0.08, minf(1.0, 1.5 * dt))
+	h.drive_car = car; h.drive_st = st; h.drive_v = car_v  # the chase camera follows in player._process, every frame
 	engine.global_position = car.global_position
 	_car_audio(dt, thr, st)
 	if car and D.wrecked(car): use()  # it blew up under you
@@ -973,7 +976,7 @@ func _roadblocks(dt: float) -> void:
 		cars.append(b.node); blocks.append(b)
 
 func _cruiser(q: Vector2) -> Dictionary:
-	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y); solid(n)
+	var n := Node3D.new(); add_child(n); n.global_position = Vector3(q.x, 0, q.y); solid(n); smooth(n)
 	var m: Node3D = (load(CAR) as PackedScene).instantiate(); m.scale = Vector3.ONE * CAR_SCALE; m.position.y = CAR_LIFT; m.rotation.y = CAR_TURN; n.add_child(m)
 	for mi in m.find_children("*", "MeshInstance3D", true, false):  # black-and-white paint
 		for i in mi.mesh.get_surface_count():
