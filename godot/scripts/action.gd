@@ -1190,7 +1190,7 @@ const MISSIONS := {
 	"repo": {
 		"hero": "Brian", "giver": "BEN", "title": "REPO", "sub": "Pierce took your work van as \"collateral\". It's in his condo parkade in Olympic Village.",
 		"places": {"garage": "home", "parkade": [777, 1479, "curb"], "van": [777, 1479, "curb", 30.0]},  # Dad's garage on Yew St, Pierce's parkade by the Village, the van round the corner
-		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 900.0, "limit": 2100.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
+		"car": ["van", "garage"], "body": "van", "reward": 900, "film": 1700.0, "limit": 2100.0, "passed": "Dad: \"Forty-two dollars a day to park down there. They can keep the ticket.\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Get a car (E)"},
@@ -1235,7 +1235,7 @@ const MISSIONS := {
 	"rainy_day": {
 		"hero": "Brian", "crew": ["Joshua"], "giver": "JOSHUA", "title": "RAINY DAY", "sub": "Pierce and Vance are sailing out of Coal Harbour with the deposits and my drive. Pick me up at Waterfront.",
 		"places": {"garage": "home", "waterfront": [471, -318, "curb"], "marina": [-457, -801, "curb"]},  # Waterfront station, the Coal Harbour marina
-		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 1300.0, "limit": 1500.0, "rain": true,
+		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 1500.0, "limit": 1500.0, "rain": true,
 		"passed": "It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.",
 		"epilogue": [  # the story's last word, after the finale
 			["JOSHUA", "\"Number one in Canada. Number forty in Lithuania. I'll take it.\""],
@@ -1276,7 +1276,7 @@ const MISSIONS := {
 	"sliding_doors": {
 		"hero": "Ben", "giver": "JOSHUA", "title": "SLIDING DOORS", "sub": "Harlan Vance's presale deposits paid for FastFollow. The ledger is in his parkade office. Clone the gate.",
 		"places": {"home": "home", "gate": [-168, 868, "curb"], "office": [-168, 868, "curb", 25.0], "garage": [-2668, 1636, "curb"]},  # Vance's presale centre by the brewery in Yaletown, Dad's garage
-		"car": ["home", "gate"], "body": "van", "reward": 5000, "film": 900.0, "limit": 1500.0,
+		"car": ["home", "gate"], "body": "van", "reward": 5000, "film": 1300.0, "limit": 1500.0,
 		"passed": "Dad, on the phone: \"Deposits from four hundred condos. For an app that copies apps.\"",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
