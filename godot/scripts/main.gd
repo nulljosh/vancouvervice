@@ -1256,6 +1256,14 @@ func _qa_damage(check: Callable) -> void:
 	D.hit(a, a.global_position + Vector3(0, 0.8, 0), Vector3.DOWN, 30.0)
 	check.call(dent > 0.08 and absf(D.hp(a) - 70.0) < 0.1, "a crash dents the body %.0f cm, hp 100 -> %.0f" % [dent * 100.0, D.hp(a)])
 	# 4. drive into car b at 20 m/s: both crumple, b gets knocked down the street
+	# clear the lane: walkers and parked cars move on real frames between QA steps, and one in the way took the hit instead (a flaky fail on main)
+	var mid := Vector3(far.x + dir.x * 4.5, 0, far.y + dir.y * 4.5)
+	for c in A.cars.duplicate():  # moved out of the world first: queue_free waits for the frame end and the drive below is synchronous
+		if c != a and c != b and is_instance_valid(c) and c.global_position.distance_to(mid) < 20.0: A.cars.erase(c); c.global_position.y = -200.0; c.queue_free()
+	for p in A.peds.duplicate():
+		if p.node.global_position.distance_to(mid) < 20.0: A.peds.erase(p); p.node.global_position.y = -200.0; p.node.queue_free()
+	for k in A.cops.duplicate():
+		if k.node.global_position.distance_to(mid) < 20.0: A.cops.erase(k); k.node.global_position.y = -200.0; k.node.queue_free()
 	var b0 := b.global_position; var hp_a: float = D.hp(a)
 	A.car = a; A.car_h = a.rotation.y; A.car_v = 20.0; A.auto.throttle = 1.0; A.auto.steer = 0.0
 	for k in 40: A._drive(1.0 / 60.0); D.tick(1.0 / 60.0)
