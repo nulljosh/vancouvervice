@@ -753,6 +753,8 @@ func _qa(dt: float) -> void:
 		action.hurt(100.0); var at_v := Vector2(player.global_position.x, player.global_position.z)
 		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "CANUCKED: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
 		check.call(action.death_fx != null and action.death_fx.get_node("Title").text == "CANUCKED" and not action.dying, "the CANUCKED screen is built (grey-out shader and title)")
+		var odds_still: float = action.aim_odds(0.3); action.car = Node3D.new(); action.car_v = 20.0; var odds_fast: float = action.aim_odds(0.3); action.car.free(); action.car = null; action.car_v = 0.0
+		check.call(is_equal_approx(odds_still, 0.3) and odds_fast < 0.11, "cops miss a fast car more: a hit is %.0f%% on foot, %.0f%% at 20 m/s" % [odds_still * 100.0, odds_fast * 100.0])
 		var cash0: int = cash; player.set_physics_process(false); player.set_process_unhandled_input(false); action.entering = true; Engine.time_scale = 0.3  # died mid-climb, frozen: the next death must hand control back
 		action.hurt(200.0); cash = cash0  # (this extra death's fee would throw off the BOOKED check's cash)
 		check.call(player.is_physics_processing() and player.is_processing_unhandled_input() and not action.entering and Engine.time_scale == 1.0 and player.visible, "after CANUCKED you can always move again, even if you died climbing into a car")

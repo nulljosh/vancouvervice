@@ -627,6 +627,10 @@ func shot_ray(from: Vector3, dir: Vector3, reach: float) -> Dictionary:
 		if t > 0.3 and t < best: best = t; out = {"kind": "car", "at": from + dir * t, "normal": -dir, "car": n}
 	return out
 
+## A moving car is a hard target: the faster you drive, the more shots miss (at 10 m/s half of them, at 20 a third).
+func aim_odds(acc: float) -> float:
+	return acc / (1.0 + absf(car_v) / 10.0) if car else acc
+
 ## Someone shoots at the hero from `from` (a cop leaning out, a thief): a tracer and a bang, and a hit some of the time.
 ## A wall in the way means no shot. In a car, the car soaks most of it.
 func fire_at_hero(from: Vector3, acc: float, dmg: float) -> bool:
@@ -634,7 +638,7 @@ func fire_at_hero(from: Vector3, acc: float, dmg: float) -> bool:
 	if car: to = car.global_position + Vector3(0, 0.9, 0)
 	var q := PhysicsRayQueryParameters3D.create(from, to); q.exclude = [hero().get_rid()]; q.collision_mask = 1  # walls, not car boxes
 	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): return false
-	var hit := randf() < acc
+	var hit := randf() < aim_odds(acc)
 	var end := to if hit else to + Vector3(randf_range(-1.6, 1.6), randf_range(-0.6, 1.2), randf_range(-1.6, 1.6))
 	_tracer(from, end); enemy_snd.global_position = from; enemy_snd.play(); shots_at_hero += 1; main.mark("shot_at")
 	if hit:
