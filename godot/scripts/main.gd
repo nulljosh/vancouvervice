@@ -2125,6 +2125,8 @@ func _demo(dt: float) -> void:
 			for c in A.traffic.cars:
 				var q := Vector2(c.node.global_position.x, c.node.global_position.z)
 				if q.distance_to(me2) < 15.0: print("   car at ", q.round(), " v %.1f h %.2f wait %.1f blocked %.1f ahead_of_it %s" % [c.v, c.h, c.wait, c.blocked_t, str(A.traffic.ahead(A.traffic.rail(c), A.traffic._dir(c), 16.0, c))])
+			for n in A.cars:
+				if is_instance_valid(n) and n != A.car and Vector2(n.global_position.x, n.global_position.z).distance_to(me2) < 15.0: print("   parked %s at %s rot %.2f road %.1f m" % [n.get_meta("kind", "?"), Vector2(n.global_position.x, n.global_position.z).round(), n.rotation.y, city.road_dist(Vector2(n.global_position.x, n.global_position.z))])
 	if t < 3.5 and spree:
 		Input.action_press("forward"); Input.action_press("run")
 	elif t < 8.0 and spree:
