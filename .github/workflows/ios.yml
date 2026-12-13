@@ -4,6 +4,7 @@ name: iOS
 on:
   workflow_dispatch:
   push:
+    branches: ['**']  # branches only: tags build in release.yml
     paths: ['godot/**', '.github/workflows/ios.yml']
 concurrency:  # a newer push on the same branch supersedes; main always finishes
   group: ios-${{ github.ref }}

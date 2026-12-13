@@ -525,6 +525,7 @@ func _tutorial(dt: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if state == "map" and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("map")): close_map(); get_viewport().set_input_as_handled(); return
+	if state == "map" and e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_T: next_town(); get_viewport().set_input_as_handled(); return
 	if state != "play": return
 	if e.is_action_pressed("map"): open_map(); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
@@ -556,6 +557,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	if qa != "": _lapse()
 	if action: RenderingServer.global_shader_parameter_set("sig_clock", action.clock)  # signal lamps follow the cycle traffic obeys
+	if state == "play" and action and map: _town_gps(dt)
 	_dyn_res(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
@@ -695,7 +697,15 @@ func _qa(dt: float) -> void:
 		var c0 := clock; _daylight(23.0)
 		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0
 		check.call(night > 0.95 and sun.light_energy < 0.5 and lamps > 5.0, "at 11 pm it is night: moonlight %.2f, street lamps %.1f, windows lit (night %.2f)" % [sun.light_energy, lamps, night])
-		_daylight(13.0); check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -45.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
+		var hc: Node3D = action.car  # night: the car you're in lights the road
+		if action.cars.size() > 0: action.car = action.cars[0]
+		action.headlights()
+		var beams: Node3D = action.lamps
+		check.call(action.car == null or (beams != null and beams.visible and beams.get_parent() == action.car and (beams.get_child(0) as SpotLight3D).light_energy > 2.5), "at night your car's headlights light the road ahead")
+		_daylight(13.0); action.headlights()
+		check.call(action.car == null or (beams != null and not beams.visible), "and they're off by day")
+		action.car = hc; action.headlights()
+		check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -45.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
 		_daylight(19.0); check.call(night > 0.2 and night < 0.5, "7 pm is dusk, between the two (night %.2f)" % night)
 		var r0 := rain; rain = 1.0; _weather(0.0); _daylight(13.0)
 		var sm: ShaderMaterial = env.sky.sky_material
@@ -765,6 +775,11 @@ func _qa(dt: float) -> void:
 		var r: PackedVector2Array = map.route
 		check.call(r.size() > 3 and r[0].distance_to(at_v) < 60.0 and r[r.size() - 1].distance_to(map.waypoint) < 80.0, "GPS routes along roads to a waypoint (%d points)" % r.size())
 		map.waypoint = Vector2.INF
+		if areas.size() > 2:  # T on the big map: GPS to the nearest other town, the route runs toward it
+			next_town(); var gt: String = gps_town; var gr: PackedVector2Array = map.route
+			var toward: Vector2 = from_latlon(Vector2(areas[gt].origin[0], areas[gt].origin[1]), area) if gt != "" else Vector2.ZERO
+			check.call(gt != "" and gr.size() > 3 and gr[gr.size() - 1].distance_to(toward) < at_v.distance_to(toward), "T on the big map routes the GPS toward another town (%s, %d points)" % [gt, gr.size()])
+			gps_town = ""; map.waypoint = Vector2.INF; map.update_route()
 		action.wanted = 2; action.cops.append(action._cruiser(at_v + Vector2(5, 0)))
 		for i in 4: action._police(1.0)
 		var bv := Vector2(player.global_position.x, player.global_position.z)
@@ -823,8 +838,10 @@ func _qa_loot(check: Callable) -> void:
 	A.pick_weapon("shotgun")
 	check.call(A.weapon == "shotgun" and A.ammo == 6, "3 takes it out (%s %d)" % [A.weapon, A.ammo])
 	var before: int = A.kills; A.cool = 0.0; A.reload_t = 0.0
+	var brass: int = A.D.casings
 	A.shoot()
 	check.call(A.ammo == 5 and A.cool > 0.5, "the shotgun fires 8 pellets and pumps (%.2f s)" % A.cool)
+	check.call(A.D.casings == brass + 1, "each shot throws a spent case out of the gun (%d)" % (A.D.casings - brass))
 	A.pick_weapon("pistol")
 	check.call(A.weapon == "pistol" and A.ammo > 0, "1 switches back to the pistol")
 	A.next_weapon()
@@ -1178,8 +1195,10 @@ func _qa_traffic(check: Callable) -> void:
 	check.call(close == 0, "no two traffic cars on top of each other (%d)" % (close / 2))
 	if n > 0:
 		var c: Dictionary = T.cars[0]; var peds_before: int = A.peds.size()
+		var tnodes: Array = T.cars.map(func(x): return x.node)  # in a queue the car in the next lane can be nearer: E rightly takes that one
 		player.global_position = c.node.global_position + Vector3(1.5, 0.2, 0.0); A.use()
-		check.call(A.car == c.node and not c in T.cars and A.peds.size() == peds_before + 1, "E pulls the driver out of a traffic car and he runs")
+		var took: bool = A.car != null and A.car in tnodes and not T.cars.any(func(x): return x.node == A.car)
+		check.call(took and A.peds.size() == peds_before + 1, "E pulls the driver out of a traffic car and he runs (%s)" % ("the one beside him" if A.car == c.node else "the nearer one in the next lane" if took else "got %s, entering %s, walkers +%d" % [A.car, A.entering, A.peds.size() - peds_before]))
 		if A.car: A.use()
 	T.clear()
 
@@ -1283,6 +1302,13 @@ func _qa_damage(check: Callable) -> void:
 	A.auto.erase("throttle"); A.auto.erase("steer")
 	check.call(D.hp(b) < 100.0 and D.hp(a) < hp_a and b.global_position.distance_to(b0) > 2.0, "a 20 m/s crash: both cars crumple (hp %.0f and %.0f), the other one slides %.0f m" % [D.hp(a), D.hp(b), b.global_position.distance_to(b0)])
 	A.car = null; A.car_v = 0.0
+	b.set_meta("hp", 100.0); b.remove_meta("lost_bumper"); b.remove_meta("lost_hood")  # a hard hit to the nose: bumper and bonnet come off and lie on the road
+	var had: Array = D.debris.map(func(x): return x.node)
+	D.hit(b, b.global_position - b.global_basis.z * 2.0 + Vector3(0, 0.6, 0), b.global_basis.z, 62.0)
+	var fresh: Array = D.debris.filter(func(x): return not x.node in had)
+	for k in 180: D.tick(1.0 / 60.0)
+	var lying: int = fresh.filter(func(x): return x.rest and is_instance_valid(x.node) and x.node.global_position.distance_to(b.global_position) < 15.0).size()
+	check.call(fresh.size() == 2 and lying == 2, "a hard crash knocks the bumper and the bonnet off, and they land on the road (%d off, %d lying)" % [fresh.size(), lying])
 	var tcs: Array = A.traffic.cars.filter(func(t): return is_instance_valid(t.node))
 	var smooth_ok: bool = ProjectSettings.get_setting("physics/common/physics_interpolation", false) and player.is_physics_interpolated() and not player.cam_pivot.is_physics_interpolated() and a.is_physics_interpolated() and (tcs.is_empty() or tcs[0].node.is_physics_interpolated())
 	var was_driving: bool = player.driving; player.driving = true; player.drive_car = a; player.drive_v = 20.0; player.drive_st = 0.0; player.look_t = 2.0; player.cine_t = 0.0
@@ -1475,6 +1501,34 @@ func _qa_police(check: Callable) -> void:
 var loot: Node3D
 var area := "downtown"
 var areas := {}
+
+## GPS to another town: T on the big map cycles the towns, nearest first, then off. The line runs to the edge of this
+## map toward it; drive off there and the handoff carries the choice into the next map, all the way in.
+var gps_town := ""
+var _gps_t := 0.0
+func next_town() -> void:
+	var me := to_latlon(action.here())
+	var ks: Array = areas.keys().filter(func(k): return k != "corridor" and k != area)
+	ks.sort_custom(func(a, b): return _km(me, a) < _km(me, b))
+	var i := ks.find(gps_town)
+	gps_town = ks[i + 1] if i + 1 < ks.size() else ""
+	if gps_town == "": map.waypoint = Vector2.INF; action._say("GPS OFF", ""); return
+	action._say("GPS: " + String(areas[gps_town].name).to_upper(), "%.0f km. Follow the line off the edge of town." % _km(me, gps_town))
+	_town_gps(0.0, true)
+
+func _km(ll: Vector2, town: String) -> float:
+	var o: Array = areas[town].origin
+	return Vector2((ll.x - float(o[0])) * 111.2, (ll.y - float(o[1])) * 72.6).length()
+
+func _town_gps(dt: float, now := false) -> void:
+	_gps_t -= dt
+	if gps_town == "" or not areas.has(gps_town) or (_gps_t > 0.0 and not now): return
+	_gps_t = 1.0
+	if area == gps_town:
+		map.waypoint = Vector2.ZERO  # into town: the middle of the map
+		if action.here().length() < 150.0: action._say("ARRIVED", String(areas[gps_town].name)); gps_town = ""; map.waypoint = Vector2.INF
+	else: map.waypoint = from_latlon(Vector2(areas[gps_town].origin[0], areas[gps_town].origin[1]), area)
+	map.update_route()
 var handoff := {}
 var area_t := 0.0
 var HANDOFF := "user://handoff.json"  # QA runs use their own file
@@ -1563,7 +1617,7 @@ func _edge(dt: float) -> void:
 func _handoff(to: String, ll: Vector2) -> void:
 	var out := {"area": to, "lat": ll.x, "lon": ll.y, "heading": action.car_h, "speed": action.car_v, "kind": action.car.get_meta("kind", "sedan"),
 		"who": who, "cash": cash, "played": played, "health": health, "done": action.done, "wanted": action.wanted,
-		"qa_t": float(handoff.get("qa_t", 0.0)) + demo_t, "qa_failed": has_meta("failed") or handoff.get("qa_failed", false), "from": area}
+		"qa_t": float(handoff.get("qa_t", 0.0)) + demo_t, "qa_failed": has_meta("failed") or handoff.get("qa_failed", false), "from": area, "gps_town": gps_town}
 	_carry(out); out.areas[who] = to
 	for k in get_meta_list(): if String(k).begins_with("x_"): out[k] = get_meta(k)  # QA state rides along
 	mark("handoff_" + to); print("area handoff ", area, " -> ", to, " at ", ll)
@@ -1603,7 +1657,7 @@ func _reload_to(out: Dictionary, live := true) -> void:
 func _from_handoff() -> void:
 	clock = float(handoff.get("clock", clock)); rain = float(handoff.get("rain", 0.0)); rain_to = float(handoff.get("rain_to", 0.0)); _wx_t = float(handoff.get("wx_t", 3.0))
 	if handoff.get("hour_set", false): set_meta("hour_set", true)
-	carry_guns = handoff.get("guns", {}); carry_weapon = handoff.get("weapon", "pistol")
+	carry_guns = handoff.get("guns", {}); carry_weapon = handoff.get("weapon", "pistol"); gps_town = String(handoff.get("gps_town", ""))
 	for k in handoff: if String(k).begins_with("x_"): set_meta(k, handoff[k])
 	if handoff.get("qa_failed", false): set_meta("failed", true)
 	if handoff.get("fresh", false): new_game(); return
@@ -1795,6 +1849,14 @@ func _demo(dt: float) -> void:
 	var check := func(ok: bool, what: String):
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
+	if "--portrait" in OS.get_cmdline_user_args() and demo_t >= 0.0:  # the landing's crew cards: once the demo has set him up (below), the hero stands on the street, turned three-quarters to the camera, no HUD
+		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
+		if ph.model: ph.model.rotation.y = ph.yaw + ph.turn + 0.45; ph._play("idle")
+		ui.hud.visible = false; map.visible = false; action.banner_t = 0.0
+		if qa_t > 12.0:
+			check.call(ph.visible and not ui.hud.visible and not action.car, "portrait of %s, on foot, facing the camera" % who)
+			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
+		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
 		if state == "title" and ui.visible: ui.visible = false; mark("title")
 		if qa_t > 30.0: get_tree().quit(0)
@@ -1805,6 +1867,7 @@ func _demo(dt: float) -> void:
 		var as_who := "Brian"; var ai := OS.get_cmdline_user_args().find("--as")
 		if ai >= 0: as_who = OS.get_cmdline_user_args()[ai + 1]
 		new_game(); _become(as_who); demo_t = 0.0; mark("start_" + as_who)
+		if "--portrait" in OS.get_cmdline_user_args(): action.end_mission(); print("demo portrait of ", who); return  # no mission: he just stands for the camera
 		if "--moves" in OS.get_cmdline_user_args(): action.end_mission(); set_meta("moves", 0); print("demo moves"); return
 		if "--drive-to" in OS.get_cmdline_user_args():  # the long drive: straight into a car, no mission
 			action.end_mission(); var me0: Vector2 = action.here(); var d0: Vector2 = action.street_dir(me0)
@@ -1955,10 +2018,16 @@ func _demo(dt: float) -> void:
 			var fa: Vector2 = get_meta("foot_aim"); tgt = Vector3(fa.x, to.y, fa.y)
 		elif has_meta("foot_aim"): remove_meta("foot_aim")
 		# wedged 3 s on something the map doesn't know (a bench, a tree, a hedge): step out onto the street, a snap-back like the car's
-		if me0.distance_to(to0) <= 6.0: set_meta("fprog_t", 0.0)
+		var near: bool = me0.distance_to(to0) <= 6.0
+		if near and str(A.step().get("type", "")) in ["kill", "chase", "hold"]: set_meta("fprog_t", 0.0)  # fighting by the target: standing still is the point
 		elif not has_meta("fprog_at") or me0.distance_to(get_meta("fprog_at")) > 1.5: set_meta("fprog_at", me0); set_meta("fprog_t", 0.0)
 		set_meta("fprog_t", get_meta("fprog_t", 0.0) + dt)
-		if get_meta("fprog_t") > 3.0:
+		if get_meta("fprog_t") > 3.0 and near:  # wedged beside the goal (a wreck between him and the MacBook): round to a free spot next to it
+			for k in 8:
+				var q2: Vector2 = to0 + Vector2.from_angle(k * TAU / 8.0) * 1.2
+				if A.hero_fits(Vector3(q2.x, player.global_position.y, q2.y)): player.global_position = Vector3(q2.x, player.global_position.y, q2.y); break
+			set_meta("unstick", get_meta("unstick", 0) + 1); bench_add("unstick"); set_meta("fprog_t", 0.0); print("demo unstick beside the goal at ", me0.round())
+		elif get_meta("fprog_t") > 3.0:
 			var fp2: PackedVector2Array = map.astar.get_point_path(map.nearest(me0), map.nearest(to0))
 			for q in fp2:
 				if q.distance_to(me0) > 3.0 and A.hero_fits(Vector3(q.x, player.global_position.y, q.y)):

@@ -9,6 +9,9 @@ var action: Node3D
 var loose: Array = []      # {node, v: Vector2, spin}
 var burning: Array = []    # car nodes on fire
 var holes: Array = []      # bullet hole quads, oldest first
+var debris: Array = []     # panels knocked off: {node, v: Vector3, spin: Vector3, floor, rest}; the last 30 stay on the road
+var panels := 0            # panels knocked off so far (QA)
+var casings := 0           # brass thrown so far (QA)
 var crash_snd: AudioStreamPlayer3D
 var boom_snd: AudioStreamPlayer3D
 var tink_snd: AudioStreamPlayer3D
@@ -67,6 +70,51 @@ func hit(n: Node3D, at: Vector3, push: Vector3, dmg: float) -> void:
 	if left < 25.0 and not n in burning:
 		burning.append(n); n.set_meta("fuse", FUSE); n.set_meta("fire", _fire(n))
 	if left <= 0.0 and n in burning: n.set_meta("fuse", minf(float(n.get_meta("fuse", FUSE)), 0.6))
+	if dmg >= 8.0 and left < 70.0: _panel_off(n, "bumper", at, push)  # a hard hit: the bumper goes first, then the bonnet
+	if dmg >= 8.0 and left < 40.0: _panel_off(n, "hood", at, push)
+
+## A panel comes off: a slab in the car's paint flies from the hit end, tumbles, bounces and lies on the road.
+func _panel_off(n: Node3D, what: String, at: Vector3, push: Vector3) -> void:
+	if n.get_meta("lost_" + what, false): return
+	n.set_meta("lost_" + what, true); panels += 1
+	var e := half(n); var fw := -n.global_basis.z; var end := 1.0 if (at - n.global_position).dot(fw) >= 0.0 else -1.0
+	var size := Vector3(e.x * 1.9, 0.26, 0.2) if what == "bumper" else Vector3(e.x * 1.7, 0.05, e.z * 0.55)
+	var mi := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = size; mi.mesh = bm
+	var m := StandardMaterial3D.new(); m.albedo_color = _paint_of(n); m.metallic = 0.45; m.roughness = 0.4; bm.material = m
+	add_child(mi); mi.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
+	mi.global_position = n.global_position + fw * end * e.z * (0.95 if what == "bumper" else 0.45) + Vector3(0, 0.5 if what == "bumper" else 1.0, 0)
+	mi.rotation.y = n.rotation.y
+	var away: Vector3 = fw * end  # out of the end that was hit
+	debris.append({"node": mi, "v": away * 3.5 + Vector3(randf_range(-1.5, 1.5), 4.0 + randf() * 2.0, randf_range(-1.5, 1.5)),
+		"spin": Vector3(randf_range(-6, 6), randf_range(-4, 4), randf_range(-6, 6)), "floor": n.global_position.y + size.y * 0.5, "rest": false})
+	while debris.size() > 30:
+		var old: Dictionary = debris.pop_front()
+		if is_instance_valid(old.node): old.node.queue_free()
+
+func _paint_of(n: Node3D) -> Color:
+	if str(n.get_meta("paint", "")) != "": return Color(str(n.get_meta("paint")))
+	match str(n.get_meta("kind", "sedan")):  # the textured bodies keep a white albedo: their colour is in the texture
+		"taxi": return Color("#f0b81c")
+		"van": return Color("#e9eaec")
+	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0: continue
+		var m = mi.get_surface_override_material(0)
+		if m == null: m = mi.mesh.surface_get_material(0)
+		if m is StandardMaterial3D: return (m as StandardMaterial3D).albedo_color
+	return Color(0.55, 0.56, 0.6)
+
+## A spent case flies out to the right of the gun, spinning brass, and drops.
+var _case_mesh: BoxMesh
+func eject(at: Vector3, right: Vector3) -> void:
+	casings += 1
+	if _case_mesh == null:
+		_case_mesh = BoxMesh.new(); _case_mesh.size = Vector3(0.014, 0.014, 0.034)
+		var m := StandardMaterial3D.new(); m.albedo_color = Color(0.86, 0.66, 0.3); m.metallic = 0.9; m.roughness = 0.3; m.emission_enabled = true; m.emission = Color(0.25, 0.18, 0.06); _case_mesh.material = m
+	var p := CPUParticles3D.new(); p.amount = 1; p.lifetime = 0.7; p.one_shot = true; p.explosiveness = 1.0; p.mesh = _case_mesh
+	p.direction = (right + Vector3(0, 1.1, 0)).normalized(); p.spread = 14.0; p.initial_velocity_min = 2.2; p.initial_velocity_max = 3.2
+	p.gravity = Vector3(0, -9.8, 0); p.particle_flag_rotate_y = true; p.angular_velocity_min = 400.0; p.angular_velocity_max = 900.0
+	add_child(p); p.global_position = at; p.emitting = true
+	get_tree().create_timer(1.0).timeout.connect(p.queue_free)
 
 ## Push the body's vertices in around a point. Each car gets its own copy of the mesh on its first dent.
 func dent(n: Node3D, at: Vector3, push: Vector3, depth: float) -> float:
@@ -242,9 +290,22 @@ func tick(dt: float) -> void:
 		n.global_position = Vector3(nxt.x, n.global_position.y, nxt.y); n.rotation.y += l.spin * dt
 		l.v = l.v.move_toward(Vector2.ZERO, 7.5 * dt); l.spin = move_toward(l.spin, 0.0, 2.5 * dt)
 		if l.v.length() < 0.05 and absf(l.spin) < 0.05: loose.erase(l)
+	for b in debris:
+		if b.rest or not is_instance_valid(b.node): continue
+		var n: Node3D = b.node; var v: Vector3 = b.v; v.y -= 9.8 * dt
+		if action.city.blocked(Vector2(n.global_position.x + v.x * dt, n.global_position.z + v.z * dt)): v.x *= -0.3; v.z *= -0.3  # off a wall, not through it
+		n.global_position += v * dt; n.rotation += b.spin * dt
+		if n.global_position.y <= b.floor:
+			n.global_position.y = b.floor
+			if absf(v.y) < 1.5: b.rest = true; n.rotation.x = 0.0; n.rotation.z = 0.0  # flat on the tarmac
+			else: v = Vector3(v.x * 0.5, -v.y * 0.3, v.z * 0.5); b.spin = b.spin * 0.5
+		b.v = v
 
 func clear() -> void:
 	loose.clear(); burning.clear()
+	for b in debris:
+		if is_instance_valid(b.node): b.node.queue_free()
+	debris.clear()
 	for h in holes:
 		if is_instance_valid(h): h.queue_free()
 	holes.clear()

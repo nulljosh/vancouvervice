@@ -196,7 +196,7 @@ func show_full(on: bool) -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP if on else Control.MOUSE_FILTER_IGNORE
 
 ## Big-map input, taken in _input so HUD layers above the map can't swallow it. Zoom: mouse wheel, trackpad pinch or
-## two-finger scroll, + and - keys. Drag (or arrow keys) to move, click for a waypoint.
+## two-finger scroll, + and - keys. Drag (or arrow keys) to move, click for a waypoint, T for GPS to another town (main.next_town).
 func _input(e: InputEvent) -> void:
 	if not full or not visible: return
 	var used := true
