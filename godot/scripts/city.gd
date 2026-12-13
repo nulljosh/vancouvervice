@@ -58,6 +58,7 @@ func build(d: Dictionary) -> void:
 	_wall_mat = ShaderMaterial.new(); _wall_mat.shader = load("res://scripts/building.gdshader")
 	_flat_mat = StandardMaterial3D.new(); _flat_mat.vertex_color_use_as_albedo = true; _flat_mat.vertex_color_is_srgb = true
 	_flat_mat.roughness = 0.92; _flat_mat.metallic_specular = 0.2
+	stage_ms.clear(); _lap_t = Time.get_ticks_usec()  # the profile: where the load goes, before any of it moves to C++
 	_ground()
 	_flats(d.get("fields", []), Color("#7d8d4c"), Y_FIELD)   # farms, meadows, golf courses: a lighter, yellower green
 	_flats(d.get("woods", []), Color("#3b5230"), Y_FIELD)    # forest floor, dark under the trees props.gd plants
@@ -68,13 +69,21 @@ func build(d: Dictionary) -> void:
 	for src in d.get("water", []): _index(_poly(src), _wet)
 	_flats(d.get("parks", []), Color("#55804a"), Y_PARK)
 	_flats(d.get("lots", []), Color("#4b5056"), Y_LOT)
+	_lap("ground and flats")
 	_roads(d.get("roads", []))
+	_lap("roads")
 	_buildings(d.get("buildings", []))
+	_lap("buildings and dressing")
 	print("city ", stats)
+	print("city stages ", stage_ms)
 
 func _key(x: float, z: float, size: float) -> Vector2i:
 	return Vector2i(floori(x / size), floori(z / size))
 
+var stage_ms := {}  # build() timings per stage, ms
+var _lap_t := 0
+func _lap(what: String) -> void:
+	var now := Time.get_ticks_usec(); stage_ms[what] = (now - _lap_t) / 1000.0; _lap_t = now
 var span := 10000.0  # furthest road from the origin, in metres: the ground plane covers it
 
 func _ground() -> void:
