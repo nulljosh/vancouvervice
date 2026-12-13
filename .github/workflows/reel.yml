@@ -58,6 +58,7 @@ jobs:
               rows.append(row)
           only = os.environ.get("ONLY", "").split()
           pick = [r for r in rows if not only or r["name"] in only]
+          pick.sort(key=lambda r: -int(r.get("timeout", 75)))  # longest first: the long missions start before the short clips fill the scarce macOS slots
           missing = [n for n in only if n not in [r["name"] for r in rows]]
           if missing: raise SystemExit("no such clip: " + " ".join(missing))
           with open(os.environ["GITHUB_OUTPUT"], "a") as f: f.write("clips=" + json.dumps(pick) + "\n")
