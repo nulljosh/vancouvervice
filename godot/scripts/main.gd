@@ -1854,9 +1854,11 @@ func _demo(dt: float) -> void:
 		if ph.model: ph.model.rotation.y = ph.yaw + ph.turn + 0.45; ph._play("idle")
 		ui.hud.visible = false; map.visible = false; settings.minimap = false; action.banner_t = 0.0
 		var pcam: Camera3D = ph.arm.get_child(0)
-		if not pcam.current: pcam.current = true; switching = false  # the hero switch leaves the fly-in camera up: the close shot is the player's own
+		if not pcam.current: pcam.current = true  # the hero switch leaves the fly-in camera up: the close shot is the player's own
+		if switching: switching = false; _freeze(false)  # and a frozen player never pulls the camera in
+		ph.arm.spring_length = 2.4
 		if qa_t > 12.0:
-			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current, "portrait of %s, on foot, close, facing the camera" % who)
+			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current and ph.arm.get_hit_length() < 3.0, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
