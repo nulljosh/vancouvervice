@@ -51,6 +51,7 @@ jobs:
               if not m: continue
               body = m.group(1)[1:-1]
               row = dict((k.strip(), v.strip().strip('"')) for k, v in re.findall(r'(\w+):\s*("[^"]*"|[^,]+)', body))
+              row = {k: (int(v) if v.isdigit() else v) for k, v in row.items()}  # numbers stay numbers: timeout-minutes rejects a string
               rows.append(row)
           only = os.environ.get("ONLY", "").split()
           pick = [r for r in rows if not only or r["name"] in only]
