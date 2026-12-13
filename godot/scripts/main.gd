@@ -1295,9 +1295,9 @@ func _qa_damage(check: Callable) -> void:
 	check.call(D.hp(b) < 100.0 and D.hp(a) < hp_a and b.global_position.distance_to(b0) > 2.0, "a 20 m/s crash: both cars crumple (hp %.0f and %.0f), the other one slides %.0f m" % [D.hp(a), D.hp(b), b.global_position.distance_to(b0)])
 	A.car = null; A.car_v = 0.0
 	b.set_meta("hp", 100.0); b.remove_meta("lost_bumper"); b.remove_meta("lost_hood")  # a hard hit to the nose: bumper and bonnet come off and lie on the road
-	var n0: int = D.debris.size()
+	var had: Array = D.debris.map(func(x): return x.node)
 	D.hit(b, b.global_position - b.global_basis.z * 2.0 + Vector3(0, 0.6, 0), b.global_basis.z, 62.0)
-	var fresh: Array = D.debris.slice(n0)
+	var fresh: Array = D.debris.filter(func(x): return not x.node in had)
 	for k in 180: D.tick(1.0 / 60.0)
 	var lying: int = fresh.filter(func(x): return x.rest and is_instance_valid(x.node) and x.node.global_position.distance_to(b.global_position) < 15.0).size()
 	check.call(fresh.size() == 2 and lying == 2, "a hard crash knocks the bumper and the bonnet off, and they land on the road (%d off, %d lying)" % [fresh.size(), lying])

@@ -93,9 +93,13 @@ func _panel_off(n: Node3D, what: String, at: Vector3, push: Vector3) -> void:
 
 func _paint_of(n: Node3D) -> Color:
 	if str(n.get_meta("paint", "")) != "": return Color(str(n.get_meta("paint")))
+	match str(n.get_meta("kind", "sedan")):  # the textured bodies keep a white albedo: their colour is in the texture
+		"taxi": return Color("#f0b81c")
+		"van": return Color("#e9eaec")
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
+		if mi.mesh == null or mi.mesh.get_surface_count() == 0: continue
 		var m = mi.get_surface_override_material(0)
-		if m == null and mi.mesh and mi.mesh.get_surface_count() > 0: m = mi.mesh.surface_get_material(0)
+		if m == null: m = mi.mesh.surface_get_material(0)
 		if m is StandardMaterial3D: return (m as StandardMaterial3D).albedo_color
 	return Color(0.55, 0.56, 0.6)
 
