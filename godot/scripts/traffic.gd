@@ -99,9 +99,16 @@ func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
 	for c in action.cops: check.call(Vector2(c.node.global_position.x, c.node.global_position.z), 1.8, false, false, "cop")
 	var mc = action.mission.get("car")
 	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false, false, "mission car")
+	var blocker: Node3D = null
 	for n in action.cars:  # parked and abandoned cars, the hero's included
-		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false, false, "parked")
+		if is_instance_valid(n) and n != action.car:
+			var f0: float = res[0]
+			check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false, false, "parked")
+			if res[0] < f0: blocker = n
 	check.call(action.here(), 2.0, true, false, "hero")
+	# Traffic nose to nose with a parked car in its lane: the tow truck comes for it (action._populate). The Rainy Day
+	# film sat 5 minutes behind a sedan parked sideways across a lane at Granville and 4th.
+	if skip != null and blocker != null and res[3] == "parked" and res[0] < 8.0: blocker.set_meta("tow", true)
 	return res
 
 ## A car crossing my path at a junction: yield to traffic on my right (the other car then sees me on its left and

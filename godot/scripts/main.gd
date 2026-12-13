@@ -1175,6 +1175,10 @@ func _qa_jam(check: Callable) -> void:
 	var gone20: bool = not kc in A.cars
 	for i in 100: if kc in A.cars: A.spawn_t = 0.0; A._populate(1.0)
 	check.call(gone20 == (not shot) and not kc in A.cars and A.towed == t0 + 1 and A.city.road_dist(blk, 3.0) <= 2.6, "a car knocked into a lane gets towed (%s, gone after 20 s: %s)" % ["in shot" if shot else "out of shot", gone20])
+	var pc: Node3D = A.add_car(blk, d.orthogonal()); pc.global_position = Vector3(blk.x, 0, blk.y)  # parked, no tow mark
+	var pa: Array = T.ahead(blk - d * 6.0, d, 16.0, c)
+	check.call(pc.get_meta("tow", false) and pa[3] == "parked", "a parked car left in a lane that traffic is stuck behind gets marked for the tow truck (%s)" % str(pa))
+	A.cars.erase(pc); pc.queue_free()
 	player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:
