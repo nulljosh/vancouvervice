@@ -27,7 +27,10 @@ void vertex() {
 
 void fragment() {
 	float dist = length(VERTEX);
-	float dith = fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))));
+	// 4x4 ordered dither: an even fine screen. The old gradient noise needs TAA to blur it and showed as diagonal stripes.
+	const float bayer[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+	ivec2 px = ivec2(FRAGCOORD.xy) % 4;
+	float dith = (bayer[px.y * 4 + px.x] + 0.5) / 16.0;
 	if (dist < 5.5 && dith > smoothstep(2.0, 5.5, dist)) discard;  // the car camera passes through crowns: fade them early
 	float n = noise(lp * 3.3) * 0.62 + noise(lp * 8.1) * 0.38;
 	float facing = abs(dot(NORMAL, VIEW));
