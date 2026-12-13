@@ -1235,7 +1235,7 @@ const MISSIONS := {
 	"rainy_day": {
 		"hero": "Brian", "crew": ["Joshua"], "giver": "JOSHUA", "title": "RAINY DAY", "sub": "Pierce and Vance are sailing out of Coal Harbour with the deposits and my drive. Pick me up at Waterfront.",
 		"places": {"garage": "home", "waterfront": [471, -318, "curb"], "marina": [-457, -801, "curb"]},  # Waterfront station, the Coal Harbour marina
-		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 1500.0, "limit": 1500.0, "rain": true,
+		"car": ["garage", "waterfront"], "body": "van", "reward": 10000, "film": 1800.0, "limit": 1800.0, "rain": true,
 		"passed": "It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.",
 		"epilogue": [  # the story's last word, after the finale
 			["JOSHUA", "\"Number one in Canada. Number forty in Lithuania. I'll take it.\""],
