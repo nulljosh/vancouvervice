@@ -137,6 +137,16 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 ## Ingested 2026-12-13
 - [ ] (Note "Vancouver vice") "Play in browser doesn't work at all lol. I asked to qa it a hundred times." Checked 2026-12-13 from the Web proof artifacts (run 49080635957): desktop Chrome and Playwright's WebKit both reach a playable frame, but Mobile Safari on the iPhone simulator never does. Every frame from the first to the last says "This device ran out of graphics memory", then "WebGL context lost". The run was still green, because the `ios-safari` job only takes screenshots and `WEB_ENGINE=webkit` is not a phone's memory limit. So: make that job fail on a lost context, then fix the load (pre-built towns, below), then prove it on a real iPhone. Also seen on the phone build: the tutorial says "press E", which a phone does not have.
 - [ ] (Note "Vancouver vice", screenshot of a session reply, `notes/attachments/2026-12-13/24085-1.png`) Architecture audit: the game builds each whole town from raw map data on the main thread at every load, which is why loading freezes and the iPhone gets stuck. Fixes, in order: (1) pre-build towns at export time, loads 5 to 10x faster, smaller web download, the likely iPhone fix; (2) share vertices between triangles in generated meshes, roughly 10 to 20% more fps; (3) merge the road layers, about 200 fewer draw calls; (4) split street furniture and trees into proper distance chunks. The session said both reports were going into docs/; check they did.
+- [ ] (Note) "Game glitches and keeps falling through floor."
+- [ ] (Note) Wheels don't turn. They need a turning animation.
+- [ ] (Note) Ben's hat is still wrong: it sits over his eyes.
+- [ ] (Note) You can drive on water. You shouldn't be able to.
+- [ ] (Note) Flying through the windshield happens too easily. Only above about 50 mph.
+- [ ] (Note) M opens the map and it still doesn't show the Lower Mainland. The whole Lower Mainland should be mapped and drivable, out to Brookswood and beyond.
+- [ ] (Note) A little more traffic on the road.
+- [ ] (Note) Car models need more detail and real glass: see through the windshield to the player and the cabin.
+- [ ] (Note) Add race cars.
+- [ ] (Note) Add Alex and Jayda as characters.
 
 ## Open after the 2026-12-13 night session (not fixed yet)
 - [ ] Driving hitch, part 2. Branch `perf/spread-spawns` spreads walker and car spawning over the second (the once-a-second 100 to 360 ms hitch on the 2017 iMac). Then: a QA driving benchmark that budgets the worst physics tick and frame (not the mean; Godot's TIME_PROCESS and TIME_PHYSICS_PROCESS report each second's worst frame), and pooled walkers and cars instead of instancing a GLB per spawn.
