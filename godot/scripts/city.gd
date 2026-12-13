@@ -27,6 +27,7 @@ const PALETTE := [Color("#c9ced3"), Color("#aeb5bc"), Color("#8f979f"), Color("#
 ## Houses and walk-ups (under 12 m): West Coast siding, painted in muted heritage colours.
 const HOUSE := [Color("#5e7a8c"), Color("#7d8f6a"), Color("#a3593f"), Color("#c9b26a"), Color("#4f6b5a"), Color("#8c4a4a"),
 	Color("#6a7f99"), Color("#b8bcc0"), Color("#3f4f5f"), Color("#9a7a5a"), Color("#d9dcdf"), Color("#5a6a4a")]
+const ROOF := [Color("#3a3d42"), Color("#4a3c34"), Color("#2f3438"), Color("#55524c"), Color("#3d4a45"), Color("#5a4038")]  # asphalt shingles
 const TOWER := [Color("#4d7480"), Color("#5d7489"), Color("#3f5566"), Color("#6f8f97"), Color("#8197a8"), Color("#2f3d48"), Color("#567d7a")]
 
 var origin := Vector2.ZERO          # lat, lon of (0, 0)
@@ -453,6 +454,37 @@ func _tri(v: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, n: Vector3)
 	if (b - a).cross(c - a).dot(n) > 0.0: v.append(a); v.append(c); v.append(b)
 	else: v.append(a); v.append(b); v.append(c)
 
+## A hipped roof for a house: the rectangle round its footprint along the longest wall, eaves 0.25 m out, pitched
+## about 37 to 43 degrees. Returns [a, b, c, normal] per triangle, or nothing for a footprint too far from a rectangle.
+func _hip(poly: PackedVector2Array, fa: float, h: float, seed: float) -> Array:
+	var bi := 0; var bl := 0.0
+	for i in poly.size():
+		var l := poly[i].distance_squared_to(poly[(i + 1) % poly.size()])
+		if l > bl: bl = l; bi = i
+	var u := (poly[(bi + 1) % poly.size()] - poly[bi]).normalized(); var v := Vector2(-u.y, u.x)
+	var u0 := INF; var u1 := -INF; var v0 := INF; var v1 := -INF
+	for p in poly:
+		u0 = minf(u0, p.dot(u)); u1 = maxf(u1, p.dot(u)); v0 = minf(v0, p.dot(v)); v1 = maxf(v1, p.dot(v))
+	if fa < 0.8 * (u1 - u0) * (v1 - v0): return []
+	if v1 - v0 > u1 - u0:  # the longest wall is a gable end on a deep lot: run the ridge the long way
+		var tv := u; u = v; v = tv
+		var a0 := u0; var a1 := u1; u0 = v0; u1 = v1; v0 = a0; v1 = a1
+	u0 -= 0.25; u1 += 0.25; v0 -= 0.25; v1 += 0.25
+	var half := (v1 - v0) * 0.5; var vm := (v0 + v1) * 0.5; var rh := half * (0.75 + 0.2 * seed); var d := minf(half, (u1 - u0) * 0.5)
+	var p0 := _uv3(u, v, u0, v0, h); var p1 := _uv3(u, v, u1, v0, h); var p2 := _uv3(u, v, u1, v1, h); var p3 := _uv3(u, v, u0, v1, h)
+	var r0 := _uv3(u, v, u0 + d, vm, h + rh); var r1 := _uv3(u, v, u1 - d, vm, h + rh)
+	var out := []
+	for t in [[p0, p1, r1], [p0, r1, r0], [p2, p3, r0], [p2, r0, r1], [p1, p2, r1], [p3, p0, r0]]:
+		var a: Vector3 = t[0]; var b: Vector3 = t[1]; var c: Vector3 = t[2]
+		var n: Vector3 = (b - a).cross(c - a)
+		if n.length() < 1e-4: continue  # a square house's ridge is a point: its two flat slivers drop out
+		out.append_array([a, b, c, n.normalized() * (1.0 if n.y > 0.0 else -1.0)])
+	return out
+
+func _uv3(u: Vector2, v: Vector2, a: float, b: float, y: float) -> Vector3:
+	var q := u * a + v * b
+	return Vector3(q.x, y, q.y)
+
 ## How many metres of drivable centreline run through a footprint.
 func _road_inside(poly: PackedVector2Array) -> float:
 	var lo := poly[0]; var hi := poly[0]
@@ -540,6 +572,15 @@ func _buildings(list: Array) -> void:
 		for j in verts.size() - m2: norms.append(Vector3.UP); edges.append(Vector2(-1.0, 0.0))
 		for j in range(m2, verts.size()): coll.append(verts[j])  # roofs collide too: the camera arm can't drop through one into the rooms
 		for j in verts.size() - n0: cols.append(col); uvs.append(Vector2(seed, h))
+		var fa: float = absf(area) * 0.5
+		if h < 12.0 and fa > 30.0 and fa < 450.0 and nm == "":  # houses wear a hipped roof, not a flat box (5.1: Brookswood read as boxes)
+			var rf := _hip(poly, fa, h, seed)
+			var m3 := verts.size()
+			for j in range(0, rf.size(), 4):
+				_tri(verts, rf[j], rf[j + 1], rf[j + 2], rf[j + 3])
+				for q in 3: norms.append(rf[j + 3]); edges.append(Vector2(-1.0, 0.0))
+			for j in range(m3, verts.size()): coll.append(verts[j]); cols.append(ROOF[pick % ROOF.size()]); uvs.append(Vector2(seed, h))
+			if rf.size() > 0: stats.roofs = int(stats.get("roofs", 0)) + 1
 		var r := 0.0
 		for p in poly: r = max(r, p.distance_to(cx))
 		for gx in range(floori((cx.x - r) / GRID), floori((cx.x + r) / GRID) + 1):

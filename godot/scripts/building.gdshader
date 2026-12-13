@@ -60,6 +60,10 @@ void fragment() {
 		float n = h2(floor(wpos.xz * 0.5));
 		ALBEDO = mix(vec3(0.16, 0.17, 0.18), base * 0.5, 0.35 + 0.25 * tower) * (0.9 + 0.12 * n);
 		ROUGHNESS = 0.95; SPECULAR = 0.2;
+		if (wn.y < 0.97) {  // a house's pitched roof: its own shingle colour in courses 25 cm apart
+			float course = 0.8 + 0.2 * smoothstep(0.0, 0.12, fract(wpos.y * 4.0));
+			ALBEDO = base * (0.85 + 0.15 * n) * course; ROUGHNESS = 0.9;
+		}
 	} else {
 		vec2 tang = normalize(vec2(-wn.z, wn.x));
 		float along = dot(wpos.xz, tang);

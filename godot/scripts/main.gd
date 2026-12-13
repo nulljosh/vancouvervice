@@ -1201,6 +1201,7 @@ func _qa_traffic(check: Callable) -> void:
 	check.call(n >= 8, "traffic spawns on the streets (%d cars)" % n)
 	check.call(moved + waiting >= ceili(n * 0.75), "traffic drives: %d of %d cars went 20 m+ in 10 s, %d more wait at a red" % [moved, n, waiting])
 	check.call(inside == 0, "no traffic car inside a building (%d)" % inside)
+	check.call(int(city.stats.get("roofs", 0)) > 50, "houses wear pitched roofs, not flat boxes (%d)" % int(city.stats.get("roofs", 0)))
 	check.call(close == 0, "no two traffic cars on top of each other (%d)" % (close / 2))
 	if n > 0:
 		var c: Dictionary = T.cars[0]; var peds_before: int = A.peds.size()
