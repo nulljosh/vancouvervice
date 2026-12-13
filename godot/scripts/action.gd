@@ -958,24 +958,18 @@ func _police(dt: float) -> void:
 	var held := false; var near := false
 	for c in cops.duplicate():
 		var n: Node3D = c.node; c.t += dt; c.gun_t = float(c.get("gun_t", 2.0)) - dt
-		var dd := tgt - n.global_position; dd.y = 0.0; var hd := dd.length()
-		if hd > 170.0: cops.erase(c); n.queue_free(); cop_t = 8.0; continue  # it lost you
-		# Eyes: within 20 m, or a clear line (no building) within 120 m, looked for every 0.2 s. A cruiser that can't see
-		# you drives to where it last did (dispatch gives a new one your spot), so breaking the line round a corner works.
-		c.look_t = float(c.get("look_t", 0.0)) - dt
-		if c.look_t <= 0.0: c.look_t = 0.2; c.eyes = hd < 20.0 or hd < 120.0 and sees(n.global_position, tgt)
-		if c.eyes or not c.has("last"): c.last = tgt
-		if hd < 20.0 or hd < 55.0 and c.eyes: near = true  # out of sight round a building, the stars count down
-		if wanted >= 3 and hd < 28.0 and c.gun_t <= 0.0: c.gun_t = randf_range(1.4, 2.2); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
-		var aim: Vector3 = c.last
-		var d := aim - n.global_position; d.y = 0; var dist := d.length()
+		var dd := tgt - n.global_position; dd.y = 0.0
+		if dd.length() > 170.0: cops.erase(c); n.queue_free(); cop_t = 8.0; continue  # it lost you
+		if dd.length() < 20.0 or dd.length() < 55.0 and sees(n.global_position, tgt): near = true  # out of sight round a building, the stars count down
+		if wanted >= 3 and dd.length() < 28.0 and c.gun_t <= 0.0: c.gun_t = randf_range(1.4, 2.2); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
+		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
 		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
-		if hd < 2.6 and c.v > 6.0 and (car != null or c.v > 12.0):  # rammed (on foot they brake for you, unless they're flying)
+		if dist < 2.6 and c.v > 6.0 and (car != null or c.v > 12.0):  # rammed (on foot they brake for you, unless they're flying)
 			if car == null: hurt(c.v * 1.2)  # in a car, the car takes it (the _crash below), not you
-			if car: _crash(n, n.global_position.lerp(tgt, 0.5) + Vector3(0, 0.75, 0), -dd.normalized(), minf(c.v, 13.0))  # a PIT bump, not a write-off
+			if car: _crash(n, n.global_position.lerp(tgt, 0.5) + Vector3(0, 0.75, 0), -d.normalized(), minf(c.v, 13.0))  # a PIT bump, not a write-off
 			c.v = 0.0
-		if car == null and wanted >= 2 and hd < 12.0 and c.v < 1.5: held = true
+		if car == null and wanted >= 2 and dist < 12.0 and c.v < 1.5: held = true
 		var top := 0.0 if dist < (7.0 if car else 11.0) else minf(27.0, (dist - (0.0 if car else 6.0)) * 0.8)
 		if absf(off) > 0.9: top = minf(top, 7.0)
 		c.v = move_toward(c.v, top, 12.0 * dt)
@@ -988,7 +982,7 @@ func _police(dt: float) -> void:
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
 	book_t = book_t + dt if held else 0.0
 	if book_t >= 3.0: booked()
-	# stars only fade while no cruiser is on you (20 m) or sees you (55 m): break the line round a building and they count down, 20 s a star
+	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star
 	searching = wanted > 0 and not near
 	if wanted > 0:
 		wanted_t = wanted_t + dt if searching else 0.0
