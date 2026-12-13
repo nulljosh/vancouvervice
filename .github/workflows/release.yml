@@ -51,9 +51,41 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: mac-zip }
-      - run: |
+      - name: Build the DMG, Developer ID signed and notarized when the secrets exist
+        env:
+          P12: ${{ secrets.MACOS_CERT_P12 }}          # Developer ID Application identity, base64 .p12
+          P12_PASS: ${{ secrets.MACOS_CERT_PASSWORD }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}        # App Store Connect API key, for notarytool
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
           mkdir dmg && ditto -x -k VancouverVice-mac.zip dmg && ln -s /Applications dmg/Applications
+          APP="dmg/Vancouver Vice.app"; ID=""
+          if [ -n "$P12" ]; then
+            KC=$RUNNER_TEMP/sign.keychain-db; KP=$(uuidgen)
+            echo "$P12" | base64 --decode > $RUNNER_TEMP/id.p12
+            security create-keychain -p "$KP" $KC; security set-keychain-settings -lut 3600 $KC; security unlock-keychain -p "$KP" $KC
+            security import $RUNNER_TEMP/id.p12 -k $KC -P "$P12_PASS" -T /usr/bin/codesign; rm $RUNNER_TEMP/id.p12
+            security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" $KC > /dev/null
+            security list-keychains -d user -s $KC $(security list-keychains -d user | tr -d '"')
+            ID=$(security find-identity -v -p codesigning $KC | grep "Developer ID Application" | head -1 | awk '{print $2}')
+            test -n "$ID" || { echo "::error::MACOS_CERT_P12 holds no Developer ID Application identity"; exit 1; }
+            codesign --force --deep --options runtime --timestamp -s "$ID" "$APP"
+            codesign --verify --deep --strict -vv "$APP"
+          else
+            echo "::warning::No Developer ID secrets: the DMG is ad-hoc signed, so macOS asks players to allow it in Privacy & Security"
+          fi
           hdiutil create -volname "Vancouver Vice" -srcfolder dmg -ov -format UDZO VancouverVice.dmg
+          if [ -n "$ID" ]; then
+            codesign --timestamp -s "$ID" VancouverVice.dmg
+            echo "$ASC_KEY_P8" > $RUNNER_TEMP/key.p8
+            xcrun notarytool submit VancouverVice.dmg --key $RUNNER_TEMP/key.p8 --key-id "$ASC_KEY_ID" --issuer "$ASC_ISSUER_ID" --wait --timeout 30m | tee notary.log
+            grep -q "status: Accepted" notary.log || { echo "::error::notarization was not accepted"; exit 1; }
+            xcrun stapler staple VancouverVice.dmg
+            spctl -a -vv -t open --context context:primary-signature VancouverVice.dmg  # Gatekeeper's own verdict: no Privacy & Security trip
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: dmg, path: VancouverVice.dmg }
       - uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with: { files: VancouverVice.dmg, make_latest: false }
@@ -115,8 +147,8 @@ jobs:
   # Only now does the release become Latest: the site's download buttons point at releases/latest, so marking it
   # earlier (the first job to upload used to) left them 404 until the Godot builds landed.
   publish:
-    needs: [godot, windows, linux, android]
-    if: always() && needs.godot.result == 'success' && startsWith(github.ref, 'refs/tags/')
+    needs: [godot, dmg, windows, linux, android]
+    if: always() && needs.godot.result == 'success' && needs.dmg.result == 'success' && startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-24.04
     steps:
       - run: gh release edit "$GITHUB_REF_NAME" --latest --repo "$GITHUB_REPOSITORY"
