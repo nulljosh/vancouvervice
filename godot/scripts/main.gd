@@ -1851,14 +1851,15 @@ func _demo(dt: float) -> void:
 		if not ok: set_meta("failed", true)
 	if "--portrait" in OS.get_cmdline_user_args() and demo_t >= 0.0:  # the landing's crew cards: once the demo has set him up (below), the hero stands on the street, turned three-quarters to the camera, no HUD
 		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
-		if ph.model: ph.model.rotation.y = ph.yaw + ph.turn + 0.45; ph._play("idle")
+		var to_cam: Vector3 = (ph.arm.get_child(0) as Camera3D).global_position - ph.global_position
+		if ph.model: ph.model.rotation.y = atan2(to_cam.x, to_cam.z) + ph.turn + 0.35; ph._play("idle")  # the walk code's facing rule, pointed at the lens, a little off for three-quarters
 		ui.hud.visible = false; map.visible = false; settings.minimap = false; action.banner_t = 0.0
 		var pcam: Camera3D = ph.arm.get_child(0)
 		if not pcam.current: pcam.current = true  # the hero switch leaves the fly-in camera up: the close shot is the player's own
 		if switching: switching = false; _freeze(false)  # and a frozen player never pulls the camera in
-		ph.arm.spring_length = 2.4
+		ph.arm.spring_length = 2.1
 		if qa_t > 12.0:
-			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current and ph.arm.get_hit_length() < 3.0, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
+			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current and ph.arm.get_hit_length() < 2.6, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s

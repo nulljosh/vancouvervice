@@ -40,9 +40,9 @@ jobs:
               - { name: 19-expo-line, args: "--demo --as Joshua --mission expo_line --hour 16" }
               - { name: 20-false-creek, args: "--demo --as Joshua --mission false_creek --hour 15" }
               - { name: 21-door-hangers, args: "--demo --as Ben --mission door_hangers --hour 11" }  # Ben runs down a growth hacker in the West End
-              - { name: 23-portrait-joshua, args: "--demo --as Joshua --portrait --hour 16.5", timeout: 20 }  # landing crew cards
-              - { name: 24-portrait-dad, args: "--demo --as Brian --portrait --hour 16.5", timeout: 20 }
-              - { name: 25-portrait-ben, args: "--demo --as Ben --portrait --hour 16.5", timeout: 20 }
+              - { name: 23-portrait-joshua, args: "--demo --as Joshua --portrait --hour 16.5", timeout: 20, res: "1080x1350" }  # landing crew cards
+              - { name: 24-portrait-dad, args: "--demo --as Brian --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
+              - { name: 25-portrait-ben, args: "--demo --as Ben --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
               - { name: 22-drive-to-brookswood, args: "--demo --as Joshua --drive-to brookswood --hour 15", fps: 10, speed: 8, timeout: 240 }  # coast to the valley: downtown, Highway 1, every handoff, into Brookswood; filmed at 10 fps, played 8x
               - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
           CLIPS
@@ -85,7 +85,7 @@ jobs:
         run: |
           G=../Godot.app/Contents/MacOS/Godot; mkdir -p ../out
           $G --headless --import . > /dev/null 2>&1 || true
-          $G ${{ matrix.engine }} --path . --resolution 1280x720 --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
+          $G ${{ matrix.engine }} --path . --resolution ${{ matrix.res || '1280x720' }} --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
           cd ../out
           SP=${{ matrix.speed || 1 }}
           if [ "$SP" = 1 ]; then ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4
