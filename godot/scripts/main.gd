@@ -1179,6 +1179,7 @@ func _qa_jam(check: Callable) -> void:
 	var pa: Array = T.ahead(blk - d * 6.0, d, 16.0, c)
 	check.call(pc.get_meta("tow", false) and pa[3] == "parked", "a parked car left in a lane that traffic is stuck behind gets marked for the tow truck (%s)" % str(pa))
 	A.cars.erase(pc); pc.queue_free()
+	check.call(T.may_turn(6.0, 0.0, false) and not T.may_turn(6.0, 12.0, false) and not T.may_turn(3.0, 0.0, false), "a blocked car turns round once, then waits 20 s before it may again (no spinning in place)")
 	player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:

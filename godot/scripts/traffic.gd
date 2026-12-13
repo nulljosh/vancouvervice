@@ -111,6 +111,11 @@ func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
 	if skip != null and blocker != null and res[3] == "parked" and res[0] < 8.0: blocker.set_meta("tow", true)
 	return res
 
+## A blocked car turns round once, then not again for 20 s: boxed in front and back (a stopped hero, a jam) it used to
+## flip every 5 s and spin in place (seen live 2026-12-13 on Burrard Bridge).
+static func may_turn(blocked_t: float, turned_t: float, flee: bool) -> bool:
+	return blocked_t > (1.5 if flee else 5.0) and turned_t <= 0.0
+
 ## A car crossing my path at a junction: yield to traffic on my right (the other car then sees me on its left and
 ## goes), so two cars never meet in the middle. Looks 2.5 s ahead for the closest approach between the two.
 func _cross(c: Dictionary, p: Vector2, d: Vector2) -> bool:
@@ -211,14 +216,14 @@ func _step(c: Dictionary, dt: float) -> void:
 		if stop < INF: want = minf(want, maxf(0.0, stop * 0.9)); c.queued = c.v < 2.0 and stop < 3.0
 		if a[2] and a[0] < 10.0 and c.v < 2.0: c.queued = true  # in the queue behind it
 	if not flee and _cross(c, p, d): want = minf(want, 0.0 if c.v < 4.0 else c.v * 0.5)
-	c.wait -= dt
+	c.wait -= dt; c.turned_t = maxf(0.0, float(c.get("turned_t", 0.0)) - dt)
 	if c.wait > 0.0 or c.get("give_t", 0.0) > 0.0: want = 0.0  # give_t: backing off out of a jam (below)
 	c.v = move_toward(c.v, want, (6.0 if want > c.v else 14.0) * dt)
 	# stuck behind you or a parked car: honk, then turn around
 	if c.v < 0.3 and a[0] < 10.0 and not a[2]:  # (a queue at a light isn't a blockage: no honking, no U-turn)
 		c.blocked_t += dt
 		if a[1] and c.blocked_t > 1.5: _honk(c)
-		if c.blocked_t > (1.5 if flee else 5.0): var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0
+		if may_turn(c.blocked_t, float(c.get("turned_t", 0.0)), flee): var t0: int = c.a; c.a = c.b; c.b = t0; c.t = 1.0 - c.t; c.c = _next(c.a, c.b); c.blocked_t = 0.0; c.turned_t = 20.0
 	else: c.blocked_t = 0.0
 	c.honk_t -= dt
 	var t_was: float = c.t
