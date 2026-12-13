@@ -1,6 +1,6 @@
 # Vancouver Vice: the walkthrough
 
-Every story mission in order, the hero who takes it, what it pays, and each step as the game shows it.
+Every story mission, hero by hero (Joshua, Ben, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.
 The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_demo`); `python3 tools/make_guide.py` rewrites this page from the mission table.
 
 ## Controls
@@ -101,82 +101,7 @@ Pierce's runner grabbed your drive outside Stadium station. He's on the SkyTrain
 6. Grab: Grab the drive
 
 
-## 7. DAD'S HARD DRIVE
-
-**Brian**, from Joshua. Pays $500.
-
-Dad, someone pawned your hard drive. Every backup I own is on it. Get it back.
-
-1. Get in: Steal a car (E)
-2. Drive: Drive to Granville Pawn (yellow marker)
-3. Fight: Take out the guy who pawned it (red tag)
-4. Chase: His buddy's driving off with it. Wreck the car
-5. Fight: He's out. Take him down (red tag)
-6. Grab: Pick up Dad's hard drive
-7. Get in: Get back in the car (E)
-8. Drive: Bring it home to the garage
-
-Passed: Dad's hard drive is home
-
-## 8. REPO
-
-**Brian**, from Ben. Pays $900.
-
-1. Get in: Get a car (E)
-2. Drive: Drive to Pierce's parkade in Olympic Village
-3. Fight: Take out the vests guarding the van (red tags)
-4. Get in: Take back the van (E)
-5. Heat: Lose the cops
-6. Lose the cops: Lose the cops
-7. Drive: Bring the van home to the garage
-
-
-## 9. SEAGULL SEASON
-
-**Brian**, from The Crew. Pays $600.
-
-Dad keeps the backup USB in his fish and chips hand at Kits Beach. A seagull takes both.
-
-1. Get in: Get in a car (E)
-2. Drive: Drive down to Kits Beach for fish and chips
-3. Gull: Follow that gull. On foot. Guard your fries
-4. Grab: Grab the USB
-5. Get in: Get a car (E)
-6. Drive: Get the backup home to the garage
-
-
-## 10. SPRING TENSION
-
-**Brian**, from Mom. Pays $250.
-
-1. Get in: Get in the van (E)
-2. Drive: Get the spring to West 4th before his standup
-3. Walk: Walk up to the garage
-4. Hold: Wind the new spring. Thirty quarter turns
-5. Get in: Back in the van (E)
-6. Drive: Back to the garage
-
-Passed: The Tesla owner offers to pay in exposure. Dad invoices him anyway.
-
-## 11. RAINY DAY
-
-**Brian**, from Joshua. Pays $10,000.
-
-Pierce and Vance are sailing out of Coal Harbour with the deposits and my drive. Pick me up at Waterfront.
-
-1. Get in: Get in the van (E)
-2. Drive: Pick up Joshua at Waterfront station
-3. Switch hero: Joshua takes it from here
-4. Get in: Get in Dad's van. He's driving (E)
-5. Ride along: Dad drives to the marina. Drop Pierce's vests on the way (red tags)
-6. Grab: Grab the drive off the yacht
-7. Fight: Pierce's vests on the dock (red tags)
-8. Get in: Get in a car (E)
-9. Drive: Back to Dad at Waterfront. Cops or no cops
-
-Passed: It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.
-
-## 12. NO PAY, NO DOOR
+## 7. NO PAY, NO DOOR
 
 **Ben**, from Dad. Pays $350.
 
@@ -192,7 +117,7 @@ Harlan Vance's showhome door is off its track. Take the van. No discounts.
 8. Drive: Get the van home to Yaletown
 
 
-## 13. SLIDING DOORS
+## 8. SLIDING DOORS
 
 **Ben**, from Joshua. Pays $5,000.
 
@@ -210,7 +135,7 @@ Harlan Vance's presale deposits paid for FastFollow. The ledger is in his parkad
 10. Drive: Get the ledger home to Yaletown
 
 
-## 14. SMART GARAGE
+## 9. SMART GARAGE
 
 **Ben**, from Dad. Pays $700.
 
@@ -225,7 +150,7 @@ A Gastown startup's AI garage door app bricked forty doors in Yaletown. Their ma
 7. Drive: Back to Yaletown. Forty doors to fix
 
 
-## 15. DOOR HANGERS
+## 10. DOOR HANGERS
 
 **Ben**, from Dad. Pays $500.
 
@@ -239,3 +164,78 @@ Someone's hanging flyers on my customers' doors on Harwood. My logo, a QR code, 
 6. Get in: Back in the van (E)
 7. Drive: Get the list home to Yaletown
 
+
+## 11. DAD'S HARD DRIVE
+
+**Brian**, from Joshua. Pays $500.
+
+Dad, someone pawned your hard drive. Every backup I own is on it. Get it back.
+
+1. Get in: Steal a car (E)
+2. Drive: Drive to Granville Pawn (yellow marker)
+3. Fight: Take out the guy who pawned it (red tag)
+4. Chase: His buddy's driving off with it. Wreck the car
+5. Fight: He's out. Take him down (red tag)
+6. Grab: Pick up Dad's hard drive
+7. Get in: Get back in the car (E)
+8. Drive: Bring it home to the garage
+
+Passed: Dad's hard drive is home
+
+## 12. REPO
+
+**Brian**, from Ben. Pays $900.
+
+1. Get in: Get a car (E)
+2. Drive: Drive to Pierce's parkade in Olympic Village
+3. Fight: Take out the vests guarding the van (red tags)
+4. Get in: Take back the van (E)
+5. Heat: Lose the cops
+6. Lose the cops: Lose the cops
+7. Drive: Bring the van home to the garage
+
+
+## 13. SEAGULL SEASON
+
+**Brian**, from The Crew. Pays $600.
+
+Dad keeps the backup USB in his fish and chips hand at Kits Beach. A seagull takes both.
+
+1. Get in: Get in a car (E)
+2. Drive: Drive down to Kits Beach for fish and chips
+3. Gull: Follow that gull. On foot. Guard your fries
+4. Grab: Grab the USB
+5. Get in: Get a car (E)
+6. Drive: Get the backup home to the garage
+
+
+## 14. SPRING TENSION
+
+**Brian**, from Mom. Pays $250.
+
+1. Get in: Get in the van (E)
+2. Drive: Get the spring to West 4th before his standup
+3. Walk: Walk up to the garage
+4. Hold: Wind the new spring. Thirty quarter turns
+5. Get in: Back in the van (E)
+6. Drive: Back to the garage
+
+Passed: The Tesla owner offers to pay in exposure. Dad invoices him anyway.
+
+## 15. RAINY DAY
+
+**Brian**, from Joshua. Pays $10,000.
+
+Pierce and Vance are sailing out of Coal Harbour with the deposits and my drive. Pick me up at Waterfront.
+
+1. Get in: Get in the van (E)
+2. Drive: Pick up Joshua at Waterfront station
+3. Switch hero: Joshua takes it from here
+4. Get in: Get in Dad's van. He's driving (E)
+5. Ride along: Dad drives to the marina. Drop Pierce's vests on the way (red tags)
+6. Grab: Grab the drive off the yacht
+7. Fight: Pierce's vests on the dock (red tags)
+8. Get in: Get in a car (E)
+9. Drive: Back to Dad at Waterfront. Cops or no cops
+
+Passed: It starts raining. Joshua's app hits number one. FastFollow's copy is still in review.
