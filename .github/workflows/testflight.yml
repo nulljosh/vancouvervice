@@ -1,0 +1,77 @@
+name: TestFlight
+# A signed iPhone/iPad build uploaded to TestFlight. Dispatch only.
+# Needs repo secrets IOS_CERT_P12 + IOS_CERT_PASSWORD (Apple Distribution identity, base64 .p12), IOS_PROFILE (the
+# "Vancouver Vice App Store" profile, base64), and the ASC_* key release.yml uses; the app record for
+# com.jaybulb.vancouvervice must exist in App Store Connect. The build number is this workflow's run number.
+on:
+  workflow_dispatch:
+concurrency: { group: testflight, cancel-in-progress: false }
+jobs:
+  upload:
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      GV: "4.7.2"
+      TEAM: QMM486NPYC
+      P12: ${{ secrets.IOS_CERT_P12 }}
+      P12_PASS: ${{ secrets.IOS_CERT_PASSWORD }}
+      PROFILE: ${{ secrets.IOS_PROFILE }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Secrets present
+        run: |
+          for v in P12 P12_PASS PROFILE ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8; do [ -n "${!v}" ] || { echo "::error::missing secret for $v"; exit 1; }; done
+      - name: Install Godot and export templates
+        run: |
+          B=https://github.com/godotengine/godot-builds/releases/download/$GV-stable
+          curl -sSLO $B/Godot_v$GV-stable_macos.universal.zip && unzip -q Godot_v$GV-stable_macos.universal.zip
+          curl -sSLO $B/Godot_v$GV-stable_export_templates.tpz && unzip -q Godot_v$GV-stable_export_templates.tpz
+          T="$HOME/Library/Application Support/Godot/export_templates/$GV.stable"; mkdir -p "$(dirname "$T")" && mv templates "$T"
+      - name: Signing identity and profile
+        run: |
+          KC=$RUNNER_TEMP/sign.keychain-db; KP=$(uuidgen)
+          echo "$P12" | base64 --decode > $RUNNER_TEMP/id.p12
+          security create-keychain -p "$KP" $KC; security set-keychain-settings -lut 3600 $KC; security unlock-keychain -p "$KP" $KC
+          security import $RUNNER_TEMP/id.p12 -k $KC -P "$P12_PASS" -T /usr/bin/codesign; rm $RUNNER_TEMP/id.p12
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KP" $KC > /dev/null
+          security list-keychains -d user -s $KC $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning $KC | grep "Apple Distribution"
+          echo "$PROFILE" | base64 --decode > $RUNNER_TEMP/vv.mobileprovision
+          UUID=$(security cms -D -i $RUNNER_TEMP/vv.mobileprovision | plutil -extract UUID raw -)
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          cp $RUNNER_TEMP/vv.mobileprovision "$HOME/Library/MobileDevice/Provisioning Profiles/$UUID.mobileprovision"
+          echo "UUID=$UUID" >> $GITHUB_ENV
+          mkdir -p ~/.appstoreconnect/private_keys && echo "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+      - name: Export the Xcode project (release)
+        working-directory: godot
+        run: |
+          python3 ../tools/godot_data.py && mkdir -p export/ios
+          sed -i '' "s/^application\/version=.*/application\/version=\"${{ github.run_number }}\"/" export_presets.cfg
+          G=../Godot.app/Contents/MacOS/Godot
+          $G --headless --import . || true
+          $G --headless --export-release "iOS" export/ios/VancouverVice.xcodeproj
+      - name: Archive, sign and upload
+        working-directory: godot/export/ios
+        run: |
+          xcodebuild -project VancouverVice.xcodeproj -scheme VancouverVice -configuration Release -sdk iphoneos \
+            -destination generic/platform=iOS -archivePath $RUNNER_TEMP/vv.xcarchive archive \
+            CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM=$TEAM CODE_SIGN_IDENTITY="Apple Distribution" PROVISIONING_PROFILE_SPECIFIER=$UUID -quiet
+          cat > $RUNNER_TEMP/export.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>teamID</key><string>$TEAM</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict><key>com.jaybulb.vancouvervice</key><string>$UUID</string></dict>
+            <key>uploadSymbols</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath $RUNNER_TEMP/vv.xcarchive -exportOptionsPlist $RUNNER_TEMP/export.plist -exportPath $RUNNER_TEMP/ipa -quiet
+          ls -la $RUNNER_TEMP/ipa
+          xcrun altool --upload-app -f $RUNNER_TEMP/ipa/*.ipa -t ios --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee upload.log
+          grep -qiE "UPLOAD SUCCEEDED|No errors uploading" upload.log
