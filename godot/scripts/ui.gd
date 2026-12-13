@@ -209,7 +209,7 @@ func _card() -> PanelContainer:
 
 func _button(text: String, cb: Callable, align := HORIZONTAL_ALIGNMENT_CENTER) -> Button:
 	var b := Button.new(); b.text = text; b.custom_minimum_size = Vector2(320, 50); b.focus_mode = Control.FOCUS_ALL; b.alignment = align
-	b.add_theme_font_override("font", body); b.add_theme_font_size_override("font_size", 21)
+	b.add_theme_font_override("font", body); b.add_theme_font_size_override("font_size", 24)
 	b.add_theme_color_override("font_color", PAPER); b.add_theme_color_override("font_hover_color", INK); b.add_theme_color_override("font_focus_color", INK)
 	b.add_theme_stylebox_override("normal", _box(Color(0, 0, 0, 0), Color(0, 0, 0, 0), 14))
 	b.add_theme_stylebox_override("hover", _box(RED, Color(0, 0, 0, 0), 14))
@@ -466,23 +466,23 @@ func title(continue_text: String) -> void:
 	var edge := Panel.new(); edge.position = col.position; edge.size = col.size; edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.add_theme_stylebox_override("panel", sb); root.add_child(edge)
 	var v := VBoxContainer.new(); v.position = col.position + Vector2(36, 30); v.size = Vector2(col.size.x - 72, col.size.y - 60); v.add_theme_constant_override("separation", 6)
 	root.add_child(v)
-	v.add_child(_label("A  JAYBULB  GAME", 13, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
+	v.add_child(_label("A  JAYBULB  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
 	var size := int(clampf(col.size.x * 0.21, 72.0, 120.0)); v.add_child(_wordmark(size, HORIZONTAL_ALIGNMENT_LEFT))
-	v.add_child(_label("Welcome to Vancouver. Don't get caught.", 17, FOG, HORIZONTAL_ALIGNMENT_LEFT))
+	v.add_child(_label("Welcome to Vancouver. Don't get caught.", 22, FOG, HORIZONTAL_ALIGNMENT_LEFT))
 	var gap := Control.new(); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(gap)
 	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 2); v.add_child(b)
 	var L := HORIZONTAL_ALIGNMENT_LEFT
 	if continue_text != "":
 		b.add_child(_button("Continue", main.continue_game, L))
-		var c := _label(continue_text, 13, FOG, L); c.add_theme_constant_override("margin_left", 14); b.add_child(c)
+		var c := _label(continue_text, 16, FOG, L); c.add_theme_constant_override("margin_left", 14); b.add_child(c)
 	b.add_child(_button("New game", main.new_game, L))
 	var any := false
 	for i in main.SLOTS: any = any or not main.slot_info(i).is_empty()
 	if any: b.add_child(_button("Load game", func(): settings(title.bind(continue_text), "SAVES"), L))
 	b.add_child(_button("Settings", func(): settings(title.bind(continue_text)), L))
 	if not (OS.has_feature("web") or OS.has_feature("ios")): b.add_child(_button("Quit", main.quit_game, L))  # browsers and iOS have no quit
-	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0
-	var foot := _label("Version " + str(ProjectSettings.get_setting("application/config/version", "")), 12, FOG, L); v.add_child(foot)
+	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0; x.add_theme_font_size_override("font_size", 32)  # the menu list is the screen: big, like a poster
+	var foot := _label("Version " + str(ProjectSettings.get_setting("application/config/version", "")), 15, FOG, L); v.add_child(foot)
 	var bar := _tip_bar(tip_h / _k(), false); root.add_child(bar)
 	var ver := root.create_tween().set_loops(); ver.tween_interval(7.0); ver.tween_callback(_next_tip.bind(bar))
 	_focus_first(b)
