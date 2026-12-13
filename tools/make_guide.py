@@ -6,18 +6,19 @@ src = (root / "godot/scripts/action.gd").read_text()
 body = src[src.index("const MISSIONS := {"):]
 body = body[: body.index("\n}\n")]
 blocks = re.split(r'\n\t"([a-z_]+)": \{', body)[1:]
+HERO = ["Joshua", "Ben", "Brian"]  # each hero's jobs unlock in table order; Dad's chain ends on the Rainy Day finale, so it plays last
+pairs = sorted([(blocks[i], blocks[i + 1]) for i in range(0, len(blocks), 2)], key=lambda p: HERO.index(re.search(r'"hero": "([A-Za-z]+)"', p[1]).group(1)) if re.search(r'"hero": "([A-Za-z]+)"', p[1]) else 9)
 TYPE = {"steal": "Get in", "drive_to": "Drive", "kill": "Fight", "pickup": "Grab", "ride": "Ride along", "switch": "Switch hero",
         "stars": "Heat", "lose_stars": "Lose the cops", "go_to": "Go", "goto": "Go", "follow": "Follow", "chase": "Chase", "photo": "Photo", "walk_to": "Walk", "hold": "Hold"}
 def s(pat, b, d=""):
     m = re.search(pat, b); return m.group(1).replace('\\"', '"') if m else d
 out = ["# Vancouver Vice: the walkthrough", "",
-       "Every story mission in order, the hero who takes it, what it pays, and each step as the game shows it.",
+       "Every story mission, hero by hero (Joshua, Ben, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.",
        "The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_demo`); `python3 tools/make_guide.py` rewrites this page from the mission table.", "",
        "## Controls", "",
        "WASD move or drive, mouse look, E get in or out, left click shoot, right click aim, Shift run, Space jump or handbrake, Tab switch hero, M map, Esc pause. Phones get a stick and buttons.", ""]
 n = 0
-for i in range(0, len(blocks), 2):
-    mid, b = blocks[i], blocks[i + 1]
+for mid, b in pairs:
     if '"steps"' not in b: continue
     n += 1
     out += [f"## {n}. {s(r'\"title\": \"((?:[^\"\\\\]|\\\\.)*)\"', b, mid.upper())}", "",
@@ -30,4 +31,4 @@ for i in range(0, len(blocks), 2):
     out += ["", f"Passed: {passed}" if passed else "", ""]
 (root / "docs").mkdir(exist_ok=True)
 (root / "docs/guide.md").write_text("\n".join(l for l in out) .replace("\n\n\n", "\n\n"))
-print(f"docs/guide.md: {n} missions")
+print(f"docs/guide.md: {n} missions"); print(" ".join(m for m, _ in pairs))
