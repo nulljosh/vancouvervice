@@ -1849,6 +1849,14 @@ func _demo(dt: float) -> void:
 	var check := func(ok: bool, what: String):
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
+	if "--portrait" in OS.get_cmdline_user_args():  # the landing's crew cards: the hero stands on the street, turned three-quarters to the camera, no HUD, 8 s
+		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
+		if ph.model: ph.model.rotation.y = ph.yaw + ph.turn + 0.45; ph._play("idle")
+		ui.hud.visible = false; map.visible = false; action.banner_t = 0.0
+		if qa_t > 8.0:
+			check.call(ph.visible and not ui.hud.visible, "portrait of %s, facing the camera" % who)
+			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
+		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
 		if state == "title" and ui.visible: ui.visible = false; mark("title")
 		if qa_t > 30.0: get_tree().quit(0)
