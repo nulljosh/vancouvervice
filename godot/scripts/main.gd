@@ -1509,11 +1509,14 @@ func _qa_police(check: Callable) -> void:
 		player.global_position = Vector3(spot.x, home3.y, spot.y)
 		A.wanted = 2; A.cop_t = 99.0; A.cops.append(A._cruiser(hid))
 		for q in [hid, vis]:
-			var kc: Dictionary = A.cops[0]; kc.node.global_position = Vector3(q.x, 0.0, q.y); kc.v = 0.0
+			var kc: Dictionary = A.cops[0]; kc.node.global_position = Vector3(q.x, 0.0, q.y); kc.v = 0.0; kc.look_t = 0.0
 			A._police(0.05); los.append(A.searching)
+		# out of sight, it heads for where it last saw you, not where you are
+		var kc2: Dictionary = A.cops[0]; kc2.node.global_position = Vector3(hid.x, 0.0, hid.y); kc2.look_t = 0.0; kc2.last = Vector3(hid.x + 10.0, 0.0, hid.y)
+		A._police(0.05); var went: Vector3 = kc2.last; los.append(went.distance_to(Vector3(hid.x + 10.0, 0.0, hid.y)) < 0.1)
 		for c in A.cops: c.node.queue_free()
 		A.cops.clear(); player.global_position = home3
-	check.call(los == [true, false], "a cruiser round a building can't see you: the stars count down; in plain view they hold (%s, %d road spots)" % [str(los), road_spots.size()])
+	check.call(los == [true, false, true], "a cruiser round a building can't see you: the stars count down and it heads for where it last saw you; in plain view they hold (%s, %d road spots)" % [str(los), road_spots.size()])
 	A.wanted = 0; health = 100.0
 
 # --- the Lower Mainland: one map per area, handed off at the edges ---------------------------------------
