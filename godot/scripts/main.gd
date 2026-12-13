@@ -1187,6 +1187,8 @@ func _qa_jam(check: Callable) -> void:
 	var pa: Array = T.ahead(blk - d * 6.0, d, 16.0, c)
 	check.call(pc.get_meta("tow", false) and pa[3] == "parked", "a parked car left in a lane that traffic is stuck behind gets marked for the tow truck (%s)" % str(pa))
 	A.cars.erase(pc); pc.queue_free()
+	var mm := InputEventMouseMotion.new(); mm.relative = Vector2(1, 0); mm.screen_relative = Vector2(4, 0); var y0: float = player.yaw; player.apply_look(mm); var dy: float = y0 - player.yaw; player.yaw = y0
+	check.call(is_equal_approx(dy, 4.0 * 0.004 * player.sens), "mouse look reads screen pixels, so the desktop UI scale doesn't slow the camera (%.4f rad for 4 px)" % dy)
 	player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:
