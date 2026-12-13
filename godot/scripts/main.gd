@@ -525,6 +525,7 @@ func _tutorial(dt: float) -> void:
 
 func _unhandled_input(e: InputEvent) -> void:
 	if state == "map" and (e.is_action_pressed("ui_cancel") or e.is_action_pressed("map")): close_map(); get_viewport().set_input_as_handled(); return
+	if state == "map" and e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_T: next_town(); get_viewport().set_input_as_handled(); return
 	if state != "play": return
 	if e.is_action_pressed("map"): open_map(); get_viewport().set_input_as_handled(); return
 	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
@@ -556,6 +557,7 @@ func _physics_process(dt: float) -> void:
 func _process(dt: float) -> void:
 	if qa != "": _lapse()
 	if action: RenderingServer.global_shader_parameter_set("sig_clock", action.clock)  # signal lamps follow the cycle traffic obeys
+	if state == "play" and action and map: _town_gps(dt)
 	_dyn_res(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
@@ -765,6 +767,11 @@ func _qa(dt: float) -> void:
 		var r: PackedVector2Array = map.route
 		check.call(r.size() > 3 and r[0].distance_to(at_v) < 60.0 and r[r.size() - 1].distance_to(map.waypoint) < 80.0, "GPS routes along roads to a waypoint (%d points)" % r.size())
 		map.waypoint = Vector2.INF
+		if areas.size() > 2:  # T on the big map: GPS to the nearest other town, the route runs toward it
+			next_town(); var gt: String = gps_town; var gr: PackedVector2Array = map.route
+			var toward: Vector2 = from_latlon(Vector2(areas[gt].origin[0], areas[gt].origin[1]), area) if gt != "" else Vector2.ZERO
+			check.call(gt != "" and gr.size() > 3 and gr[gr.size() - 1].distance_to(toward) < at_v.distance_to(toward), "T on the big map routes the GPS toward another town (%s, %d points)" % [gt, gr.size()])
+			gps_town = ""; map.waypoint = Vector2.INF; map.update_route()
 		action.wanted = 2; action.cops.append(action._cruiser(at_v + Vector2(5, 0)))
 		for i in 4: action._police(1.0)
 		var bv := Vector2(player.global_position.x, player.global_position.z)
@@ -1475,6 +1482,34 @@ func _qa_police(check: Callable) -> void:
 var loot: Node3D
 var area := "downtown"
 var areas := {}
+
+## GPS to another town: T on the big map cycles the towns, nearest first, then off. The line runs to the edge of this
+## map toward it; drive off there and the handoff carries the choice into the next map, all the way in.
+var gps_town := ""
+var _gps_t := 0.0
+func next_town() -> void:
+	var me := to_latlon(action.here())
+	var ks: Array = areas.keys().filter(func(k): return k != "corridor" and k != area)
+	ks.sort_custom(func(a, b): return _km(me, a) < _km(me, b))
+	var i := ks.find(gps_town)
+	gps_town = ks[i + 1] if i + 1 < ks.size() else ""
+	if gps_town == "": map.waypoint = Vector2.INF; action._say("GPS OFF", ""); return
+	action._say("GPS: " + String(areas[gps_town].name).to_upper(), "%.0f km. Follow the line off the edge of town." % _km(me, gps_town))
+	_town_gps(0.0, true)
+
+func _km(ll: Vector2, town: String) -> float:
+	var o: Array = areas[town].origin
+	return Vector2((ll.x - float(o[0])) * 111.2, (ll.y - float(o[1])) * 72.6).length()
+
+func _town_gps(dt: float, now := false) -> void:
+	_gps_t -= dt
+	if gps_town == "" or not areas.has(gps_town) or (_gps_t > 0.0 and not now): return
+	_gps_t = 1.0
+	if area == gps_town:
+		map.waypoint = Vector2.ZERO  # into town: the middle of the map
+		if action.here().length() < 150.0: action._say("ARRIVED", String(areas[gps_town].name)); gps_town = ""; map.waypoint = Vector2.INF
+	else: map.waypoint = from_latlon(Vector2(areas[gps_town].origin[0], areas[gps_town].origin[1]), area)
+	map.update_route()
 var handoff := {}
 var area_t := 0.0
 var HANDOFF := "user://handoff.json"  # QA runs use their own file
@@ -1563,7 +1598,7 @@ func _edge(dt: float) -> void:
 func _handoff(to: String, ll: Vector2) -> void:
 	var out := {"area": to, "lat": ll.x, "lon": ll.y, "heading": action.car_h, "speed": action.car_v, "kind": action.car.get_meta("kind", "sedan"),
 		"who": who, "cash": cash, "played": played, "health": health, "done": action.done, "wanted": action.wanted,
-		"qa_t": float(handoff.get("qa_t", 0.0)) + demo_t, "qa_failed": has_meta("failed") or handoff.get("qa_failed", false), "from": area}
+		"qa_t": float(handoff.get("qa_t", 0.0)) + demo_t, "qa_failed": has_meta("failed") or handoff.get("qa_failed", false), "from": area, "gps_town": gps_town}
 	_carry(out); out.areas[who] = to
 	for k in get_meta_list(): if String(k).begins_with("x_"): out[k] = get_meta(k)  # QA state rides along
 	mark("handoff_" + to); print("area handoff ", area, " -> ", to, " at ", ll)
@@ -1603,7 +1638,7 @@ func _reload_to(out: Dictionary, live := true) -> void:
 func _from_handoff() -> void:
 	clock = float(handoff.get("clock", clock)); rain = float(handoff.get("rain", 0.0)); rain_to = float(handoff.get("rain_to", 0.0)); _wx_t = float(handoff.get("wx_t", 3.0))
 	if handoff.get("hour_set", false): set_meta("hour_set", true)
-	carry_guns = handoff.get("guns", {}); carry_weapon = handoff.get("weapon", "pistol")
+	carry_guns = handoff.get("guns", {}); carry_weapon = handoff.get("weapon", "pistol"); gps_town = String(handoff.get("gps_town", ""))
 	for k in handoff: if String(k).begins_with("x_"): set_meta(k, handoff[k])
 	if handoff.get("qa_failed", false): set_meta("failed", true)
 	if handoff.get("fresh", false): new_game(); return
