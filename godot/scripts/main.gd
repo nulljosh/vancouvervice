@@ -1185,8 +1185,10 @@ func _qa_traffic(check: Callable) -> void:
 	check.call(close == 0, "no two traffic cars on top of each other (%d)" % (close / 2))
 	if n > 0:
 		var c: Dictionary = T.cars[0]; var peds_before: int = A.peds.size()
+		var tnodes: Array = T.cars.map(func(x): return x.node)  # in a queue the car in the next lane can be nearer: E rightly takes that one
 		player.global_position = c.node.global_position + Vector3(1.5, 0.2, 0.0); A.use()
-		check.call(A.car == c.node and not c in T.cars and A.peds.size() == peds_before + 1, "E pulls the driver out of a traffic car and he runs")
+		var took: bool = A.car != null and A.car in tnodes and not T.cars.any(func(x): return x.node == A.car)
+		check.call(took and A.peds.size() == peds_before + 1, "E pulls the driver out of a traffic car and he runs (%s)" % ("the one beside him" if A.car == c.node else "the nearer one in the next lane" if took else "got %s, entering %s, walkers +%d" % [A.car, A.entering, A.peds.size() - peds_before]))
 		if A.car: A.use()
 	T.clear()
 
