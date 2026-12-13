@@ -1167,6 +1167,15 @@ func _qa_jam(check: Callable) -> void:
 	T.tick(0.0)
 	check.call(left_at == (5 if seen else 3) and not c2 in T.cars, "a car boxed in beside you leaves after %d tries %s (on try %d)" % [5 if seen else 3, "in view" if seen else "out of view", left_at])
 	A.cars.erase(bc); bc.queue_free(); player.global_position = hp0
+	# a car knocked out of traffic and left across a lane gets towed: 20 s out of shot, or 2 min in shot
+	var kc: Node3D = A.add_car(blk, d.orthogonal()); kc.set_meta("tow", true); var t0: int = A.towed
+	player.global_position = Vector3(blk.x, hp0.y, blk.y) + Vector3(d.orthogonal().x, 0, d.orthogonal().y) * 30.0  # near (the 160 m cull is not the tow)
+	var cam2 := get_viewport().get_camera_3d(); var shot: bool = cam2 != null and cam2.is_position_in_frustum(kc.global_position)
+	for i in 22: A.spawn_t = 0.0; A._populate(1.0)
+	var gone20: bool = not kc in A.cars
+	for i in 100: if kc in A.cars: A.spawn_t = 0.0; A._populate(1.0)
+	check.call(gone20 == (not shot) and not kc in A.cars and A.towed == t0 + 1 and A.city.road_dist(blk, 3.0) <= 2.6, "a car knocked into a lane gets towed (%s, gone after 20 s: %s)" % ["in shot" if shot else "out of shot", gone20])
+	player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; T.clear()

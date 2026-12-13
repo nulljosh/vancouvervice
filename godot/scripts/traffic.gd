@@ -281,6 +281,7 @@ func nearest(p: Vector3, r: float):
 var last_ped = null  # the driver take() pulled out
 func take(c: Dictionary, role := "") -> Node3D:
 	cars.erase(c)
+	c.node.set_meta("tow", true)  # out of traffic for good: if it ends up stopped in a lane, action._populate tows it
 	var n: Node3D = c.node; var f := Vector2(-sin(c.h), -cos(c.h)); var side := _right(f) * -2.2  # driver's door, the left side
 	var at := Vector2(n.global_position.x, n.global_position.z) + side
 	var ped: Dictionary = action.add_ped(at, role); last_ped = ped

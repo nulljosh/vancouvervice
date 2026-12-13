@@ -28,6 +28,7 @@ var wanted_t := 0.0
 var kills := 0
 var cool := 0.0
 var spawn_t := 0.0
+var towed := 0                # cars towed off the carriageway (_populate)
 var shot_snd: AudioStreamPlayer3D
 var engine: AudioStreamPlayer3D
 var squeal_snd: AudioStreamPlayer
@@ -136,6 +137,18 @@ func _populate(dt: float) -> void:
 		if p.node.global_position.distance_to(hero().global_position) > 110.0 and p.get("role", "") == "": p.node.queue_free(); peds.erase(p)
 	for c in cars.duplicate():
 		if c != car and c != mission.get("car") and not c.get_meta("keep", false) and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
+	# Tow: a car knocked out of traffic (or a wreck) stopped in a lane blocks the rail traffic behind it, and the jam
+	# never clears while you're near (2026-12-12: Rainy Day's van sat 20 min behind two sedans knocked sideways). Once
+	# it has sat still 20 s out of shot it's gone, or after 2 min anyway; cars parked at the kerb are left alone.
+	var cam := get_viewport().get_camera_3d()
+	for c in cars.duplicate():
+		if c == car or c == mission.get("car") or c.get_meta("keep", false) or not c.get_meta("tow", false): continue
+		var cp := Vector2(c.global_position.x, c.global_position.z)
+		if cp.distance_to(c.get_meta("tow_at", Vector2.INF)) > 0.5: c.set_meta("tow_at", cp); c.set_meta("tow_t", 0.0); continue
+		var tt: float = float(c.get_meta("tow_t", 0.0)) + 1.0; c.set_meta("tow_t", tt)
+		if city.road_dist(cp, 3.0) > 2.6: continue
+		var in_shot: bool = cam != null and cam.is_position_in_frustum(c.global_position)
+		if tt > 120.0 or tt > 20.0 and not in_shot: c.queue_free(); cars.erase(c); towed += 1
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	for q in near:
 		if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
@@ -927,11 +940,11 @@ func blown(n: Node3D, at: Vector3) -> void:
 		if not p.dead and p.node.global_position.distance_to(at) < 5.0: kill(p, at)
 	for c in cops.duplicate():
 		if c.node == n:  # its siren and lights die with it; the wreck stays
-			cops.erase(c); cars.append(n); cop_t = 6.0
+			cops.erase(c); cars.append(n); n.set_meta("tow", true); cop_t = 6.0
 			for a in n.find_children("*", "AudioStreamPlayer3D", true, false): (a as AudioStreamPlayer3D).stop()
 			c.red.light_energy = 0.0; c.blue.light_energy = 0.0
 	for tc in traffic.cars.duplicate():
-		if tc.node == n: traffic.cars.erase(tc); cars.append(n)
+		if tc.node == n: traffic.cars.erase(tc); cars.append(n); n.set_meta("tow", true)
 	for o in cars.duplicate() + traffic.cars.map(func(tc): return tc.node):
 		if o != n and is_instance_valid(o) and o.global_position.distance_to(n.global_position) < 6.0: D.hit(o, at, (o.global_position - at).normalized(), 30.0)
 
