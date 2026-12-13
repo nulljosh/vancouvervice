@@ -2,16 +2,14 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
-## Unreleased
+## 5.0.0: The story
+Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.
 New: a fast car is a hard target. The faster you drive, the more police shots miss, so outrunning three stars works.
 Fix: after dying you can always move again. A death while climbing into or out of a car could leave you frozen at the hospital.
 Fix: driving is smooth. The car, the hero, traffic and cruisers moved 60 times a second while the screen drew at its own rate, so the car stepped and the camera shook chasing it. Now they're drawn between steps, and the chase camera follows every frame.
 New: a body drops bundles of bills on the ground, not a floating green dollar sign.
 Fix: the loading screen tip, LOADING, spinner and wordmark scale with the screen. Full screen on a 4K or 5K display they were drawn at 720p size.
-
-## 5.0.0: The story
-Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.
-
+New: the Mac download is a signed, notarized disk image. It opens straight away, with no trip to Privacy & Security.
 Fix: no more black disc on explosions. Charring a wreck pushed its paint's metallic below 0 and roughness past 1, the lighting returned NaN, and the glow spread it into a black disc (and sometimes a black screen up close). Both stay in range now. Wreck smoke also fades in and swells as it rises.
 Fix: the browser test suite runs in 11 minutes, not 22. Under test the old browser game ticks every frame and draws every sixth; drawing every frame on the software renderer was starving the test timers.
 Rainy Day's finale ride: Joshua climbs into Dad's van at Waterfront and rides shotgun to the marina while Dad drives. Pierce's vests line the route; Dad pulls up beside each one until it's down, waits behind traffic and won't let you out until you're there.

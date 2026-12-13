@@ -20,11 +20,11 @@ So "GTA VI level" here means: **ten minutes in downtown Vancouver stands up next
 | Media | Phone with a social feed, texts, radio news about you, ads | Phone calls from mission givers only | F | Talk radio with ads and news that names what you did; a phone feed that posts about it |
 | Characters | Scanned faces, facial animation, hair and cloth | Three hero models, borrowed clips, no faces | F | Blinks and mouth flaps on calls, hair cards, a run and turn set of our own |
 | Light and weather | Ray-traced light, storms, wet streets, wind in every tree | Day and night, rain streaks, lit windows, wind sway | F | Wet roads that mirror the city at night, headlight beams, lightning, rain on the screen |
-| Driving | Hundreds of cars, weighty handling, deep damage | Sedan, van, taxi, boat, dents, smoke, fire | D | 8+ car models, body roll, handbrake slides, skid marks, tire smoke |
+| Driving | Hundreds of cars, weighty handling, deep damage | Sedan, van, taxi, boat, dents, smoke, fire, smooth at any frame rate (physics interpolation), faster cars are harder to hit | D+ | 8+ car models, body roll, handbrake slides, skid marks, tire smoke |
 | Combat and police | Cover, a weapon wheel, ragdolls, flanking SWAT, helicopters | 6 guns, armour, stars, roadblocks | D- | Cover, a weapon wheel, ragdolls, cops on foot that flank, a helicopter at 4 stars |
 | Story | A long voiced story, cutscenes, two leads | 15 missions, 3 heroes, phone calls, intros, an epilogue | D+ | Animated cutscenes at key beats, text-to-speech one-liners, a heist that uses all three |
 | Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
-| Stability | Ships at 30 fps on PS5 with some drops | 7 ms frames headless, every mission played in CI, zero engine errors gated | B | No stuck spots in a full demo run, a frame budget gate on a real GPU in CI |
+| Stability | Ships at 30 fps on PS5 with some drops | 7 ms frames headless, every mission played in CI, zero engine errors gated, signed and notarized Mac build, C++ hot paths started (vvcore) | B+ | No stuck spots in a full demo run, a frame budget gate on a real GPU in CI |
 
 ### Timeline
 Dates assume the loop keeps its current pace (5.0 went from 3 missions to 15 in four days). One theme per major. A major ships when a player would notice the leap in the first ten minutes.
