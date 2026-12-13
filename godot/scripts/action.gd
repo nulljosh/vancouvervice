@@ -1078,7 +1078,7 @@ const MISSIONS := {
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
-			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to FastFollow by the Steam Clock"},
+			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to Pierce's app studio by the Steam Clock"},
 			{"type": "kill", "at": "loft", "n": 2, "text": "Take out Pierce's vests (red tags)", "say": ["FASTFOLLOW", "Pierce's app studio. Two vests are reading your code."]},
 			{"type": "chase", "at": "loft", "text": "Pierce has your MacBook. Wreck his car (red marker)", "say": ["HE'S RUNNING", "Pierce, in the car, with your MacBook. Ram him."]},
 			{"type": "kill", "at": "drop", "n": 1, "text": "Pierce is out and shooting. Drop him", "say": ["HE'S OUT", "\"It's a fork, not a copy!\""]},
