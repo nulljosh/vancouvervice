@@ -226,6 +226,7 @@ func _shake(at: Vector3, amount: float) -> void:
 
 ## Send a car sliding (a knocked parked or traffic car), with some spin.
 func shove(n: Node3D, v: Vector2) -> void:
+	n.set_meta("tow", true)  # knocked: if it stops in a lane, action._populate tows it once it is out of shot
 	for l in loose:
 		if l.node == n: l.v += v; l.spin += randf_range(-1.0, 1.0) * v.length() * 0.08; return
 	loose.append({"node": n, "v": v, "spin": randf_range(-1.0, 1.0) * v.length() * 0.08})

@@ -90,18 +90,18 @@ func populate(p: Vector2, n: int) -> void:
 
 ## Distance to the nearest car or person in the lane ahead of p heading d (INF if clear), and whether it's the hero.
 func ahead(p: Vector2, d: Vector2, reach: float, skip = null) -> Array:
-	var r := _right(d); var res := [INF, false, false]  # distance, is it you, is it a car waiting at a light
-	var check := func(q: Vector2, width: float, is_hero: bool, queued := false):
+	var r := _right(d); var res := [INF, false, false, ""]  # distance, is it you, is it a car waiting at a light, what it is
+	var check := func(q: Vector2, width: float, is_hero: bool, queued := false, what := ""):
 		var rel := q - p; var f := rel.dot(d)
-		if f > 0.5 and f < reach and absf(rel.dot(r)) < width and f < res[0]: res[0] = f; res[1] = is_hero; res[2] = queued
+		if f > 0.5 and f < reach and absf(rel.dot(r)) < width and f < res[0]: res[0] = f; res[1] = is_hero; res[2] = queued; res[3] = what
 	for o in cars:
-		if o != skip: check.call(Vector2(o.node.global_position.x, o.node.global_position.z), 1.6, false, o.get("queued", false))
-	for c in action.cops: check.call(Vector2(c.node.global_position.x, c.node.global_position.z), 1.8, false)
+		if o != skip: check.call(Vector2(o.node.global_position.x, o.node.global_position.z), 1.6, false, o.get("queued", false), "traffic")
+	for c in action.cops: check.call(Vector2(c.node.global_position.x, c.node.global_position.z), 1.8, false, false, "cop")
 	var mc = action.mission.get("car")
-	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false)
+	if mc != null and is_instance_valid(mc) and mc != action.car: check.call(Vector2(mc.global_position.x, mc.global_position.z), 1.8, false, false, "mission car")
 	for n in action.cars:  # parked and abandoned cars, the hero's included
-		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false)
-	check.call(action.here(), 2.0, true)
+		if is_instance_valid(n) and n != action.car: check.call(Vector2(n.global_position.x, n.global_position.z), 1.9, false, false, "parked")
+	check.call(action.here(), 2.0, true, false, "hero")
 	return res
 
 ## A car crossing my path at a junction: yield to traffic on my right (the other car then sees me on its left and
@@ -281,6 +281,7 @@ func nearest(p: Vector3, r: float):
 var last_ped = null  # the driver take() pulled out
 func take(c: Dictionary, role := "") -> Node3D:
 	cars.erase(c)
+	c.node.set_meta("tow", true)  # out of traffic for good: if it ends up stopped in a lane, action._populate tows it
 	var n: Node3D = c.node; var f := Vector2(-sin(c.h), -cos(c.h)); var side := _right(f) * -2.2  # driver's door, the left side
 	var at := Vector2(n.global_position.x, n.global_position.z) + side
 	var ped: Dictionary = action.add_ped(at, role); last_ped = ped

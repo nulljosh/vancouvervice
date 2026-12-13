@@ -28,6 +28,7 @@ var wanted_t := 0.0
 var kills := 0
 var cool := 0.0
 var spawn_t := 0.0
+var towed := 0                # cars towed off the carriageway (_populate)
 var shot_snd: AudioStreamPlayer3D
 var engine: AudioStreamPlayer3D
 var squeal_snd: AudioStreamPlayer
@@ -136,6 +137,18 @@ func _populate(dt: float) -> void:
 		if p.node.global_position.distance_to(hero().global_position) > 110.0 and p.get("role", "") == "": p.node.queue_free(); peds.erase(p)
 	for c in cars.duplicate():
 		if c != car and c != mission.get("car") and not c.get_meta("keep", false) and c.global_position.distance_to(hero().global_position) > 160.0: c.queue_free(); cars.erase(c)
+	# Tow: a car knocked out of traffic (or a wreck) stopped in a lane blocks the rail traffic behind it, and the jam
+	# never clears while you're near (2026-12-12: Rainy Day's van sat 20 min behind two sedans knocked sideways). Once
+	# it has sat still 20 s out of shot it's gone, or after 2 min anyway; cars parked at the kerb are left alone.
+	var cam := get_viewport().get_camera_3d()
+	for c in cars.duplicate():
+		if c == car or c == mission.get("car") or c.get_meta("keep", false) or not c.get_meta("tow", false): continue
+		var cp := Vector2(c.global_position.x, c.global_position.z)
+		if cp.distance_to(c.get_meta("tow_at", Vector2.INF)) > 0.5: c.set_meta("tow_at", cp); c.set_meta("tow_t", 0.0); continue
+		var tt: float = float(c.get_meta("tow_t", 0.0)) + 1.0; c.set_meta("tow_t", tt)
+		if city.road_dist(cp, 3.0) > 2.6: continue
+		var in_shot: bool = cam != null and cam.is_position_in_frustum(c.global_position)
+		if tt > 120.0 or tt > 20.0 and not in_shot: c.queue_free(); cars.erase(c); towed += 1
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	for q in near:
 		if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
@@ -927,15 +940,22 @@ func blown(n: Node3D, at: Vector3) -> void:
 		if not p.dead and p.node.global_position.distance_to(at) < 5.0: kill(p, at)
 	for c in cops.duplicate():
 		if c.node == n:  # its siren and lights die with it; the wreck stays
-			cops.erase(c); cars.append(n); cop_t = 6.0
+			cops.erase(c); cars.append(n); n.set_meta("tow", true); cop_t = 6.0
 			for a in n.find_children("*", "AudioStreamPlayer3D", true, false): (a as AudioStreamPlayer3D).stop()
 			c.red.light_energy = 0.0; c.blue.light_energy = 0.0
 	for tc in traffic.cars.duplicate():
-		if tc.node == n: traffic.cars.erase(tc); cars.append(n)
+		if tc.node == n: traffic.cars.erase(tc); cars.append(n); n.set_meta("tow", true)
 	for o in cars.duplicate() + traffic.cars.map(func(tc): return tc.node):
 		if o != n and is_instance_valid(o) and o.global_position.distance_to(n.global_position) < 6.0: D.hit(o, at, (o.global_position - at).normalized(), 30.0)
 
 # --- police --------------------------------------------------------------------------------
+
+## Can a cruiser at `a` see the hero at `b`? No building footprint on the line between them (sampled every 4 m).
+func sees(a: Vector3, b: Vector3) -> bool:
+	var p := Vector2(a.x, a.z); var q := Vector2(b.x, b.z); var n := int(p.distance_to(q) / 4.0)
+	for i in range(1, n):
+		if city.blocked(p.lerp(q, float(i) / float(n))): return false
+	return true
 
 ## Two stars and up, VPD cruisers come for you: lights, siren, and they stay on your bumper until the stars fade.
 func _police(dt: float) -> void:
@@ -953,7 +973,7 @@ func _police(dt: float) -> void:
 		var n: Node3D = c.node; c.t += dt; c.gun_t = float(c.get("gun_t", 2.0)) - dt
 		var dd := tgt - n.global_position; dd.y = 0.0
 		if dd.length() > 170.0: cops.erase(c); n.queue_free(); cop_t = 8.0; continue  # it lost you
-		if dd.length() < 55.0: near = true
+		if dd.length() < 20.0 or dd.length() < 55.0 and sees(n.global_position, tgt): near = true  # out of sight round a building, the stars count down
 		if wanted >= 3 and dd.length() < 28.0 and c.gun_t <= 0.0: c.gun_t = randf_range(1.4, 2.2); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
 		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
@@ -975,7 +995,7 @@ func _police(dt: float) -> void:
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
 	book_t = book_t + dt if held else 0.0
 	if book_t >= 3.0: booked()
-	# stars only fade while no cruiser is close: get away and they count down, 20 s a star
+	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star
 	searching = wanted > 0 and not near
 	if wanted > 0:
 		wanted_t = wanted_t + dt if searching else 0.0

@@ -1167,6 +1167,15 @@ func _qa_jam(check: Callable) -> void:
 	T.tick(0.0)
 	check.call(left_at == (5 if seen else 3) and not c2 in T.cars, "a car boxed in beside you leaves after %d tries %s (on try %d)" % [5 if seen else 3, "in view" if seen else "out of view", left_at])
 	A.cars.erase(bc); bc.queue_free(); player.global_position = hp0
+	# a car knocked out of traffic and left across a lane gets towed: 20 s out of shot, or 2 min in shot
+	var kc: Node3D = A.add_car(blk, d.orthogonal()); kc.set_meta("tow", true); var t0: int = A.towed
+	player.global_position = Vector3(blk.x, hp0.y, blk.y) + Vector3(d.orthogonal().x, 0, d.orthogonal().y) * 30.0  # near (the 160 m cull is not the tow)
+	var cam2 := get_viewport().get_camera_3d(); var shot: bool = cam2 != null and cam2.is_position_in_frustum(kc.global_position)
+	for i in 22: A.spawn_t = 0.0; A._populate(1.0)
+	var gone20: bool = not kc in A.cars
+	for i in 100: if kc in A.cars: A.spawn_t = 0.0; A._populate(1.0)
+	check.call(gone20 == (not shot) and not kc in A.cars and A.towed == t0 + 1 and A.city.road_dist(blk, 3.0) <= 2.6, "a car knocked into a lane gets towed (%s, gone after 20 s: %s)" % ["in shot" if shot else "out of shot", gone20])
+	player.global_position = hp0
 
 func _qa_traffic(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; T.clear()
@@ -1490,6 +1499,30 @@ func _qa_police(check: Callable) -> void:
 	A.wanted = 1; A.wanted_t = 0.0; A.cop_t = 0.0
 	for k in 44: A._police(0.5)
 	check.call(A.wanted == 0, "with nobody chasing, a star fades in 20 s")
+	# line of sight: a cruiser behind a building lets the stars count down, one in plain view holds them. Where the
+	# steps above leave the hero varies (open ground some runs), so test from the first nearby road spot that has both.
+	var home3: Vector3 = player.global_position; var hid := Vector2.INF; var vis := Vector2.INF; var spot := Vector2.INF
+	var road_spots: Array = A.city.road_points_near(Vector2(home3.x, home3.z), 400.0)
+	for sp in road_spots.slice(0, 60):
+		var at2: Vector2 = sp; hid = Vector2.INF; vis = Vector2.INF
+		for rr in [25.0, 35.0, 45.0, 54.0]:
+			for k in 24:
+				var q: Vector2 = at2 + Vector2.from_angle(k * TAU / 24.0) * rr
+				if A.city.blocked(q): continue
+				var in_view: bool = A.sees(Vector3(q.x, 0.0, q.y), Vector3(at2.x, 0.0, at2.y))
+				if in_view and vis == Vector2.INF: vis = q
+				if not in_view and hid == Vector2.INF: hid = q
+		if hid != Vector2.INF and vis != Vector2.INF: spot = at2; break
+	var los := []
+	if spot != Vector2.INF:
+		player.global_position = Vector3(spot.x, home3.y, spot.y)
+		A.wanted = 2; A.cop_t = 99.0; A.cops.append(A._cruiser(hid))
+		for q in [hid, vis]:
+			var kc: Dictionary = A.cops[0]; kc.node.global_position = Vector3(q.x, 0.0, q.y); kc.v = 0.0
+			A._police(0.05); los.append(A.searching)
+		for c in A.cops: c.node.queue_free()
+		A.cops.clear(); player.global_position = home3
+	check.call(los == [true, false], "a cruiser round a building can't see you: the stars count down; in plain view they hold (%s, %d road spots)" % [str(los), road_spots.size()])
 	A.wanted = 0; health = 100.0
 
 # --- the Lower Mainland: one map per area, handed off at the edges ---------------------------------------
@@ -2125,6 +2158,8 @@ func _demo(dt: float) -> void:
 			for c in A.traffic.cars:
 				var q := Vector2(c.node.global_position.x, c.node.global_position.z)
 				if q.distance_to(me2) < 15.0: print("   car at ", q.round(), " v %.1f h %.2f wait %.1f blocked %.1f ahead_of_it %s" % [c.v, c.h, c.wait, c.blocked_t, str(A.traffic.ahead(A.traffic.rail(c), A.traffic._dir(c), 16.0, c))])
+			for n in A.cars:
+				if is_instance_valid(n) and n != A.car and Vector2(n.global_position.x, n.global_position.z).distance_to(me2) < 15.0: print("   parked %s at %s rot %.2f road %.1f m" % [n.get_meta("kind", "?"), Vector2(n.global_position.x, n.global_position.z).round(), n.rotation.y, city.road_dist(Vector2(n.global_position.x, n.global_position.z))])
 	if t < 3.5 and spree:
 		Input.action_press("forward"); Input.action_press("run")
 	elif t < 8.0 and spree:
