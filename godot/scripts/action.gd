@@ -264,6 +264,25 @@ func _boat_body() -> Node3D:
 
 ## Physics interpolation: a node moved on the physics tick (60 Hz) is drawn between its last two spots, so it glides
 ## at any frame rate instead of stepping. Call after placing it, so it doesn't streak in from where it was made.
+## Headlights: two beams on whatever car you're in, up from dusk (or under a dark rain sky), so the road ahead isn't black at night.
+var lamps: Node3D
+func headlights() -> void:
+	var dark: float = clampf((maxf(main.night, main.rain * 0.5) - 0.25) / 0.5, 0.0, 1.0)
+	if car == null or not is_instance_valid(car) or car.get_meta("kind", "") == "boat" or dark <= 0.0:
+		if lamps and is_instance_valid(lamps): lamps.visible = false
+		return
+	if lamps == null or not is_instance_valid(lamps):  # built once; it went with the car if that car was freed
+		lamps = Node3D.new(); lamps.name = "Headlights"
+		for x in [-0.62, 0.62]:
+			var s := SpotLight3D.new(); s.position = Vector3(x, 0.72, 0.0); s.rotation.x = deg_to_rad(-7.0)  # aimed a little down the road
+			s.spot_range = 40.0; s.spot_angle = 30.0; s.spot_attenuation = 0.7; s.light_color = Color(1.0, 0.95, 0.84); s.shadow_enabled = false
+			lamps.add_child(s)
+	if lamps.get_parent() != car:
+		if lamps.get_parent(): lamps.get_parent().remove_child(lamps)
+		car.add_child(lamps)
+	lamps.position = Vector3(0, 0, -D.half(car).z); lamps.visible = true  # the nose: cars face -Z
+	for s in lamps.get_children(): (s as SpotLight3D).light_energy = 3.2 * dark
+
 func smooth(n: Node3D) -> void:
 	n.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_ON; n.reset_physics_interpolation()
 
@@ -1794,6 +1813,7 @@ func _physics_process(dt: float) -> void:
 	if car and mission.has("ride") and car == mission.get("car"): _ride(dt)  # riding shotgun: Dad has the wheel
 	elif car: _drive(dt)
 	else: _keep_out_of_cars()
+	headlights()
 	D.tick(dt)
 	if reload_t > 0.0:
 		reload_t -= dt

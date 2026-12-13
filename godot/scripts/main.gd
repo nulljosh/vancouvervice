@@ -697,7 +697,15 @@ func _qa(dt: float) -> void:
 		var c0 := clock; _daylight(23.0)
 		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0
 		check.call(night > 0.95 and sun.light_energy < 0.5 and lamps > 5.0, "at 11 pm it is night: moonlight %.2f, street lamps %.1f, windows lit (night %.2f)" % [sun.light_energy, lamps, night])
-		_daylight(13.0); check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -45.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
+		var hc: Node3D = action.car  # night: the car you're in lights the road
+		if action.cars.size() > 0: action.car = action.cars[0]
+		action.headlights()
+		var beams: Node3D = action.lamps
+		check.call(action.car == null or (beams != null and beams.visible and beams.get_parent() == action.car and (beams.get_child(0) as SpotLight3D).light_energy > 2.5), "at night your car's headlights light the road ahead")
+		_daylight(13.0); action.headlights()
+		check.call(action.car == null or (beams != null and not beams.visible), "and they're off by day")
+		action.car = hc; action.headlights()
+		check.call(night < 0.01 and sun.light_energy > 1.9 and sun.rotation_degrees.x < -45.0, "at 1 pm the sun is high again (%.0f deg)" % -sun.rotation_degrees.x)
 		_daylight(19.0); check.call(night > 0.2 and night < 0.5, "7 pm is dusk, between the two (night %.2f)" % night)
 		var r0 := rain; rain = 1.0; _weather(0.0); _daylight(13.0)
 		var sm: ShaderMaterial = env.sky.sky_material
