@@ -149,3 +149,5 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] Empty land between towns on the drive to Brookswood. Pitched roofs only cover houses; shops and low blocks are still boxes.
 - [ ] TestFlight: needs Joshua's OK for the IOS_* repo secrets and the App Store Connect 2FA app record.
 - [ ] Seen live 2026-12-13 (Burrard Bridge, "Lose the cops", 2 stars): the bot sits in traffic instead of evading, no cruiser ever shows up, so the stars just wait to fade, and traffic cars spin in place round the stopped hero (the blocked U-turn in traffic.gd `_step` flips back and forth). Wanted cops should spawn and chase into view; the bot should drive away from the last cruiser it saw; a blocked car turns round once, smoothly.
+- [ ] CI/CD speed pass (the `ci` skill): audit the last 150 runs, cut macOS slot use, film reels faster, budget each job. Asked 2026-12-13, deferred to the usage reset.
+- [ ] Landing page refresh in the style of joshuatree, keyrate and plank. Asked 2026-12-13, deferred to the usage reset.

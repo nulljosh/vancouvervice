@@ -35,6 +35,8 @@ New to it? The [player guide](docs/guide.md) has the controls and the basics.
 W A S D to move, Shift to run, Space to jump. Mouse to look, Q or right-click to aim, click to shoot. E to jack a car, comma and period for the radio, M for the map, Tab to switch characters, Esc for the menu. Every key is listed in Settings > Controls. On phones: stick on the left, drag to look, buttons on the right.
 
 ## Timeline
+<img src="docs/story.svg" alt="The story: 15 missions across Joshua, Ben and Dad" width="100%">
+
 Every version, shipped and planned, with dates: see the [roadmap](roadmap.md#timeline). Every release is in the [changelog](CHANGELOG.md).
 
 ## Build
