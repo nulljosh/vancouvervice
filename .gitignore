@@ -28,3 +28,9 @@ tools/overture-corridor.json
 unreal/.drive
 __pycache__/
 /site/native
+
+# vvcore GDExtension: godot-cpp is cloned by CI, the built libraries land in godot/bin/
+native/godot-cpp/
+native/**/*.os
+native/**/*.o
+godot/bin/

@@ -1,0 +1,12 @@
+#!/usr/bin/env python
+# vvcore: Vancouver Vice's C++ hot paths as a GDExtension. Build: scons platform=<macos|windows|linux> target=<template_debug|template_release>
+# godot-cpp (branch 4.5) is cloned next to this file by CI; GDExtension built on 4.5 runs on Godot 4.7.
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src/"])
+sources = Glob("src/*.cpp")
+out = "../godot/bin/"
+if env["platform"] == "macos":
+    lib = env.SharedLibrary(out + "libvvcore.macos.{}.framework/libvvcore.macos.{}".format(env["target"], env["target"]), source=sources)
+else:
+    lib = env.SharedLibrary(out + "libvvcore{}{}".format(env["suffix"], env["SHLIBSUFFIX"]), source=sources)
+Default(lib)
