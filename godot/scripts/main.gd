@@ -753,6 +753,9 @@ func _qa(dt: float) -> void:
 		action.hurt(100.0); var at_v := Vector2(player.global_position.x, player.global_position.z)
 		check.call(health == 100.0 and cash == 400 and at_v.distance_to(action.VGH) < 150.0, "CANUCKED: back at VGH, healed, -$100 (%.0f m)" % at_v.distance_to(action.VGH))
 		check.call(action.death_fx != null and action.death_fx.get_node("Title").text == "CANUCKED" and not action.dying, "the CANUCKED screen is built (grey-out shader and title)")
+		player.set_physics_process(false); player.set_process_unhandled_input(false); action.entering = true; Engine.time_scale = 0.3  # died mid-climb, frozen: the next death must hand control back
+		action.hurt(200.0)
+		check.call(player.is_physics_processing() and player.is_processing_unhandled_input() and not action.entering and Engine.time_scale == 1.0 and player.visible, "after CANUCKED you can always move again, even if you died climbing into a car")
 		var q := InputEventAction.new(); q.action = "aim_toggle"; q.pressed = true; player._unhandled_input(q)
 		check.call(player.aim_lock, "Q toggles aiming without the right mouse button")
 		player.aim_lock = false

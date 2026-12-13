@@ -504,6 +504,7 @@ var book_t := 0.0
 func booked() -> void:
 	book_t = 0.0; _respawn(_home(VPD), 200, "BOOKED", "Released from VPD on Cambie. -$200" if main.area == "downtown" else "Released from the RCMP detachment. -$200")
 
+var lives := 0
 func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	if car: use()
 	var h := hero(); var spot: Vector2 = city.open_spot(where)
@@ -511,6 +512,12 @@ func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	main.health = 100.0; main.armour = 0.0; main.cash = maxi(0, main.cash - fee); wanted = 0
 	for c in cops: c.node.queue_free()
 	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
+	lives += 1  # a climb in or out cut short by this respawn sees it and stops (_get_in, use)
+	if car == null:  # control always comes back: a death mid-climb, mid-fling or mid-pause left him frozen on the hospital steps
+		entering = false; h.driving = false; h.speed_kick = 0.0; h.visible = true; h.collision_layer = 1; h.collision_mask = 3
+		h.set_physics_process(true); h.set_process_unhandled_input(true); h.reset_physics_interpolation()
+		if h.anim: h.anim.speed_scale = 1.0
+	Engine.time_scale = 1.0
 	_say(title, sub)
 	if not step().is_empty() and title in mission.def.get("fail", []): _fail(title)
 
@@ -714,8 +721,10 @@ func use(quick := false) -> void:
 			if h.model and away.length() > 0.01: h.model.rotation.y = atan2(away.x, away.z) + h.turn
 			h._play("walk")
 			var tw := create_tween(); tw.tween_property(h, "global_position", out + Vector3(0, 0.2, 0), 0.4).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			var life := lives
 			await tw.finished
-			entering = false; auto.erase("use")  # a scripted press made while he climbed out is stale: it would put him straight back in
+			entering = false; auto.erase("use")
+			if life != lives: return  # respawned while stepping out: _respawn already put him on his feet somewhere else  # a scripted press made while he climbed out is stale: it would put him straight back in
 		h.global_position = out + Vector3(0, 0.2, 0); h.reset_physics_interpolation(); h.visible = true; h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3  # world and cars
 		return
 	if entering: return
@@ -730,7 +739,9 @@ func use(quick := false) -> void:
 	if tc != null and tc.node.global_position.distance_to(h.global_position) < bd:  # pull the driver out
 		best = traffic.take(tc); cars.append(best)
 	if best == null: return
+	var life := lives
 	await _get_in(h, best)
+	if life != lives: entering = false; return  # he died or was booked while climbing in: he's at the hospital now, not in that car
 	auto.erase("use")  # a scripted press made during the climb-in is stale: it would pull him straight back out
 	if not is_instance_valid(best) or D.wrecked(best): h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3; return  # it blew up as he got in: he's still on foot
 	car = best; car_h = best.rotation.y; car_v = 0.0; smooth(best)

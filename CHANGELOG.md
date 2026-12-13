@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: after dying you can always move again. A death while climbing into or out of a car could leave you frozen at the hospital.
 Fix: driving is smooth. The car, the hero, traffic and cruisers moved 60 times a second while the screen drew at its own rate, so the car stepped and the camera shook chasing it. Now they're drawn between steps, and the chase camera follows every frame.
 New: a body drops bundles of bills on the ground, not a floating green dollar sign.
 Fix: the loading screen tip, LOADING, spinner and wordmark scale with the screen. Full screen on a 4K or 5K display they were drawn at 720p size.
