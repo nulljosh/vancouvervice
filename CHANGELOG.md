@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: a hard crash knocks the bumper off, then the bonnet; they tumble and lie in the road. Every shot throws a spent brass case.
+
 New: GPS to another town. Press T on the big map to pick a town, nearest first. The line leads to the edge of the map, and the route carries on through every town until you arrive, all the way to Brookswood or Chilliwack.
 
 ## 5.0.0: The story

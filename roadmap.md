@@ -26,6 +26,16 @@ So "GTA VI level" here means: **ten minutes in downtown Vancouver stands up next
 | Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
 | Stability | Ships at 30 fps on PS5 with some drops | 7 ms frames headless, every mission played in CI, zero engine errors gated, signed and notarized Mac build, C++ hot paths started (vvcore) | B+ | No stuck spots in a full demo run, a frame budget gate on a real GPU in CI |
 
+### Gaps from a peer build (Enigma, "Claude Fable 5.2: I Forced AI to Build GTA 6", Dec 12)
+His Unreal build has things we don't. Patched the same day: panels that fly off in a crash, brass from every shot.
+Still missing, slotted into the majors below:
+- 6.0: a phone with texts, a camera with selfies, and a social feed that posts your crashes and chases.
+- 6.0: voiced heroes and walkers (now on-screen lines only).
+- 8.0: melee (bat, fists, takedowns from behind), a car that stops driving once the engine is gone, reload and hold animations per gun.
+- 9.0: a dog that follows you, animals in parks, idle scenes (workers on a break, people chatting), a club with dancers inside.
+- 9.0: car tuning at the respray (paint, wheels, neon), not just colour and armour.
+- 10.0: a bank heist with guards, a cashier, a vault and a getaway.
+
 ### Timeline
 Dates assume the loop keeps its current pace (5.0 went from 3 missions to 15 in four days). One theme per major. A major ships when a player would notice the leap in the first ten minutes.
 

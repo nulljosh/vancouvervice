@@ -830,8 +830,10 @@ func _qa_loot(check: Callable) -> void:
 	A.pick_weapon("shotgun")
 	check.call(A.weapon == "shotgun" and A.ammo == 6, "3 takes it out (%s %d)" % [A.weapon, A.ammo])
 	var before: int = A.kills; A.cool = 0.0; A.reload_t = 0.0
+	var brass: int = A.D.casings
 	A.shoot()
 	check.call(A.ammo == 5 and A.cool > 0.5, "the shotgun fires 8 pellets and pumps (%.2f s)" % A.cool)
+	check.call(A.D.casings == brass + 1, "each shot throws a spent case out of the gun (%d)" % (A.D.casings - brass))
 	A.pick_weapon("pistol")
 	check.call(A.weapon == "pistol" and A.ammo > 0, "1 switches back to the pistol")
 	A.next_weapon()
@@ -1292,6 +1294,13 @@ func _qa_damage(check: Callable) -> void:
 	A.auto.erase("throttle"); A.auto.erase("steer")
 	check.call(D.hp(b) < 100.0 and D.hp(a) < hp_a and b.global_position.distance_to(b0) > 2.0, "a 20 m/s crash: both cars crumple (hp %.0f and %.0f), the other one slides %.0f m" % [D.hp(a), D.hp(b), b.global_position.distance_to(b0)])
 	A.car = null; A.car_v = 0.0
+	b.set_meta("hp", 100.0); b.remove_meta("lost_bumper"); b.remove_meta("lost_hood")  # a hard hit to the nose: bumper and bonnet come off and lie on the road
+	var n0: int = D.debris.size()
+	D.hit(b, b.global_position - b.global_basis.z * 2.0 + Vector3(0, 0.6, 0), b.global_basis.z, 62.0)
+	var fresh: Array = D.debris.slice(n0)
+	for k in 180: D.tick(1.0 / 60.0)
+	var lying: int = fresh.filter(func(x): return x.rest and is_instance_valid(x.node) and x.node.global_position.distance_to(b.global_position) < 15.0).size()
+	check.call(fresh.size() == 2 and lying == 2, "a hard crash knocks the bumper and the bonnet off, and they land on the road (%d off, %d lying)" % [fresh.size(), lying])
 	var tcs: Array = A.traffic.cars.filter(func(t): return is_instance_valid(t.node))
 	var smooth_ok: bool = ProjectSettings.get_setting("physics/common/physics_interpolation", false) and player.is_physics_interpolated() and not player.cam_pivot.is_physics_interpolated() and a.is_physics_interpolated() and (tcs.is_empty() or tcs[0].node.is_physics_interpolated())
 	var was_driving: bool = player.driving; player.driving = true; player.drive_car = a; player.drive_v = 20.0; player.drive_st = 0.0; player.look_t = 2.0; player.cine_t = 0.0

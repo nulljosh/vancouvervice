@@ -588,6 +588,7 @@ func shoot() -> void:
 		if h.aimer: h.aimer.aim_dir = fwd
 	var muzzle := h.global_position + Vector3(0, 1.35, 0) + Vector3(fwd.x, 0, fwd.z).normalized() * 0.6
 	flash.global_position = muzzle; flash.light_energy = 6.0
+	if car == null and not W.get("boom", false): D.eject(muzzle - Vector3(fwd.x, 0, fwd.z).normalized() * 0.35, Vector3(-fwd.z, 0, fwd.x).normalized())  # brass out to the right
 	create_tween().tween_property(flash, "light_energy", 0.0, 0.08)
 	var any_ped := false
 	for k in int(W.pellets):  # a shotgun throws a cone of pellets; the rest one round
