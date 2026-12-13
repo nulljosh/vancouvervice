@@ -654,7 +654,10 @@ func _qa(dt: float) -> void:
 	if touch and at.call(9.5):
 		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
-	if at.call(6.0): shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
+	if at.call(6.0):
+		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
+		var tb: Control = ui._tip_bar(64.0, true); var tl: Label = tb.get_meta("tip"); var kk: float = ui._k()
+		check.call(tl.get_theme_font_size("font_size") == int(17 * kk) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
 	if at.call(8.0):
 		shot.call("_3.png"); new_game(); player.qa_forward = true; set_meta("p0", player.global_position)
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
@@ -1434,7 +1437,10 @@ func _qa_police(check: Callable) -> void:
 	for k in 120: A.book_t = 0.0; A._police(0.1)  # (no booking: the cruisers park right next to you)
 	check.call(A.cops.size() == 4, "4 stars: 4 cruisers (%d)" % A.cops.size())
 	var me: Vector2 = A.here(); var dir: Vector2 = A.street_dir(me)
-	var tc: Node3D = A.add_car(me, dir); A.car = tc; A.car_h = atan2(-dir.x, -dir.y); A.block_t = 0.0; A._roadblocks(0.1)
+	var tc: Node3D = A.add_car(me, dir); A.car = tc
+	for d2 in [dir, -dir]:  # where earlier steps leave the hero varies run to run; facing a dead end there's no road ahead to block (a flaky 0 on main)
+		A.car_h = atan2(-d2.x, -d2.y); A.block_t = 0.0; A._roadblocks(0.1)
+		if not A.blocks.is_empty(): break
 	check.call(A.blocks.size() == 2, "4 stars: a roadblock of 2 cruisers goes up ahead (%d)" % A.blocks.size())
 	A.car = null; A.cars.erase(tc); tc.queue_free()
 	var s0: int = A.shots_at_hero; var c0: Node3D = A.cops[0].node
