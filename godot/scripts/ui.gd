@@ -285,25 +285,29 @@ func _frame(hole := Rect2()) -> Control:
 	return f
 
 ## The bottom strip every loading screen has: TIP tag, the joke, and on the right a spinner, a word and a bar.
+## UI sized in pixels reads tiny full screen on a 4K or 5K display: k scales the loading card with the screen height (1 at 720p and below).
+func _k() -> float:
+	return clampf(_size().y / 720.0, 1.0, 3.0)
+
 func _tip_bar(h: float, loading: bool) -> Control:
-	var s := _size()
+	var s := _size(); var k := _k(); h *= k
 	var bar := Control.new(); bar.position = Vector2(0, s.y - h); bar.size = Vector2(s.x, h); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, .82); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bar.add_child(bg)
-	var row := HBoxContainer.new(); row.position = Vector2(28, 0); row.size = Vector2(s.x - 56, h); row.add_theme_constant_override("separation", 16); row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var tag := _tag("TIP", 20); tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(tag)
-	var tip := _label(TIPS[_tip], 17, PAPER, HORIZONTAL_ALIGNMENT_LEFT); tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var row := HBoxContainer.new(); row.position = Vector2(28 * k, 0); row.size = Vector2(s.x - 56 * k, h); row.add_theme_constant_override("separation", int(16 * k)); row.alignment = BoxContainer.ALIGNMENT_BEGIN
+	var tag := _tag("TIP", int(20 * k)); tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(tag)
+	var tip := _label(TIPS[_tip], int(17 * k), PAPER, HORIZONTAL_ALIGNMENT_LEFT); tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.size_flags_vertical = Control.SIZE_FILL
 	row.add_child(tip); bar.set_meta("tip", tip); bar.add_child(row)
 	if loading:
-		var spin := Control.new(); spin.custom_minimum_size = Vector2(26, 26); spin.size_flags_vertical = Control.SIZE_SHRINK_CENTER; spin.pivot_offset = Vector2(13, 13)
+		var spin := Control.new(); spin.custom_minimum_size = Vector2(26, 26) * k; spin.size_flags_vertical = Control.SIZE_SHRINK_CENTER; spin.pivot_offset = Vector2(13, 13) * k
 		spin.draw.connect(func():
-			spin.draw_arc(Vector2(13, 13), 10, 0, TAU, 32, Color(INK, .18), 3.0, true)
-			spin.draw_arc(Vector2(13, 13), 10, 0, TAU * 0.3, 16, INK, 3.0, true))
+			spin.draw_arc(Vector2(13, 13) * k, 10 * k, 0, TAU, 32, Color(INK, .18), 3.0 * k, true)
+			spin.draw_arc(Vector2(13, 13) * k, 10 * k, 0, TAU * 0.3, 16, INK, 3.0 * k, true))
 		spin.create_tween().set_loops().tween_property(spin, "rotation", TAU, 0.9).from(0.0)
-		row.add_child(spin); var w := _label("LOADING", 22, INK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(display, 3)); w.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(w)
+		row.add_child(spin); var w := _label("LOADING", int(22 * k), INK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(display, 3)); w.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(w)
 		bar.set_meta("word", w)
-		var track := ColorRect.new(); track.color = Color(INK, .12); track.position = Vector2(0, 0); track.size = Vector2(s.x, 4); bar.add_child(track)
-		var fill := ColorRect.new(); fill.color = RED; fill.size = Vector2(s.x * 0.34, 4); bar.add_child(fill); bar.set_meta("fill", fill)
+		var track := ColorRect.new(); track.color = Color(INK, .12); track.position = Vector2(0, 0); track.size = Vector2(s.x, 4 * k); bar.add_child(track)
+		var fill := ColorRect.new(); fill.color = RED; fill.size = Vector2(s.x * 0.34, 4 * k); bar.add_child(fill); bar.set_meta("fill", fill)
 	return bar
 
 func _next_tip(bar: Control) -> void:
@@ -377,8 +381,8 @@ func _blank() -> Control:
 func _loading_card() -> Control:
 	var s := _size(); var root := Control.new(); root.set_anchors_preset(Control.PRESET_FULL_RECT); root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(_frame())
-	var h := 64.0; root.add_child(_panel(Rect2(10, 10, s.x - 20, s.y - h - 20), 0))
-	var mark := _wordmark(64, HORIZONTAL_ALIGNMENT_RIGHT); mark.position = Vector2(s.x - 360, s.y - h - 196); mark.size = Vector2(320, 170); root.add_child(mark)
+	var k := _k(); var h := 64.0; root.add_child(_panel(Rect2(10, 10, s.x - 20, s.y - h * k - 20), 0))
+	var mark := _wordmark(int(64 * k), HORIZONTAL_ALIGNMENT_RIGHT); mark.position = Vector2(s.x - 360 * k, s.y - h * k - 196 * k); mark.size = Vector2(320, 170) * k; root.add_child(mark)
 	var bar := _tip_bar(h, true); root.add_child(bar); root.set_meta("bar", bar)
 	return root
 
@@ -439,7 +443,7 @@ func intro() -> void:
 ## Bottom right, three panels that swap art every few seconds. Along the bottom, the tip strip.
 func title(continue_text: String) -> void:
 	mode = "title"; _title_text = continue_text; var root := _blank(); var s := _size()
-	var g := 10.0; var tip_h := 52.0; var left := clampf(s.x * 0.34, 400.0, 560.0)
+	var g := 10.0; var tip_h := 52.0 * _k(); var left := clampf(s.x * 0.34, 400.0, 560.0)
 	var bottom := s.y - tip_h - g; var split := g + (bottom - g) * 0.6
 	var live := Rect2(left + g, g, s.x - left - 2 * g, split - g)
 	root.add_child(_frame(live))
@@ -479,7 +483,7 @@ func title(continue_text: String) -> void:
 	if not (OS.has_feature("web") or OS.has_feature("ios")): b.add_child(_button("Quit", main.quit_game, L))  # browsers and iOS have no quit
 	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0
 	var foot := _label("Version " + str(ProjectSettings.get_setting("application/config/version", "")), 12, FOG, L); v.add_child(foot)
-	var bar := _tip_bar(tip_h, false); root.add_child(bar)
+	var bar := _tip_bar(tip_h / _k(), false); root.add_child(bar)
 	var ver := root.create_tween().set_loops(); ver.tween_interval(7.0); ver.tween_callback(_next_tip.bind(bar))
 	_focus_first(b)
 

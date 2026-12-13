@@ -2,6 +2,9 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
+## Unreleased
+Fix: the loading screen tip, LOADING, spinner and wordmark scale with the screen. Full screen on a 4K or 5K display they were drawn at 720p size.
+
 ## 5.0.0: The story
 Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.
 
