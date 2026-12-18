@@ -275,11 +275,16 @@ func _play(k: String, speed := 1.0) -> void:
 	if anim.current_animation != n: anim.play(n, 0.25)
 	anim.speed_scale = speed
 
+## Mouse look reads screen pixels, not the scaled canvas: with 5.1's desktop UI scale, .relative shrinks by the scale
+## (the camera turned 4x slower on a 5K iMac). screen_relative is what .relative was before the scale.
+func apply_look(e: InputEventMouseMotion) -> void:
+	var d := e.screen_relative
+	yaw -= d.x * 0.004 * sens; pitch = clamp(pitch - d.y * 0.003 * sens * (-1.0 if inv else 1.0), -1.1, 0.35)
+	look_t = 0.0
+
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("aim_toggle") and not driving: aim_lock = not aim_lock
-	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-		yaw -= e.relative.x * 0.004 * sens; pitch = clamp(pitch - e.relative.y * 0.003 * sens * (-1.0 if inv else 1.0), -1.1, 0.35)
-		look_t = 0.0
+	if e is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED: apply_look(e)
 	elif e is InputEventMouseButton and e.pressed:
 		if e.button_index == MOUSE_BUTTON_WHEEL_UP: arm_len = clampf(arm_len - 0.4, 2.0, 8.0)
 		elif e.button_index == MOUSE_BUTTON_WHEEL_DOWN: arm_len = clampf(arm_len + 0.4, 2.0, 8.0)
