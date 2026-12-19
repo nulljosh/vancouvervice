@@ -36,7 +36,7 @@ var who := "Joshua"
 var spots := {}
 var hero_areas := {}  # which town each hero is in (their spot is in that town's coordinates)
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true,
-	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false}
+	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false, "live_weather": true}
 ## Graphics presets: render scale (0 = auto), anti-aliasing, shadows, view distance.
 const QUALITY := [{"scale": 0.67, "aa": 1, "shadows": false, "view": 1000.0}, {"scale": 0.0, "aa": 2, "shadows": true, "view": 1800.0}, {"scale": 1.0, "aa": 3, "shadows": true, "view": 2800.0}]
 var map: Control   # radar + big map (minimap.gd)
@@ -158,7 +158,8 @@ const DAY_KEYS := [  # hour, sky top, horizon, cloud light, cloud shade, fog, su
 	[24.0, "#0a1222", "#1b2740", "#3a4256", "#121825", "#172036", "#a9bcff", 0.45, 0.72, 1.0]]
 var night := 0.0
 var _sky_t := 0.0
-## Weather. `rain` 0 dry .. 1 pouring, easing toward `rain_to`; every 3 game hours the forecast changes, and in
+## Weather. `rain` 0 dry .. 1 pouring, easing toward `rain_to`. With Live weather on it is the rain falling on the real
+## Vancouver right now; with it off, or offline, every 3 game hours the forecast changes, and in
 ## Vancouver it rains about 40% of the time. Rain greys the sky, closes the clouds, thickens the fog, dims the sun,
 ## turns up the rain bed and draws streaks round the camera. `wet` is a global for shaders that want it.
 var rain := 0.0
@@ -168,7 +169,7 @@ var _rain_fx: Array[MeshInstance3D] = []
 func _weather(dt: float) -> void:
 	_wx_t -= dt * 24.0 / (DAY_MIN * 60.0)
 	if _wx_t <= 0.0:
-		_wx_t = 3.0; rain_to = 1.0 if randf() < 0.4 else 0.0
+		_wx_t = 3.0; rain_to = live_rain if settings.live_weather and live_rain >= 0.0 else (1.0 if randf() < 0.4 else 0.0)
 		if qa != "" and not "--rain" in OS.get_cmdline_user_args(): rain_to = 0.0  # QA stays dry unless asked: checks compare shots
 	var md: Dictionary = action.mission.get("def", {}) if action else {}
 	if md.get("rain", false) and not action.mission.get("passed", false): rain_to = 1.0  # a rain mission holds its rain whatever the forecast (QA's dry rule included)
@@ -179,6 +180,33 @@ func _weather(dt: float) -> void:
 		if r.visible and cam: r.global_position = cam.global_position + Vector3(0, -4, 0)
 		(r.material_override as ShaderMaterial).set_shader_parameter("amount", rain)
 	if audio and audio.bed and state == "play" and rain > 0.0: audio.bed.volume_db = lerpf(-6.0, -1.0, rain)  # dry it stays where audio.gd left it
+
+## The real Vancouver's weather from Open-Meteo, the service the browser game uses: asked once the city is up and every
+## 15 minutes after. -1 until it answers. QA never asks.
+const WX_URL := "https://api.open-meteo.com/v1/forecast?latitude=49.2827&longitude=-123.1207&current=precipitation,weather_code&timezone=America%2FVancouver"
+var live_rain := -1.0
+func _live_weather() -> void:
+	var http := HTTPRequest.new(); http.timeout = 10.0; add_child(http)
+	http.request_completed.connect(func(res: int, code: int, _h: PackedStringArray, body: PackedByteArray) -> void:
+		if res != HTTPRequest.RESULT_SUCCESS or code != 200: return
+		var now := rain_from(body.get_string_from_utf8())
+		if now < 0.0: return
+		if not is_equal_approx(now, live_rain): _wx_t = 0.0  # it changed outside: roll it in now
+		live_rain = now)
+	var ask := func() -> void: if settings.live_weather: http.request(WX_URL)
+	var t := Timer.new(); t.wait_time = 900.0; t.autostart = true; t.timeout.connect(ask); add_child(t); ask.call()
+
+## Open-Meteo's answer as rain from 0 to 1: drizzle starts at a third, 5 mm an hour is a downpour. The
+## reading covers `interval` seconds (15 minutes), not an hour. -1 if it isn't an answer.
+static func rain_from(text: String) -> float:
+	var js := JSON.new(); if js.parse(text) != OK: return -1.0  # (parse_string prints an engine error, and those fail the web build)
+	var j = js.data
+	if not (j is Dictionary and j.get("current") is Dictionary): return -1.0
+	var cur: Dictionary = j.current; var mm = cur.get("precipitation"); var code = cur.get("weather_code")
+	if not (mm is float and code is float): return -1.0
+	if mm <= 0.0 and code < 51.0: return 0.0  # codes 51 and up are drizzle, rain, snow and storms
+	var an_hour: float = mm * 3600.0 / maxf(60.0, float(cur.get("interval", 3600.0)))
+	return clampf(0.35 + an_hour / 5.0 * 0.65, 0.35, 1.0)
 
 func _rain_build() -> void:
 	for k in 2:  # a near and a far ring of streaks: parallax sells the depth
@@ -266,7 +294,9 @@ func continue_game() -> void:
 
 func _start() -> void:
 	_dusk(false)
-	if _rain_fx.is_empty(): _rain_build()
+	if _rain_fx.is_empty():
+		_rain_build()
+		if qa == "": _live_weather()
 	var ua := OS.get_cmdline_user_args()
 	if "--rain" in ua: rain = 1.0; rain_to = 1.0; _wx_t = 99.0
 	var hi := ua.find("--hour")
@@ -849,9 +879,19 @@ func _qa_loot(check: Callable) -> void:
 	var brass: int = A.D.casings
 	A.shoot()
 	check.call(A.ammo == 5 and A.cool > 0.5, "the shotgun fires 8 pellets and pumps (%.2f s)" % A.cool)
+	check.call(player.gun_flash != null and player.gun_flash.visible, "the muzzle flashes")
 	check.call(A.D.casings == brass + 1, "each shot throws a spent case out of the gun (%d)" % (A.D.casings - brass))
+	var looks := {}  # every gun is its own model, and the one you pick is the one in his hand
+	for w in A.ORDER:
+		player.set_gun(w); var sig := ""
+		for c in player.gun.get_children(): if c.name != "Flash": sig += "%s%.2f " % [c.mesh.get_class(), c.position.y]
+		looks[sig] = w
+	check.call(looks.size() == A.WEAPONS.size() and player.GUNS.size() == A.WEAPONS.size(), "%d guns, %d different models" % [A.WEAPONS.size(), looks.size()])
+	player.set_gun("rifle"); player.mag_in(false); var out_ok: bool = not player.gun.get_node("Mag").visible; player.mag_in(true)
+	check.call(out_ok and player.gun.get_node("Mag").visible, "the magazine comes out for a reload and goes back in")
+	player.set_gun(A.weapon)
 	A.pick_weapon("pistol")
-	check.call(A.weapon == "pistol" and A.ammo > 0, "1 switches back to the pistol")
+	check.call(A.weapon == "pistol" and A.ammo > 0 and player.gun_name == "pistol", "1 switches back to the pistol")
 	A.next_weapon()
 	check.call(A.weapon == "shotgun" and A.ammo == 5, "X cycles to the shotgun, its rounds kept (%d)" % A.ammo)
 	A.pick_weapon("pistol"); A.kills = before
@@ -990,6 +1030,8 @@ func _qa_runner(check: Callable) -> void:
 	var r_in := rain; _wx_t = 0.0; _weather(0.01)
 	check.call(r_in > 0.99 and rain_to == 1.0 and rain > 0.99, "a rain mission opens in the rain and the forecast can't dry it (%.2f, to %.1f)" % [r_in, rain_to])
 	A.end_mission(); rain = 0.0; rain_to = 0.0; _wx_t = 3.0; _weather(0.0)
+	var wx := [rain_from('{"current":{"precipitation":0.0,"weather_code":3}}'), rain_from('{"current":{"precipitation":0.0,"weather_code":51}}'), rain_from('{"current":{"interval":900,"precipitation":2.5,"weather_code":65}}'), snappedf(rain_from('{"current":{"interval":900,"precipitation":0.7,"weather_code":63}}'), 0.01), rain_from("<html>"), rain_from('{"error":true}')]
+	check.call(wx == [0.0, 0.35, 1.0, 0.71, -1.0, -1.0], "Vancouver's real weather: cloud is dry, drizzle is light, a storm pours, a bad answer is ignored (%s)" % str(wx))
 	# a hold step with a door: a parkade door goes up on the wall and rolls up as the hold runs, then stays up
 	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0, "door": true}, {"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
 	var door: Dictionary = A.mission.get("door", {}); var shut: float = door.panel.scale.y if door else 0.0
@@ -1491,6 +1533,10 @@ func _qa_police(check: Callable) -> void:
 	A.wanted = 4; A.cop_t = 0.0
 	for k in 120: A.book_t = 0.0; A._police(0.1)  # (no booking: the cruisers park right next to you)
 	check.call(A.cops.size() == 4, "4 stars: 4 cruisers (%d)" % A.cops.size())
+	check.call(A.cops.any(func(c): return int(c.node.get_meta("plate", 0)) == 1), "at 4 stars the cruisers are armoured")
+	var harder := true
+	for k in range(3, 6): harder = harder and A.HEAT[k].cars > A.HEAT[k - 1].cars and A.HEAT[k].acc > A.HEAT[k - 1].acc and A.HEAT[k].dmg > A.HEAT[k - 1].dmg and (k == 3 or A.HEAT[k].gap < A.HEAT[k - 1].gap)
+	check.call(harder, "every star past 2 brings more cruisers that shoot straighter, harder and faster")
 	var me: Vector2 = A.here(); var dir: Vector2 = A.street_dir(me)
 	var tc: Node3D = A.add_car(me, dir); A.car = tc
 	for d2 in [dir, -dir]:  # where earlier steps leave the hero varies run to run; facing a dead end there's no road ahead to block (a flaky 0 on main)

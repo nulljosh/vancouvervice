@@ -133,7 +133,29 @@ func set_hat(col: String) -> void:
 	for h in model.find_children("Hat", "", true, false): h.get_parent().queue_free(); h.name = "Old"
 	if col != "": _hat(Color(col))
 
-## A pistol in the right hand: a dark slide and grip on a bone attachment.
+## The gun in his right hand. Each weapon is its own model, built from a few parts on the hand bone: [shape, size, y, z,
+## colour], in metres, +y out of the barrel and +z up. A "mag" part drops out while he reloads. "box" size is (width,
+## length, height); "tube" is (radius, length, 0).
+const STEEL := "#17181c"
+const GREY := "#3a3e45"
+const WOOD := "#6b4226"
+const OLIVE := "#4a5138"
+const GUNS := {
+	"pistol": [["box", Vector3(0.035, 0.2, 0.045), 0.16, 0.035, STEEL], ["box", Vector3(0.032, 0.05, 0.11), 0.09, -0.02, GREY], ["mag", Vector3(0.026, 0.04, 0.03), 0.09, -0.085, STEEL]],
+	"smg": [["box", Vector3(0.05, 0.26, 0.075), 0.17, 0.03, STEEL], ["tube", Vector3(0.011, 0.1, 0), 0.35, 0.035, GREY], ["box", Vector3(0.034, 0.05, 0.11), 0.08, -0.05, GREY],
+		["mag", Vector3(0.028, 0.045, 0.2), 0.2, -0.1, STEEL], ["box", Vector3(0.02, 0.2, 0.02), -0.06, 0.05, GREY], ["box", Vector3(0.03, 0.02, 0.1), -0.16, 0.01, GREY]],
+	"shotgun": [["tube", Vector3(0.014, 0.56, 0), 0.42, 0.045, STEEL], ["tube", Vector3(0.012, 0.44, 0), 0.36, 0.015, GREY], ["box", Vector3(0.05, 0.16, 0.07), 0.1, 0.025, STEEL],
+		["box", Vector3(0.05, 0.16, 0.05), 0.36, 0.005, WOOD], ["box", Vector3(0.042, 0.26, 0.085), -0.1, -0.005, WOOD]],
+	"rifle": [["box", Vector3(0.05, 0.26, 0.08), 0.14, 0.03, STEEL], ["box", Vector3(0.046, 0.2, 0.055), 0.36, 0.035, OLIVE], ["tube", Vector3(0.01, 0.2, 0), 0.55, 0.04, GREY],
+		["mag", Vector3(0.028, 0.06, 0.17), 0.18, -0.085, STEEL], ["box", Vector3(0.034, 0.05, 0.1), 0.06, -0.05, OLIVE], ["box", Vector3(0.042, 0.2, 0.09), -0.09, 0.015, OLIVE], ["box", Vector3(0.02, 0.1, 0.035), 0.14, 0.09, GREY]],
+	"sniper": [["tube", Vector3(0.012, 0.62, 0), 0.6, 0.045, STEEL], ["box", Vector3(0.05, 0.4, 0.06), 0.16, 0.015, WOOD], ["box", Vector3(0.044, 0.3, 0.1), -0.13, -0.005, WOOD],
+		["tube", Vector3(0.024, 0.26, 0), 0.16, 0.07, STEEL], ["tube", Vector3(0.03, 0.05, 0), 0.29, 0.07, GREY], ["mag", Vector3(0.028, 0.07, 0.06), 0.18, -0.045, STEEL], ["tube", Vector3(0.02, 0.07, 0), 0.92, 0.045, GREY]],
+	"launcher": [["tube", Vector3(0.055, 0.85, 0), 0.2, 0.08, OLIVE], ["tube", Vector3(0.066, 0.06, 0), 0.62, 0.08, STEEL], ["tube", Vector3(0.066, 0.08, 0), -0.22, 0.08, STEEL],
+		["box", Vector3(0.034, 0.05, 0.11), 0.08, -0.02, GREY], ["box", Vector3(0.034, 0.04, 0.09), 0.3, -0.01, GREY], ["mag", Vector3(0.07, 0.16, 0.07), 0.7, 0.08, "#8a2b20"]],
+}
+var gun: Node3D            # on the hand bone; its children are the parts
+var gun_name := ""
+var gun_flash: MeshInstance3D
 func _gun() -> void:
 	if not skel: return
 	var hand := -1
@@ -141,24 +163,40 @@ func _gun() -> void:
 		if skel.get_bone_name(i).to_lower() == "righthand": hand = i
 	if hand < 0: return
 	var at := BoneAttachment3D.new(); at.bone_idx = hand; skel.add_child(at)
-	var s := 1.0 / maxf(0.001, skel.global_transform.basis.get_scale().y)
-	var mat := StandardMaterial3D.new(); mat.albedo_color = Color("#101114"); mat.roughness = 0.5
-	var slide := MeshInstance3D.new(); var sm := BoxMesh.new(); sm.size = Vector3(0.035, 0.2, 0.05) * s; sm.material = mat; slide.mesh = sm; slide.position = Vector3(0, 0.16, 0.03) * s
-	var grip := MeshInstance3D.new(); var gm := BoxMesh.new(); gm.size = Vector3(0.032, 0.05, 0.11) * s; gm.material = mat; grip.mesh = gm; grip.position = Vector3(0, 0.09, -0.01) * s
-	at.add_child(slide); at.add_child(grip)
-	gun_slide = slide; gun_scale = s
-	var stock := MeshInstance3D.new(); var stm := BoxMesh.new(); stm.size = Vector3(0.04, 0.16, 0.06) * s; stm.material = mat; stock.mesh = stm; stock.position = Vector3(0, -0.04, 0.03) * s; stock.visible = false
-	at.add_child(stock); gun_stock = stock
+	gun = Node3D.new(); at.add_child(gun); gun_name = ""
+	gun.scale = Vector3.ONE / maxf(0.001, skel.global_transform.basis.get_scale().y)
+	set_gun("pistol")
 
-var gun_slide: MeshInstance3D
-var gun_stock: MeshInstance3D
-var gun_scale := 1.0
-## Long guns get a longer barrel and a stock behind the grip.
-func set_gun(length: float) -> void:
-	if gun_slide == null: return
-	(gun_slide.mesh as BoxMesh).size = Vector3(0.035 if length < 0.3 else 0.045, length, 0.05 if length < 0.3 else 0.06) * gun_scale
-	gun_slide.position = Vector3(0, 0.06 + length * 0.5, 0.03) * gun_scale
-	gun_stock.visible = length > 0.3
+## Show this weapon in his hand.
+func set_gun(w: String) -> void:
+	if gun == null or w == gun_name or not GUNS.has(w): return
+	gun_name = w
+	for c in gun.get_children(): gun.remove_child(c); c.queue_free()
+	var tip := 0.0; var tip_z := 0.0
+	for part in GUNS[w]:
+		var size: Vector3 = part[1]; var mi := MeshInstance3D.new(); var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(str(part[4])); mat.roughness = 0.75 if str(part[4]) in [WOOD, OLIVE] else 0.45
+		if part[0] == "tube":
+			var cm := CylinderMesh.new(); cm.top_radius = size.x; cm.bottom_radius = size.x; cm.height = size.y; cm.radial_segments = 12; cm.rings = 0; cm.material = mat; mi.mesh = cm
+		else:
+			var bm := BoxMesh.new(); bm.size = size; bm.material = mat; mi.mesh = bm
+		mi.position = Vector3(0, float(part[2]), float(part[3])); mi.name = "Mag" if part[0] == "mag" else "Part"; gun.add_child(mi, true)
+		if part[0] != "mag" and mi.position.y + size.y * 0.5 > tip: tip = mi.position.y + size.y * 0.5; tip_z = mi.position.z
+	gun_flash = MeshInstance3D.new(); gun_flash.name = "Flash"; var fm := CylinderMesh.new(); fm.bottom_radius = 0.05; fm.top_radius = 0.0; fm.height = 0.22; fm.radial_segments = 6; fm.rings = 0
+	var hot := StandardMaterial3D.new(); hot.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; hot.albedo_color = Color(1.0, 0.82, 0.4, 0.9); hot.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; hot.cull_mode = BaseMaterial3D.CULL_DISABLED
+	fm.material = hot; gun_flash.mesh = fm; gun_flash.position = Vector3(0, tip + 0.11, tip_z); gun_flash.visible = false; gun_flash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	gun.add_child(gun_flash)
+
+## A tongue of fire at the barrel for a twentieth of a second, turned a little each shot.
+func flash_gun() -> void:
+	if gun_flash == null: return
+	var f := gun_flash; f.rotation.y = randf() * TAU; f.visible = true
+	get_tree().create_timer(0.05).timeout.connect(func(): if is_instance_valid(f): f.visible = false)
+
+## The magazine is out of the gun while he reloads (the shotgun has none: shells go in the tube).
+func mag_in(yes: bool) -> void:
+	var m: Node3D = gun.get_node_or_null("Mag") if gun else null
+	if m and m.visible != yes: m.visible = yes
 
 ## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
 ## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
