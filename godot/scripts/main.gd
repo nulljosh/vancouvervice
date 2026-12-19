@@ -1323,6 +1323,25 @@ func _qa_solid(check: Callable) -> void:
 	check.call(not walked_in, "a walker heading into a car turns round, never through it")
 	pd.dead = true; pd.node.visible = false
 	A.cars.erase(bc); bc.free(); T.clear()
+	# a car walled in on both ends: take it and it's out on the road, and it drives
+	var wall := Vector2.INF
+	for r in range(6, 60, 3):
+		for k in 24:
+			var w: Vector2 = spot + Vector2.from_angle(k * TAU / 24.0) * r
+			if city.blocked(w) and city.blocked(w + dir * 2.4) and city.blocked(w - dir * 2.4): wall = w; break
+		if wall != Vector2.INF: break
+	if wall == Vector2.INF: check.call(false, "a wall for the stuck car test"); return
+	var wc: Node3D = A.add_car(spot, dir); place.call(wc, wall)
+	h.global_position = wc.global_position + Vector3(1.5, 0.1, 0); A.use()
+	var wp := Vector2(wc.global_position.x, wc.global_position.z)
+	check.call(A.car == wc and not city.blocked(wp) and city.road_dist(wp) < 2.5, "a car walled in on both ends comes out onto the lane when you take it (%.1f m from the centreline)" % city.road_dist(wp))
+	A.auto.throttle = 1.0
+	for i in 90: A._drive(1.0 / 60.0)
+	A.auto.erase("throttle")
+	if A.car == null or Vector2(wc.global_position.x, wc.global_position.z).distance_to(wp) <= 5.0: print("   stuck: v %.1f, engine %.0f, wall ahead %s, traffic %d" % [A.car_v, D.engine(wc), city.blocked(Vector2(wc.global_position.x, wc.global_position.z) + Vector2(-sin(A.car_h), -cos(A.car_h)) * 2.5), T.cars.size()])
+	check.call(A.car == wc and Vector2(wc.global_position.x, wc.global_position.z).distance_to(wp) > 5.0, "and it drives away (%.1f m in 1.5 s)" % Vector2(wc.global_position.x, wc.global_position.z).distance_to(wp))
+	if A.car: A.use(true)
+	A.wanted = 0; A.cars.erase(wc); wc.free()
 
 ## Guns and crashes: rounds stop at walls and hit cars, crashes dent both cars, a burning car blows up, wrecks stay put.
 func _qa_damage(check: Callable) -> void:

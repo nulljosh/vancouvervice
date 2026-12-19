@@ -695,6 +695,18 @@ func road_dist(p: Vector2, cap := 50.0) -> float:
 func open_land(p: Vector2, clear := 9.0) -> bool:
 	return not blocked(p) and not wet(p) and road_dist(p, clear + 1.0) > clear
 
+## The nearest lane to p within `cap` metres: [a, b], the centreline's ends in the order that runs closest to `face`
+## (traffic keeps right of it), or [] when there's none.
+func lane_near(p: Vector2, face: Vector2, cap := 60.0) -> Array:
+	var c := _key(p.x, p.y, GRID); var bd := cap; var best := []
+	for ox in [-1, 0, 1]:
+		for oz in [-1, 0, 1]:
+			for s in _drive.get(c + Vector2i(ox, oz), []):
+				var d := p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1]))
+				if d < bd: bd = d; best = s
+	if best.is_empty(): return []
+	return [best[0], best[1]] if (best[1] - best[0]).dot(face) >= 0.0 else [best[1], best[0]]
+
 func blocked(p: Vector2) -> bool:
 	for poly in _blocks.get(_key(p.x, p.y, GRID), []):
 		if Geometry2D.is_point_in_polygon(p, poly): return true
