@@ -533,8 +533,19 @@ const TUTORIAL := [
 	["THE MAP", "M opens the map: drag to move, scroll to zoom, click to set a waypoint."],
 	["STAY ALIVE", "Blue rings are guns, green rings are food. Tab switches hero, Esc pauses. Welcome to Vancouver."]]
 
+## The same six steps on a phone or tablet, naming touch.gd's stick and buttons instead of keys.
+const TUTORIAL_TOUCH := [
+	["WALK", "Push the left stick to walk, hold RUN to sprint. Running uses stamina, the yellow bar."],
+	["LOOK AND SHOOT", "Drag on the right to look. Tap AIM to raise your gun, FIRE to shoot."],
+	["GET A CAR", "Walk up to a car and tap CAR. Tap CAR again to get out."],
+	["DRIVE", "Push the stick up for gas, down to brake, left and right to steer. Hold RUN to go faster."],
+	["THE MAP", "Tap MAP to open it: drag to move, tap to set a waypoint, CLOSE to go back."],
+	["STAY ALIVE", "Blue rings are guns, green rings are food. SWAP switches hero, II pauses. Welcome to Vancouver."]]
+
+func tutorial_cards() -> Array: return TUTORIAL_TOUCH if touch else TUTORIAL
+
 func tutorial_start() -> void:
-	tut = 0; tut_t = 0.0; tut_from = player.global_position if player else Vector3.ZERO; ui.tutorial(TUTORIAL[0], 0, TUTORIAL.size())
+	tut = 0; tut_t = 0.0; tut_from = player.global_position if player else Vector3.ZERO; ui.tutorial(tutorial_cards()[0], 0, TUTORIAL.size())
 
 func tutorial_done() -> void:
 	tut = -1; ui.tutorial([], 0, 0); set_setting("tutorial_done", true)
@@ -552,7 +563,7 @@ func _tutorial(dt: float) -> void:
 	if ok or tut_t > 25.0:
 		tut += 1; tut_t = 0.0
 		if tut >= TUTORIAL.size(): tutorial_done(); return
-		ui.tutorial(TUTORIAL[tut], tut, TUTORIAL.size())
+		ui.tutorial(tutorial_cards()[tut], tut, TUTORIAL.size())
 
 # --- per frame -------------------------------------------------------------------
 
@@ -688,6 +699,7 @@ func _qa(dt: float) -> void:
 		if not ok: set_meta("failed", true)
 	if touch and at.call(9.5):
 		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
+		check.call(tutorial_cards().size() == TUTORIAL.size() and "tap CAR" in str(tutorial_cards()[2][1]), "the tutorial names touch buttons, not keys")
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0):
 		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
