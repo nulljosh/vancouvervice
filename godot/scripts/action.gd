@@ -782,12 +782,30 @@ func use(quick := false) -> void:
 	if life != lives: entering = false; return  # he died or was booked while climbing in: he's at the hospital now, not in that car
 	auto.erase("use")  # a scripted press made during the climb-in is stale: it would pull him straight back out
 	if not is_instance_valid(best) or D.wrecked(best): h.set_physics_process(true); h.collision_layer = 1; h.collision_mask = 3; return  # it blew up as he got in: he's still on foot
+	_unpin(best)
 	car = best; car_h = best.rotation.y; car_v = 0.0; smooth(best)
 	h.visible = false; h.set_physics_process(false); h.collision_layer = 0; h.collision_mask = 0; h.velocity = Vector3.ZERO
 	h.driving = true
 	engine.play()
 	if car != mission.get("car"): quip("jack")  # before the star, so the jack gets the line
 	if wanted == 0 and car != mission.get("car"): crime(1)  # it's not your car (a star at most: jacking doesn't stack)
+
+## A car with a wall at its nose and its tail can't move. Take one and it comes out onto the nearest lane, pointing the
+## way it faced, in the first free gap.
+func _unpin(c: Node3D) -> void:
+	if c.get_meta("kind", "") == "boat": return
+	var p := Vector2(c.global_position.x, c.global_position.z); var f := Vector2(-sin(c.rotation.y), -cos(c.rotation.y))
+	if not city.blocked(p) and not (city.blocked(p + f * 2.4) and city.blocked(p - f * 2.4)): return
+	var l: Array = city.lane_near(p, f)
+	if l.is_empty(): return
+	var d: Vector2 = (l[1] - l[0]).normalized(); var at: Vector2 = Geometry2D.get_closest_point_to_segment(p, l[0], l[1]) + d.orthogonal() * traffic.LANE
+	for room in [10.0, 2.4]:  # with a car length or two free ahead if there is such a gap, else any gap it fits in
+		for off in [0.0, 7.0, -7.0, 14.0, -14.0]:
+			var q: Vector2 = at + d * off; var free := true
+			var k := -2.4
+			while k <= room and free: free = not city.blocked(q + d * k) and not in_car(q + d * k); k += 1.2
+			if not free: continue
+			c.global_position = Vector3(q.x, 0.0, q.y); c.rotation.y = atan2(-d.x, -d.y); return
 
 ## The door: a short low thunk (the crash sample pitched down and cut off), not a squeak.
 func _door(at: Vector3) -> void:
@@ -977,7 +995,7 @@ func _police(dt: float) -> void:
 	if cops.size() < want and cop_t <= 0.0:
 		var spots: Array = city.road_points_near(here(), 130.0); spots.shuffle()
 		for q in spots:
-			if q.distance_to(here()) > 70.0: cops.append(_cruiser(q)); cops[-1].node.set_meta("plate", lv.plate); cop_t = 2.0; break
+			if q.distance_to(here()) > 70.0 and not (searching and sees(Vector3(q.x, 0, q.y), hero().global_position)): cops.append(_cruiser(q)); cops[-1].node.set_meta("plate", lv.plate); cop_t = 2.0; break
 	var tgt := hero().global_position
 	var held := false; var near := false
 	for c in cops.duplicate():
@@ -1006,10 +1024,11 @@ func _police(dt: float) -> void:
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
 	book_t = book_t + dt if held else 0.0
 	if book_t >= 3.0: booked()
-	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star
+	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star.
+	# While they search, a new cruiser never turns up in plain view: one always did, and a chase at two stars could last for ever (two mission tests, 2026-12-18)
 	searching = wanted > 0 and not near
 	if wanted > 0:
-		wanted_t = wanted_t + dt if searching else 0.0
+		wanted_t = maxf(0.0, wanted_t + (dt if searching else -2.0 * dt))  # a glimpse costs you twice its length, not the whole countdown
 		if wanted_t > 20.0:
 			wanted -= 1; wanted_t = 0.0
 			if wanted == 0: quip("lost")
