@@ -595,6 +595,7 @@ func settings_tab(tab: String) -> void:
 		"GAME":
 			toggle.call("HUD", "hud")
 			toggle.call("Minimap", "minimap")
+			toggle.call("Live Vancouver weather", "live_weather")
 			slider.call("Camera shake", "shake", 0.0, 1.5, 0.1)
 			g.add_child(_label("Tutorial", 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT))
 			var tb := _button("Show it again", func(): main.set_setting("tutorial_done", false); say("The tutorial runs on your next new game")); tb.custom_minimum_size = Vector2(200, 36); g.add_child(tb)

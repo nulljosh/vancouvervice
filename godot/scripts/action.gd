@@ -620,6 +620,7 @@ func shoot() -> void:
 		if h.aimer: h.aimer.aim_dir = fwd
 	var muzzle := h.global_position + Vector3(0, 1.35, 0) + Vector3(fwd.x, 0, fwd.z).normalized() * 0.6
 	flash.global_position = muzzle; flash.light_energy = 6.0
+	if car == null: h.flash_gun()
 	if car == null and not W.get("boom", false): D.eject(muzzle - Vector3(fwd.x, 0, fwd.z).normalized() * 0.35, Vector3(-fwd.z, 0, fwd.x).normalized())  # brass out to the right
 	create_tween().tween_property(flash, "light_energy", 0.0, 0.08)
 	var any_ped := false
@@ -691,7 +692,7 @@ func mag() -> int: return int(WEAPONS[weapon].mag)
 func pick_weapon(w: String) -> void:
 	if not owned.has(w) or w == weapon: return
 	owned[weapon] = ammo; weapon = w; ammo = int(owned[w]); reload_t = 0.0; cool = 0.2
-	if hero(): hero().set_gun(WEAPONS[w].len)
+	if hero(): hero().set_gun(w)
 	if ammo <= 0: reload()
 
 func next_weapon(step := 1) -> void:
@@ -957,16 +958,26 @@ func sees(a: Vector3, b: Vector3) -> bool:
 		if city.blocked(p.lerp(q, float(i) / float(n))): return false
 	return true
 
+## What each wanted star brings: how many cruisers hunt you, the odds an officer's shot lands on a hero standing still,
+## what it costs you, the seconds between shots, and whether the cruisers are armoured (half damage, like your plating).
+const HEAT := [
+	{"cars": 0, "acc": 0.0, "dmg": 0.0, "gap": 0.0, "plate": 0},
+	{"cars": 0, "acc": 0.0, "dmg": 0.0, "gap": 0.0, "plate": 0},
+	{"cars": 2, "acc": 0.0, "dmg": 0.0, "gap": 0.0, "plate": 0},
+	{"cars": 3, "acc": 0.3, "dmg": 6.0, "gap": 1.8, "plate": 0},
+	{"cars": 4, "acc": 0.36, "dmg": 8.0, "gap": 1.4, "plate": 1},
+	{"cars": 6, "acc": 0.42, "dmg": 10.0, "gap": 1.0, "plate": 1}]
+
 ## Two stars and up, VPD cruisers come for you: lights, siren, and they stay on your bumper until the stars fade.
 func _police(dt: float) -> void:
-	var want := 0 if wanted < 2 else mini(wanted, 4)   # 2 stars: 2 cruisers, up to 4 at 4 and 5
+	var lv: Dictionary = HEAT[clampi(wanted, 0, 5)]; var want: int = lv.cars
 	while cops.size() > want:
 		var c: Dictionary = cops.pop_back(); c.node.queue_free()
 	cop_t -= dt
 	if cops.size() < want and cop_t <= 0.0:
 		var spots: Array = city.road_points_near(here(), 130.0); spots.shuffle()
 		for q in spots:
-			if q.distance_to(here()) > 70.0: cops.append(_cruiser(q)); cop_t = 2.0; break
+			if q.distance_to(here()) > 70.0: cops.append(_cruiser(q)); cops[-1].node.set_meta("plate", lv.plate); cop_t = 2.0; break
 	var tgt := hero().global_position
 	var held := false; var near := false
 	for c in cops.duplicate():
@@ -974,7 +985,7 @@ func _police(dt: float) -> void:
 		var dd := tgt - n.global_position; dd.y = 0.0
 		if dd.length() > 170.0: cops.erase(c); n.queue_free(); cop_t = 8.0; continue  # it lost you
 		if dd.length() < 20.0 or dd.length() < 55.0 and sees(n.global_position, tgt): near = true  # out of sight round a building, the stars count down
-		if wanted >= 3 and dd.length() < 28.0 and c.gun_t <= 0.0: c.gun_t = randf_range(1.4, 2.2); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
+		if wanted >= 3 and dd.length() < 28.0 and c.gun_t <= 0.0: c.gun_t = float(lv.gap) * randf_range(0.78, 1.22); fire_at_hero(n.global_position + Vector3(0, 1.4, 0), lv.acc, lv.dmg)
 		var d := tgt - n.global_position; d.y = 0; var dist := d.length()
 		var off := angle_difference(c.h, atan2(-d.x, -d.z))
 		c.h += clampf(off * 3.0, -1.0, 1.0) * 2.0 * dt
@@ -1352,7 +1363,7 @@ func next_for(hero_name: String) -> String:
 ## Called as a hero takes over: drop the other hero's unfinished mission, start this one's next.
 func hero_changed(hero_name: String) -> void:
 	var h := hero()
-	if h and h.has_method("set_gun"): h.set_gun(float(WEAPONS[weapon].len))  # wear() rebuilt a pistol; show the gun in hand
+	if h and h.has_method("set_gun"): h.set_gun(weapon)  # wear() rebuilt a pistol; show the gun in hand
 	if main.area != "downtown": return  # the story is downtown for now
 	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not hero_name in mission.def.get("crew", []) and not mission.get("passed", false): end_mission()  # (a crew job keeps running across a switch step)
 	if mission.is_empty() or mission.get("passed", false):
@@ -1835,6 +1846,7 @@ func _physics_process(dt: float) -> void:
 	else: _keep_out_of_cars()
 	headlights()
 	D.tick(dt)
+	if hero(): hero().mag_in(reload_t <= 0.0)  # the magazine is out while he reloads
 	if reload_t > 0.0:
 		reload_t -= dt
 		if reload_t <= 0.0: ammo = mag(); owned[weapon] = ammo
