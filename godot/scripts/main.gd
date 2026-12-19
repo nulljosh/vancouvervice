@@ -1558,9 +1558,14 @@ func _qa_police(check: Callable) -> void:
 	check.call(harder, "every star past 2 brings more cruisers that shoot straighter, harder and faster")
 	var me: Vector2 = A.here(); var dir: Vector2 = A.street_dir(me)
 	var tc: Node3D = A.add_car(me, dir); A.car = tc
-	for d2 in [dir, -dir]:  # where earlier steps leave the hero varies run to run; facing a dead end there's no road ahead to block (a flaky 0 on main)
-		A.car_h = atan2(-d2.x, -d2.y); A.block_t = 0.0; A._roadblocks(0.1)
+	var was: Vector3 = A.hero().global_position; var spots: Array = [me] + city.road_points_near(me, 250.0)
+	for i in range(0, spots.size(), maxi(1, spots.size() / 40)):  # where earlier steps leave the hero varies run to run, and at a dead end there's no road ahead to block (a flaky 0): try streets nearby
+		A.hero().global_position = Vector3(spots[i].x, was.y, spots[i].y); var along: Vector2 = A.street_dir(spots[i])
+		for d2 in [along, -along]:
+			A.car_h = atan2(-d2.x, -d2.y); A.block_t = 0.0; A._roadblocks(0.1)
+			if not A.blocks.is_empty(): break
 		if not A.blocks.is_empty(): break
+	A.hero().global_position = was
 	check.call(A.blocks.size() == 2, "4 stars: a roadblock of 2 cruisers goes up ahead (%d)" % A.blocks.size())
 	A.car = null; A.cars.erase(tc); tc.queue_free()
 	var s0: int = A.shots_at_hero; var c0: Node3D = A.cops[0].node
