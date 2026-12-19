@@ -995,7 +995,7 @@ func _police(dt: float) -> void:
 	if cops.size() < want and cop_t <= 0.0:
 		var spots: Array = city.road_points_near(here(), 130.0); spots.shuffle()
 		for q in spots:
-			if q.distance_to(here()) > 70.0: cops.append(_cruiser(q)); cops[-1].node.set_meta("plate", lv.plate); cop_t = 2.0; break
+			if q.distance_to(here()) > 70.0 and not (searching and sees(Vector3(q.x, 0, q.y), hero().global_position)): cops.append(_cruiser(q)); cops[-1].node.set_meta("plate", lv.plate); cop_t = 2.0; break
 	var tgt := hero().global_position
 	var held := false; var near := false
 	for c in cops.duplicate():
@@ -1024,10 +1024,11 @@ func _police(dt: float) -> void:
 		c.red_m.emission_energy_multiplier = 4.0 if on else 0.2; c.blue_m.emission_energy_multiplier = 0.2 if on else 4.0
 	book_t = book_t + dt if held else 0.0
 	if book_t >= 3.0: booked()
-	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star
+	# stars only fade while no cruiser is on you (20 m) or in sight (55 m): break the line round a building and they count down, 20 s a star.
+	# While they search, a new cruiser never turns up in plain view: one always did, and a chase at two stars could last for ever (two mission tests, 2026-12-18)
 	searching = wanted > 0 and not near
 	if wanted > 0:
-		wanted_t = wanted_t + dt if searching else 0.0
+		wanted_t = maxf(0.0, wanted_t + (dt if searching else -2.0 * dt))  # a glimpse costs you twice its length, not the whole countdown
 		if wanted_t > 20.0:
 			wanted -= 1; wanted_t = 0.0
 			if wanted == 0: quip("lost")
