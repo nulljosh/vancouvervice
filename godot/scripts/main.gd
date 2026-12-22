@@ -830,6 +830,7 @@ func _qa(dt: float) -> void:
 		_qa_jam(check)
 		_qa_shops(check)
 		_qa_solid(check)
+		_qa_shore(check)
 		_qa_damage(check)
 		_qa_police(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
@@ -1342,6 +1343,38 @@ func _qa_solid(check: Callable) -> void:
 	check.call(A.car == wc and Vector2(wc.global_position.x, wc.global_position.z).distance_to(wp) > 5.0, "and it drives away (%.1f m in 1.5 s)" % Vector2(wc.global_position.x, wc.global_position.z).distance_to(wp))
 	if A.car: A.use(true)
 	A.wanted = 0; A.cars.erase(wc); wc.free()
+
+## You can't drive on water: flat out at the shore from 20 m back, the car stops at the edge.
+func _qa_shore(check: Callable) -> void:
+	if area != "downtown": return  # not every town has a shore
+	var A: Node3D = action; var p0 := player.global_position; var stars: int = A.wanted
+	A.traffic.clear()
+	var from := Vector2.INF; var dir := Vector2.ZERO
+	for i in 14400:
+		var q := Vector2(i % 120 - 60, i / 120 - 60) * 25.0
+		if city.wet(q) or city.blocked(q): continue
+		for d: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
+			if not city.open_water(q + d * 20.0): continue
+			var free := true
+			for k in 14:
+				if city.blocked(q + d * k * 2.0) or (k < 5 and city.open_water(q + d * k * 2.0)): free = false; break  # 8 m of dry run-up
+			for o in A.cars:
+				if is_instance_valid(o) and Vector2(o.global_position.x, o.global_position.z).distance_to(q) < 40.0: free = false
+			if free: from = q; dir = d; break
+		if dir != Vector2.ZERO: break
+	if dir == Vector2.ZERO: check.call(false, "a shore for the water test"); return
+	var c: Node3D = A.add_car(from, dir); c.global_position = Vector3(from.x, 0, from.y); c.rotation.y = atan2(-dir.x, -dir.y)
+	A.drive_now(c, 0.0); A.auto.throttle = 1.0; A.auto.steer = 0.0
+	var swam := false; var gone := 0.0
+	for i in 240:
+		A._drive(1.0 / 60.0)
+		var at := Vector2(c.global_position.x, c.global_position.z)
+		gone = maxf(gone, at.distance_to(from))
+		if city.open_water(at): swam = true
+	A.auto.erase("throttle"); A.auto.erase("steer")
+	check.call(not swam and gone > 1.0 and gone < 20.0, "the shore stops a car: no driving on water (%.1f m, then the edge)" % gone)
+	if A.car: A.use(true)
+	A.wanted = stars; A.cars.erase(c); c.free(); player.global_position = p0
 
 ## Guns and crashes: rounds stop at walls and hit cars, crashes dent both cars, a burning car blows up, wrecks stay put.
 func _qa_damage(check: Callable) -> void:
