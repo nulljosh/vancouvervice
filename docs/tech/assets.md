@@ -56,6 +56,20 @@ OpenStreetMap extracts for `city.html`: `downtown.json`, `vancouver.json`, `kits
 3. Rig it free: `Blender -b --factory-startup --python tools/transfer_rig.py -- godot/assets/peds/ped_b.glb mesh.glb godot/assets/peds/ped_x.glb` (ped_f as donor for women). It copies the donor's skin weights onto the mesh by nearest surface, moves Rodin's emission colour to base colour, and asserts a bent knee moves the shin and not the head.
 4. Add it to `action.PEDS` (and `PED_TOP` only if `ped.gdshader` should recolour its top).
 
+## What to generate when credits reset
+
+For the Godot game, in order of what closes the most of the gap table in `roadmap.md` per credit. Costs are what past jobs here took, so check the live price and the balance first. Nothing below is generated yet.
+
+| Order | What | Why | Credits |
+|---|---|---|---|
+| 1 | 12 walkers, mixed ages and builds, by the 3 credit route above | 8 bodies in `action.PEDS` now, the goal is 20+ looks | 3.75 each, 45 in all |
+| 2 | One race car (no real make or badge) | Asked for in `roadmap.md` | About 38 |
+| 3 | 4 more traffic bodies: pickup, SUV, hatchback, city bus | With the race car, takes 3 bodies (sedan, taxi, van) to the goal of 8 | About 38 each, 152 in all |
+
+With a small balance, do row 1 only: the first four walkers cost 15.
+
+A new car body goes in `godot/assets/cars/`, then needs a row in `action.BODIES`, a spawn chance in `action._populate` and `traffic.gd`, a size and paint colour in `damage.gd`, and its name in the body check in `main.gd`'s QA. Credit every new model in `godot/assets/audio/CREDITS.txt`.
+
 ## Giving a body Joshua's moves
 
 1. Strip the old skeleton: `Blender -b --factory-startup --python tools/strip-rig.py -- in.glb plain.glb`.
