@@ -8,8 +8,17 @@ start = pawn.get_actor_location()
 MISSIONS = unreal.GameplayStatics.get_actor_of_class(world, unreal.load_asset("/Game/VancouverVice/BP_Missions").generated_class())
 T = MISSIONS.get_editor_property("Targets")[0]
 ROUTE = [((T.x - start.x) / 100, (T.y - start.y) / 100)]  # mission one target, metres from spawn
-QA = {"i": 0, "t": 0.0, "leg": 0.0, "min_z": start.z, "hits": 0}
+MESH = pawn.get_editor_property("mesh")  # Joshua, set by character.dsl
+FEET = ("LeftFoot", "RightFoot")
+SWING = 20  # cm the gap between his feet must open and close by on the way, or he is sliding
+for b in FEET:
+    if not MESH.does_socket_exist(b): raise RuntimeError(f"no {b} bone on the player Mesh, is it JoshuaHero_m?")
+QA = {"i": 0, "t": 0.0, "leg": 0.0, "min_z": start.z, "hits": 0, "gap": []}
 QA_RESULT = "RUNNING"
+
+def _foot_gap():
+    a, b = (MESH.get_socket_location(n) for n in FEET)
+    return math.hypot(a.x - b.x, a.y - b.y)
 
 def _finish(msg):
     global QA_RESULT
@@ -31,10 +40,14 @@ def _step(dt):
         if QA["i"] == len(ROUTE):
             QA["i"] -= 1  # hold at the target until the game ticks the mission over
             if MISSIONS.get_editor_property("Index") >= 1:
-                return _finish(f"PASS mission one complete in {QA['t']:.0f}s, lowest z {QA['min_z']:.0f}")
+                swing = max(QA["gap"], default=0) - min(QA["gap"], default=0)
+                if swing < SWING:
+                    return _finish(f"FAIL Joshua slides: his feet only swing {swing:.0f} cm")
+                return _finish(f"PASS mission one complete in {QA['t']:.0f}s, lowest z {QA['min_z']:.0f}, feet swing {swing:.0f} cm")
         return
     if QA["leg"] > 20:
         return _finish(f"FAIL stuck {d/100:.1f} m from waypoint {QA['i']} after {QA['hits']} reached")
+    QA["gap"].append(_foot_gap())
     pawn.add_movement_input(unreal.Vector(dx / d, dy / d, 0), 1.0)
 
 QA["h"] = unreal.register_slate_post_tick_callback(_step)
