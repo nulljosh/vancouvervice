@@ -1,5 +1,5 @@
 """HUD and minimap, no UMG: a top-down orthographic SceneCapture on the walker paints RT_Minimap (north up, so it
-never spins), and BP_VVHud (a plain HUD Blueprint, graph in unreal/hud.dsl) draws it bottom-left with a player dot.
+never spins), and BP_VVHud (a plain HUD Blueprint, graph in unreal/hud.dsl) draws it top-right with a player dot.
 Run once: python3 unreal/qa.py "$(cat unreal/hud_setup.py)", then write unreal/hud.dsl into BP_VVHud's EventGraph."""
 import unreal
 

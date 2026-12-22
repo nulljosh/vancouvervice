@@ -4,11 +4,12 @@
 ; 2. Pause (Menu after Started, Esc): game dimmed, title top-left, name and mission count top-right, a full-width tab bar
 ;    (MAP BRIEF STATS SETTINGS GAME, selected tab white with black text and a red strip on top), the tab's content
 ;    under it, key hints bottom-right. Black-on-white labels are drawn over the white labels (canvas has no per-item colour).
-; 3. Game HUD: minimap bottom-left (RT_Minimap, 300 m across, north up; 240 px / 30000 cm = 0.008), health bar under it,
-;    wanted stars top-right, the objective as a subtitle bottom-centre, MISSION PASSED / WASTED / BUSTED bands.
+; 3. Game HUD: minimap top-right (RT_Minimap, 300 m across, north up; 240 px / 30000 cm = 0.008), health bar under it,
+;    wanted stars beside it on its left, the objective as a subtitle bottom-centre, MISSION PASSED / WASTED / BUSTED bands.
 ; Panel UVs: the art is 2048 x 1152, so a 16:9 crop is as wide in U as it is tall in V (s by s).
 (event EventReceiveDrawHUD (SizeX SizeY)
-  (bind top (- SizeY 264.0))
+  (bind top 16.0)
+  (bind left (- SizeX 272.0))
   (bind pawnloc (Transformation|GetActorLocation (Game|GetPlayerPawn 0)))
   (bind m (Actor|GetActorOfClass :ActorClass "/Game/VancouverVice/BP_Missions.BP_Missions_C"))
   (bind goal (Transformation|GetWorldLocation (Class|BPMissions|GetMarker m)))
@@ -62,29 +63,29 @@
       (if (Class|BPMissions|GetMenu m)
         ; @include hud_pause.dsl
         (else
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.700000)" :ScreenX 16.0 :ScreenY (- top 4.0) :ScreenW 256.0 :ScreenH 256.0)
-          (HUD|DrawTextureSimple :Texture "/Game/VancouverVice/HUD/RT_Minimap.RT_Minimap" :ScreenX 24.0 :ScreenY (+ top 4.0) :Scale 0.46875)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.700000)" :ScreenX left :ScreenY (- top 4.0) :ScreenW 256.0 :ScreenH 256.0)
+          (HUD|DrawTextureSimple :Texture "/Game/VancouverVice/HUD/RT_Minimap.RT_Minimap" :ScreenX (+ left 8.0) :ScreenY (+ top 4.0) :Scale 0.46875)
           (HUD|DrawRect :RectColor "(R=1.000000,G=0.800000,B=0.050000,A=1.000000)"
-            :ScreenX (Math|Float|Clamp(Float) (+ 139.0 (* 0.008 (- (.y goal) (.y pawnloc)))) 26.0 254.0)
+            :ScreenX (Math|Float|Clamp(Float) (+ (+ left 123.0) (* 0.008 (- (.y goal) (.y pawnloc)))) (+ left 10.0) (+ left 238.0))
             :ScreenY (Math|Float|Clamp(Float) (+ (+ top 119.0) (* -0.008 (- (.x goal) (.x pawnloc)))) (+ top 6.0) (+ top 234.0))
             :ScreenW 10.0 :ScreenH 10.0)
-          (HUD|DrawRect :RectColor "(R=0.710000,G=0.314000,B=0.173000,A=1.000000)" :ScreenX 140.0 :ScreenY (+ top 120.0) :ScreenW 8.0 :ScreenH 8.0)
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 160.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 160.0) :ScreenY 28.0 :ScreenW (select (>= stars 1) 22.0 0.0) :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 130.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 130.0) :ScreenY 28.0 :ScreenW (select (>= stars 2) 22.0 0.0) :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 100.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 100.0) :ScreenY 28.0 :ScreenW (select (>= stars 3) 22.0 0.0) :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 70.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 70.0) :ScreenY 28.0 :ScreenW (select (>= stars 4) 22.0 0.0) :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 40.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
-          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 40.0) :ScreenY 28.0 :ScreenW (select (>= stars 5) 22.0 0.0) :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.710000,G=0.314000,B=0.173000,A=1.000000)" :ScreenX (+ left 124.0) :ScreenY (+ top 120.0) :ScreenW 8.0 :ScreenH 8.0)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 426.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 426.0) :ScreenY 28.0 :ScreenW (select (>= stars 1) 22.0 0.0) :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 396.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 396.0) :ScreenY 28.0 :ScreenW (select (>= stars 2) 22.0 0.0) :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 366.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 366.0) :ScreenY 28.0 :ScreenW (select (>= stars 3) 22.0 0.0) :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 336.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 336.0) :ScreenY 28.0 :ScreenW (select (>= stars 4) 22.0 0.0) :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.550000)" :ScreenX (- SizeX 306.0) :ScreenY 28.0 :ScreenW 22.0 :ScreenH 22.0)
+          (HUD|DrawRect :RectColor "(R=0.896000,G=0.879000,B=0.839000,A=1.000000)" :ScreenX (- SizeX 306.0) :ScreenY 28.0 :ScreenW (select (>= stars 5) 22.0 0.0) :ScreenH 22.0)
           ; GTA V bar under the map: health (green) on the left half, armour (blue, empty for now) on the right.
-          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.800000)" :ScreenX 16.0 :ScreenY (+ top 253.0) :ScreenW 256.0 :ScreenH 9.0)
-          (HUD|DrawRect :RectColor "(R=0.090000,G=0.200000,B=0.110000,A=1.000000)" :ScreenX 18.0 :ScreenY (+ top 255.0) :ScreenW 125.0 :ScreenH 5.0)
-          (HUD|DrawRect :RectColor "(R=0.300000,G=0.700000,B=0.330000,A=1.000000)" :ScreenX 18.0 :ScreenY (+ top 255.0)
+          (HUD|DrawRect :RectColor "(R=0.020000,G=0.022000,B=0.030000,A=0.800000)" :ScreenX left :ScreenY (+ top 253.0) :ScreenW 256.0 :ScreenH 9.0)
+          (HUD|DrawRect :RectColor "(R=0.090000,G=0.200000,B=0.110000,A=1.000000)" :ScreenX (+ left 2.0) :ScreenY (+ top 255.0) :ScreenW 125.0 :ScreenH 5.0)
+          (HUD|DrawRect :RectColor "(R=0.300000,G=0.700000,B=0.330000,A=1.000000)" :ScreenX (+ left 2.0) :ScreenY (+ top 255.0)
             :ScreenW (* 1.25 (Math|Float|Clamp(Float) (Class|BPMissions|GetHealth m) 0.0 100.0)) :ScreenH 5.0)
-          (HUD|DrawRect :RectColor "(R=0.080000,G=0.140000,B=0.240000,A=1.000000)" :ScreenX 145.0 :ScreenY (+ top 255.0) :ScreenW 125.0 :ScreenH 5.0)
+          (HUD|DrawRect :RectColor "(R=0.080000,G=0.140000,B=0.240000,A=1.000000)" :ScreenX (+ left 129.0) :ScreenY (+ top 255.0) :ScreenW 125.0 :ScreenH 5.0)
           ; GTA V help box, top-left: the tutorial step (BP_Missions.Help), black box, white text
           (bind help (Class|BPMissions|GetHelp m))
           (if (> (Utilities|String|Len help) 0)
