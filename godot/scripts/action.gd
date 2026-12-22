@@ -892,6 +892,8 @@ func _drive(dt: float) -> void:
 		if sp > 24.0 and _eject(sp, bumper): return
 		car_v = -car_v * 0.25; nxt = cur
 		if absf(car_v) > 2.0: crime(0)
+	elif city.open_water(nxt + fwd * signf(car_v) * 2.3) and not city.open_water(cur):  # the shore stops a car too; one already out there can still drive back
+		car_v = -car_v * 0.25; nxt = cur
 	car.global_position = Vector3(nxt.x, 0.0, nxt.y); car.rotation.y = car_h
 	for p in peds:  # run them over
 		if not p.dead and absf(car_v) > 4.0 and p.node.global_position.distance_to(car.global_position) < 2.2:
