@@ -68,8 +68,7 @@ func _ready() -> void:
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE); HANDOFF = "user://qa_handoff.json"
 	if qa != "": seed(hash(" ".join(args)))  # QA plays one fixed world per command line (traffic, parked cars, people): a failure replays the same way
 	demo = "--demo" in args
-	var f := FileAccess.get_file_as_string(CFG)
-	if f != "": settings.merge(JSON.parse_string(f), true)
+	settings.merge(read_json(CFG), true)
 	var desktop: bool = not (OS.has_feature("web") or OS.has_feature("mobile"))
 	if desktop: fs_default(settings)
 	if desktop and qa == "": desktop_scale(get_tree().root)
@@ -281,8 +280,8 @@ func new_game() -> void:
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
 func continue_game() -> void:
-	var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-	if typeof(s) != TYPE_DICTIONARY: new_game(); return
+	var s := read_json(SAVE)
+	if s.is_empty(): new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
 	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0)); garage = s.get("garage", {}); outfits = s.get("outfits", {})
@@ -395,13 +394,16 @@ func _become(name: String, keep := true) -> void:
 
 # --- saves and settings --------------------------------------------------------
 
+## A JSON file from user:// as a Dictionary, {} when it's missing or damaged (a power cut mid-write leaves half a file).
+static func read_json(path: String) -> Dictionary:
+	var js := JSON.new(); if js.parse(FileAccess.get_file_as_string(path)) != OK: return {}  # (parse_string prints an engine error, and those fail the web build)
+	return js.data if js.data is Dictionary else {}
+
 func slot_path(i: int) -> String:
 	return "user://qa_save%s.json" % ("" if i == 0 else "_%d" % i) if qa != "" else "user://save%s.json" % ("" if i == 0 else "_%d" % i)
 
 func slot_info(i: int) -> Dictionary:
-	var p := slot_path(i)
-	var s = JSON.parse_string(FileAccess.get_file_as_string(p)) if FileAccess.file_exists(p) else null
-	return s if typeof(s) == TYPE_DICTIONARY else {}
+	return read_json(slot_path(i))
 
 func slot() -> int:
 	return int(Engine.get_meta("vv_slot")) if Engine.has_meta("vv_slot") else newest_slot()
@@ -447,8 +449,8 @@ func save_game() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
 func _save_summary() -> String:
-	var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if FileAccess.file_exists(SAVE) else null
-	if typeof(s) != TYPE_DICTIONARY: return ""
+	var s := read_json(SAVE)
+	if s.is_empty(): return ""
 	var name: String = "Dad" if s.get("who") == "Brian" else s.get("who", "Joshua")
 	var mins := int(s.get("played", 0.0) / 60.0)
 	return "%s on %s, %d min played" % [name, s.get("street", "the street") if s.get("street", "") != "" else "the street", mins]
@@ -781,6 +783,11 @@ func _qa(dt: float) -> void:
 		check.call(not city.blocked(Vector2(cp.x, cp.z)), "camera stays outside buildings")
 		player.qa_forward = false; shot.call("_5.png"); pause_game(); set_meta("p1", player.global_position); cash = 1234; action.done = ["genius_bar"]
 		save_game(); check.call(FileAccess.file_exists(SAVE) and _save_summary().begins_with("Dad"), "save writes Dad's position")
+		var bad := slot_path(2); var safe := true
+		for txt in ["", "{\"who\": \"Bri", "null", "[1]"]:
+			FileAccess.open(bad, FileAccess.WRITE).store_string(txt); safe = safe and read_json(bad) == {} and slot_info(2).is_empty()
+		DirAccess.remove_absolute(bad)
+		check.call(safe and read_json(bad) == {} and read_json(SAVE).get("who", "") == "Brian", "a damaged or missing save or settings file reads as empty, a good one still loads")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
@@ -1671,11 +1678,10 @@ func _pick_area() -> void:
 		Engine.set_meta("vv_booted", true); DirAccess.remove_absolute(HANDOFF)
 	if qa == "": use_slot(slot())
 	if FileAccess.file_exists(HANDOFF):
-		handoff = JSON.parse_string(FileAccess.get_file_as_string(HANDOFF)); DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
+		handoff = read_json(HANDOFF); DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
 	elif ai >= 0 and ai + 1 < args.size(): area = args[ai + 1]
 	elif qa == "" and FileAccess.file_exists(SAVE):
-		var s = JSON.parse_string(FileAccess.get_file_as_string(SAVE))
-		if typeof(s) == TYPE_DICTIONARY: area = s.get("area", "downtown")
+		area = read_json(SAVE).get("area", "downtown")
 	if not areas.has(area): area = "downtown"
 	area = fit_area(area)  # downtown and the corridor run a phone browser out of WebGL memory
 
