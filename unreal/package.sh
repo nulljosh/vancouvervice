@@ -105,6 +105,6 @@ fi
 if [ -d "$APP" ]; then
   echo "packaged: $APP"
 else
-  echo "BuildCookRun reported success but no .app was found at $APP, check $LOG" >&2
+  echo "BuildCookRun reported success but no .app was found at ${APP:-$ARCHDIR}, check $LOG" >&2
   exit 1
 fi
