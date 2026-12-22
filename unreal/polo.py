@@ -135,6 +135,12 @@ def loop_centroid(edges):
         c += v.co
     return c / len(vs), vs
 
+# straight hem: the lowest boundary loop is the hem (neck and sleeves sit far above it).
+# Pull every hem vertex to one level so the bottom edge reads as a cut, not a wobble.
+hem_edges = min(loops, key=lambda g: loop_centroid(g)[0].z)
+for v in loop_centroid(hem_edges)[1]:
+    v.co.z = HEM_Z
+
 neck_loop_edges = None
 best_z = -1e9
 for grp in loops:
