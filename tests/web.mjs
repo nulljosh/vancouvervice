@@ -59,7 +59,7 @@ const r = await p.evaluate(async () => { const w = ms => new Promise(r => setTim
   G.owned.add(2); G.ammoW[2] = 10; G.weapon = 2; const t = { p: { x: G.player.x + 60, y: G.player.y }, a: 0, t: 0 }; G.shotAt = 0; const { peds, cars } = G; G.peds = [t]; G.cars = []; GS.shoot(); o.shotgun = !!t.dead; G.peds = [...peds, t]; G.cars = cars;  // alone on the field: auto-aim would give a passing cop car or walker the pellets
   G.ammoW[1] = 0; G.weapon = 1; G.shotAt = 0; GS.shoot(); o.emptyGunSafe = G.ammoW[1] === 0;
   const c = G.cars.find(c => !c.cop); c.p = { x: G.player.x + 400, y: G.player.y }; GS.damageCar(c, 150); for (let i = 0; i < 60 && G.cars.includes(c); i++) await w(100); o.carExplodes = !G.cars.includes(c);
-  GS.addHeat(999); o.fiveStars = G.wanted === 5; await w(400); o.copsCome = G.cars.some(c => c.cop);
+  GS.addHeat(999); o.fiveStars = G.wanted === 5; await w(400); for (let i = 0; i < 60 && !G.cars.some(c => c.cop); i++) { GS.addHeat(999); await w(100); } o.copsCome = G.cars.some(c => c.cop);  // a slow runner may not tick in 400 ms, and a bust or respawn clears the cops and the heat
   o.lanes = G.cars.filter(c => c.ai).every(c => !GS.solid(c.p.x, c.p.y));
   o.hoodDTES = GS.hood(14 * 260 + 40, 3 * 260 + 40).name === "Downtown Eastside"; o.hoodKits = GS.hood(3 * 260 + 40, 10 * 260 + 40).name === "Kitsilano"; o.hoodVic = GS.hood(5 * 260 + 40, 15 * 260 + 40).name === "Victoria";
   const s = G.peds.find(q => !q.dead); s.p = { x: G.player.x + 50, y: G.player.y }; s.walkUp = "talk"; G.step = Math.max(G.step, 2); for (let i = 0; i < 40 && !s.say; i++) await w(100); o.strangerTalks = !!s.say;
