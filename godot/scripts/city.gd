@@ -42,7 +42,8 @@ var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the ke
 var big_kerb := []  # the same along primary, secondary and trunk roads: [kerb point, outward normal], for gas stations
 var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spawns and parked cars
 var _wall_mat: ShaderMaterial
-var named: Array = []                 # [name, sign spot Vector2, outward Vector2, height, wall length]: towers 18 m+ with a name
+var named: Array = []                 # [name, sign spot Vector2, outward Vector2, height, wall length]: towers 18 m+ with a name, and Brookswood's low landmarks
+var brookswood := false               # this map is Brookswood: its schools, churches and halls wear their names
 var _flat_mat: StandardMaterial3D
 var stats := {}
 
@@ -53,6 +54,7 @@ func clear() -> void:
 func build(d: Dictionary) -> void:
 	clear()
 	if d.has("origin"): origin = Vector2(d.origin[0], d.origin[1])
+	brookswood = origin.is_equal_approx(Vector2(49.0757, -122.6688)) and not d.has("scale")  # the half-scale corridor shares this origin
 	span = 10000.0
 	for r in d.get("roads", []):
 		for q in r.p: span = maxf(span, maxf(absf(q[0]), absf(q[1])))
@@ -500,6 +502,22 @@ func _road_inside(poly: PackedVector2Array) -> float:
 					for i in piece.size() - 1: total += piece[i].distance_to(piece[i + 1])
 	return total
 
+## A low landmark's entry for `named`: its name goes on the longest wall that faces the nearest named street.
+func _street_sign(nm: String, poly: PackedVector2Array, area: float, c: Vector2, h: float) -> Array:
+	var to := Vector2.ZERO; var bd := INF; var k := _key(c.x, c.y, GRID)
+	for dx in range(-3, 4):  # schools and churches sit well back from the road
+		for dz in range(-3, 4):
+			for s in _streets.get(k + Vector2i(dx, dz), []):
+				var q := Geometry2D.get_closest_point_to_segment(c, s[0], s[1]); var d := c.distance_to(q)
+				if d < bd: bd = d; to = (q - c).normalized()
+	var out := []; var best := -INF
+	for i in poly.size():
+		var a := poly[i]; var b := poly[(i + 1) % poly.size()]; var l := a.distance_to(b)
+		var o := (b - a).orthogonal().normalized() * (1.0 if area > 0.0 else -1.0)
+		var score := l * (o.dot(to) if to != Vector2.ZERO else 1.0)
+		if score > best: best = score; out = [nm, (a + b) * 0.5 + o * 0.3, o, h, l]
+	return out
+
 func _buildings(list: Array) -> void:
 	var chunks := {}  # Vector2i -> [verts, normals, colors, uvs, collision]
 	var rng := RandomNumberGenerator.new(); rng.seed = 604
@@ -547,6 +565,7 @@ func _buildings(list: Array) -> void:
 			var ea := poly[bi]; var ec := poly[(bi + 1) % poly.size()]; var ee := ec - ea
 			var o2 := Vector2(ee.y, -ee.x).normalized() * (-1.0 if area > 0.0 else 1.0)
 			named.append([nm, (ea + ec) * 0.5 + o2 * 0.3, o2, h, bl])
+		elif nm != "" and brookswood and b.get("k", "") != "house": named.append(_street_sign(nm, poly, area, cx, h))
 		for i in poly.size():
 			var a := poly[i]; var c := poly[(i + 1) % poly.size()]
 			var e := (c - a)
