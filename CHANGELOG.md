@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: story posters on the landing page. Six missions, from Genius Bar to Rainy Day, each with its own poster made from our story art.
+
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 
 New: every gun looks like itself. The SMG, shotgun, rifle, sniper and launcher each have their own model in your hand, with a flash at the barrel and a magazine that comes out when you reload.
