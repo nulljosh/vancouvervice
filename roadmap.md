@@ -97,6 +97,12 @@ One version about every five weeks, ten a year. Each era starts once the one bef
 | 81 to 90 | 81 Jan, 82 Feb, 83 Mar, 84 Apr, 85 Jun, 86 Jul, 87 Aug, 88 Sep, 89 Nov, 90 Dec 2034 | Looks real | Real lighting where the hardware allows, scanned characters, crowds in the thousands, weather you can feel |
 | 91 to 100 | 91 Feb, 92 May, 93 Jul, 94 Oct, 95 Dec 2035; 96 Mar, 97 May, 98 Aug, 99 Oct, 100 Dec 2036 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
 
+## Milestone: vertical slice (the first five minutes), then package it
+The Unreal build (`docs/tech/unreal.md`). Build in the editor without Play; QA on the packaged app at each milestone.
+- Build the first five minutes in the editor, with the editor open only for building. Don't use Play for QA.
+- Package with `sh unreal/package.sh` with the editor closed. Done when it prints `packaged:` and the `.app` exists.
+- QA the packaged `.app` launched with `-autoplay`. Done when `Saved/Autoplay/result.txt` has a `PASS` line with a timestamp. This needs `unreal/autoplay.dsl` applied, which is still a draft.
+
 ## Next, in order (the loop takes the top item)
 Now (2026-12-12): a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
 0. Every screen (2.17), in progress 2026-12-10: touch controls are in (`godot/scripts/touch.gd`). Left: the iPhone app past its loading screen (2026-12-10: the CI simulator, on Apple's software renderer, still shows LOADING at 4 min while headless boot reaches the intro in 5.4 s; `boot <step> ms` prints now show where it stalls) (the cloud simulator run in `.github/workflows/ios.yml` pulls the Godot log), then on a real iPhone through TestFlight; the native game in the browser at `/native/` (`tools/web_native.sh`, Worker stitching) tested on desktop and phone; the landing page offers it. QA each platform with video until it grades A+.
