@@ -9,7 +9,7 @@
 <img src="https://img.shields.io/badge/license-Apache_2.0-555?style=flat-square" alt="Apache 2.0">
 </p>
 
-<p align="center"><img src="docs/img/key-art.png" alt="Vancouver Vice key art: Harbour Centre at sunset, a cop chase on the Burrard Bridge, a seagull stealing a hot dog at English Bay, the Gastown steam clock in the rain, SkyTrain surfing"></p>
+<p align="center"><img src="docs/img/render-skyline.jpg" alt="Vancouver Vice key art: a cop chase over a rainy bridge at sunset, with BC Place, Science World and Harbour Centre across the water"></p>
 
 Rent is four grand and it rains nine months a year. Steal a car on Granville, rob the 7-Eleven, lose the cops on the Burrard Bridge. The more trouble you cause, the more stars you get.
 
