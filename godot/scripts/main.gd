@@ -999,9 +999,10 @@ func _qa_runner(check: Callable) -> void:
 	if shops:  # the vest's cash drop stays on the ground; clear it so the cash check sees only its own
 		for d in shops.drops: d.node.queue_free()
 		shops.drops.clear()
-	var looks := {}; var two_sided := 0; var holes := 0
+	var looks := {}; var two_sided := 0; var holes := 0; var jabs := 0
 	for i in 12:
 		var cp: Dictionary = A.add_ped(A.here() + Vector2(40, 0), "thief"); looks[cp.node.scene_file_path.get_file()] = true
+		if cp.anim and cp.anim.has_animation("Right_Jab_from_Guard") and cp.anim.has_animation("Casual_Walk") and cp.anim.has_animation("Run_02"): jabs += 1  # walkers carry Joshua's walk, run and jab
 		for mi in cp.node.find_children("*", "MeshInstance3D", true, false):  # thin-shell clothes: a dressed top must keep both sides or the torso shows through
 			for k in mi.mesh.get_surface_count():
 				var bm = mi.mesh.surface_get_material(k); var om = mi.get_surface_override_material(k)
@@ -1011,6 +1012,7 @@ func _qa_runner(check: Callable) -> void:
 		cp.node.queue_free(); A.peds.erase(cp)
 	check.call(two_sided > 0 and holes == 0, "recoloured walkers draw both sides of their clothes, so no see-through torsos (%d surfaces)" % two_sided)
 	check.call(looks.keys().all(func(f): return f in ["ped_m.glb", "ped_b.glb", "ped_s.glb"]), "Pierce's people wear the hoodie, the bomber or the suit, never hi-vis (%s)" % ", ".join(looks.keys()))
+	check.call(jabs == 12, "every walker carries Joshua's walk, run and jab clips (%d of 12)" % jabs)
 	# the finale's epilogue: after the pass, each line takes the screen in turn, letterboxed, then it's done
 	A.epilogue = []; A.run_mission({"title": "QA", "places": {"spot": "here"}, "epilogue": [["ONE", "a"], ["TWO", "b"]], "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 0.5}]})
 	A._mission(0.6); var e_pass: String = A.banner; var e_left: int = A.epilogue.size()

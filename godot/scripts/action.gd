@@ -379,7 +379,10 @@ func _walk(dt: float) -> void:
 				p.speed = 1.2 + randf() * 0.4
 				if p.anim and p.anim.has_animation("Casual_Walk"): p.anim.play("Casual_Walk")
 		if not car and not entering: _bump(p, n)
-		if p.get("bump_t", 0.0) > 0.0: p.bump_t -= dt; continue
+		if p.get("bump_t", 0.0) > 0.0:
+			p.bump_t -= dt
+			if p.bump_t <= 0.0 and p.anim and p.anim.current_animation == "Right_Jab_from_Guard" and p.anim.has_animation("Casual_Walk"): p.anim.play("Casual_Walk")  # the jab's done: back to walking
+			continue
 		if p.speed <= 0.0: continue
 		var cur := Vector2(n.global_position.x, n.global_position.z)
 		var nxt: Vector2 = cur + p.dir * p.speed * dt
@@ -427,6 +430,8 @@ func _bump(p: Dictionary, n: Node3D) -> void:
 	if p.get("bump_t", 0.0) <= 0.0:
 		bumps += 1; p["bump_t"] = 1.2 if hv > 4.5 else 0.6
 		n.rotation.y = atan2(-sep.x, -sep.z)  # turn round to see who did that
+		if p.anim and p.anim.has_animation("Right_Jab_from_Guard") and p.get("react_t", 0.0) <= 0.0:  # then a jab from Joshua's guard (not while fleeing or filming)
+			p.anim.get_animation("Right_Jab_from_Guard").loop_mode = Animation.LOOP_NONE; p.anim.play("Right_Jab_from_Guard")
 		if hv > 4.5: create_tween().tween_property(n, "rotation:x", -0.25, 0.12); get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(n) and not p.dead: n.rotation.x = 0.0)
 
 func kill(p: Dictionary, from: Vector3, fling := Vector3.ZERO) -> void:
