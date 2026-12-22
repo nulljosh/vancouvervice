@@ -700,6 +700,7 @@ func _qa(dt: float) -> void:
 	if touch and at.call(9.5):
 		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
 		check.call(tutorial_cards().size() == TUTORIAL.size() and "tap CAR" in str(tutorial_cards()[2][1]), "the tutorial names touch buttons, not keys")
+		check.call(ui.controls_rows().any(func(r): return r[1] == "FIRE"), "the controls page names touch buttons on a touch device")
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0):
 		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
