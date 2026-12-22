@@ -14,7 +14,7 @@ $(cat "$HERE/qa_walk.py")")"
 for i in $(seq 1 15); do sleep 2; r=$(QA_TIMEOUT=20 python3 "$HERE/qa.py" 'print(QA_RESULT)'); case "$r" in RUNNING*) ;; *) break;; esac; done
 echo "walk result: $r"
 echo "drive: $(QA_TIMEOUT=60 python3 "$HERE/qa.py" "$(cat "$HERE/qa_drive.py")")"
-for i in $(seq 1 12); do sleep 2; d=$(QA_TIMEOUT=20 python3 "$HERE/qa.py" 'print(QA_RESULT)'); case "$d" in RUNNING*) ;; *) break;; esac; done
+for i in $(seq 1 30); do sleep 2; d=$(QA_TIMEOUT=20 python3 "$HERE/qa.py" 'print(QA_RESULT)'); case "$d" in RUNNING*) ;; *) break;; esac; done
 echo "drive result: $d"
 wait $REC
 python3 -c "import sys; sys.path.insert(0,'$HERE'); import qa; qa.mcp('EditorToolset.EditorAppToolset','StopPIE',{})"
