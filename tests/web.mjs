@@ -56,7 +56,7 @@ const r = await p.evaluate(async () => { const w = ms => new Promise(r => setTim
   G.paused = false; G.driving = null; G.player = { x: 8 * 260 + 40, y: 5 * 260 + 40 }; G.pa = 0; G.weapon = 0; const v = { p: { x: G.player.x + 14, y: G.player.y }, a: 0, t: 0, angry: false }; G.peds.push(v);
   for (let i = 0; i < 3; i++) { v.p = { x: G.player.x + 14, y: G.player.y }; GS.punch(); await w(450); }
   o.punchKills = !!v.dead; o.bodyStays = G.peds.includes(v); o.punchStar = G.wanted >= 1;
-  G.owned.add(2); G.ammoW[2] = 10; G.weapon = 2; const t = { p: { x: G.player.x + 60, y: G.player.y }, a: 0, t: 0 }; G.peds.push(t); G.shotAt = 0; GS.shoot(); o.shotgun = !!t.dead;
+  G.owned.add(2); G.ammoW[2] = 10; G.weapon = 2; const t = { p: { x: G.player.x + 60, y: G.player.y }, a: 0, t: 0 }; G.shotAt = 0; const { peds, cars } = G; G.peds = [t]; G.cars = []; GS.shoot(); o.shotgun = !!t.dead; G.peds = [...peds, t]; G.cars = cars;  // alone on the field: auto-aim would give a passing cop car or walker the pellets
   G.ammoW[1] = 0; G.weapon = 1; G.shotAt = 0; GS.shoot(); o.emptyGunSafe = G.ammoW[1] === 0;
   const c = G.cars.find(c => !c.cop); c.p = { x: G.player.x + 400, y: G.player.y }; GS.damageCar(c, 150); for (let i = 0; i < 60 && G.cars.includes(c); i++) await w(100); o.carExplodes = !G.cars.includes(c);
   GS.addHeat(999); o.fiveStars = G.wanted === 5; await w(400); o.copsCome = G.cars.some(c => c.cop);
