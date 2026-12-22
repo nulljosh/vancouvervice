@@ -148,7 +148,7 @@ const LANDMARKS = { brookswood: [
   // Fort Langley National Historic Site: the cedar palisade, corners measured off Esri imagery (N, E, S, W)
   // White Rock: the 470 m pier into Semiahmoo Bay (OSM) and the painted granite boulder on the beach that named the town
   whiterock: [{ kind: "pier", line: [[-272.6, -104.2], [-272.8, 78], [-275.4, 360], [-264.8, 360.2]], rock: [-35, 11], name: "White Rock Pier" }],
-  fortlangley: [{ kind: "fort", wall: [[533.8, -56], [586.4, -22.9], [459.6, 107.8], [410.8, 74.6]], field: [405, -60, 590, 110], name: "Fort Langley" }] }[AREA] || [];
+  fortlangley: [{ kind: "fort", wall: [[533.8, -56], [586.4, -22.9], [459.6, 107.8], [410.8, 74.6]], field: [405, -60, 590, 110], yard: [498, 26], name: "Fort Langley" }] }[AREA] || [];
 // no trees on a landmark, its lot or its courts
 const PAVED = LANDMARKS.flatMap(L => [...(L.pads || []), ...(L.W ? [[L.x - L.W / 2 - 3, L.z - L.D / 2 - 3, L.x + L.W / 2 + 3, L.z + L.D / 2 + 3]] : []), ...(L.box ? [L.box] : []), ...(L.field ? [L.field] : []), ...(L.courts ? [[L.courts[0] - L.courts[2] / 2 - 2, L.courts[1] - L.courts[3] / 2 - 2, L.courts[0] + L.courts[2] / 2 + 2, L.courts[1] + L.courts[3] / 2 + 2]] : [])]);
 const paved = (x, z) => PAVED.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
@@ -161,6 +161,10 @@ if (SUBURB || HIGHWAY) { // the corridor's towns get the same houses and strip m
   const SHOPS = /^(commercial|retail|industrial|warehouse|church|religious|school|civic|public|office|supermarket)$/;
   for (const b of D.buildings) if (b.p.length >= 3 && b.h <= 9 && area(b.p) < (D.footprints ? 650 : 320) && !SHOPS.test(b.k || "") && !(D.pois || []).some(([x, z]) => inside(b, x, z))) b.house = obb(b.p);
   for (const b of D.buildings) if (/Gulf of Georgia Cannery|Britannia Shipyard Building/.test(b.n || "") && b.p.length >= 3) { b.house = { ...obb(b.p), rise: 6, color: 0xe6e0d4 }; b.h = 8; b.bare = true; } // Steveston's cannery and shipyard: long gabled wooden halls
+  for (const L of LANDMARKS.filter(L => L.kind === "fort")) for (const b of D.buildings) { if (b.p.length < 3) continue; const o = obb(b.p), big = b.n === "Big House", bastion = /bastion$/.test(b.n || ""), tent = /^oTENTik/.test(b.n || ""); if (!bastion && !inside({ p: L.wall }, o.cx, o.cz)) continue;
+    if (Math.cos(o.a) < 0) o.a += Math.PI; // the Big House's porch (local -z) looks north-east over the yard
+    b.h = big ? 6.6 : bastion ? 6.5 : tent || o.D < 5 ? 2.6 : 4.2; b.yard = L.yard; // the footprints guess 9 m for all but the Big House
+    b.house = { ...o, hip: big || bastion, porch: big, color: big ? 0xf4f1ea : tent ? 0xe4dcc8 : 0x9a7a58 }; } // inside the fort: the white Big House, timber workshops and corner bastions
   for (const L of LANDMARKS.filter(L => L.box)) for (const b of D.buildings) { if (b.p.length < 3) continue; const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cz = b.p.reduce((a, q) => a + q[1], 0) / b.p.length;
     if (cx > L.box[0] && cx < L.box[2] && cz > L.box[1] && cz < L.box[3]) { b.school = true; delete b.house; } }
   for (const L of LANDMARKS.filter(L => L.W)) { const clear = [rect(L.x, L.z, 0, L.W + 2, L.D + 2), ...(L.store ? [rect(L.store[0], L.store[1], 0, L.store[2] + 2, L.store[3] + 2)] : [])].map(p => ({ p }));
@@ -209,13 +213,14 @@ function houseGeo(b, n) {
   if (b.house.porch) { const z0 = -Dp / 2, P = [[-W / 2, 3.2, z0], [W / 2, 3.2, z0], [W / 2, 2.6, z0 - 1.3], [-W / 2, 3.2, z0], [W / 2, 2.6, z0 - 1.3], [-W / 2, 2.6, z0 - 1.3]]; roof = mergeGeometries([roof, tri(P.flat(), P.flatMap(([x, y, z]) => [x / 1.4, (y + z) / 1.4]))]); }
   const walls = mergeGeometries(gab ? [box, gab] : [box]), m = new THREE.Matrix4().makeTranslation(cx, 0, cz).multiply(new THREE.Matrix4().makeRotationY(-a));
   walls.applyMatrix4(m); roof.applyMatrix4(m); houseWalls.push(tint(walls, b.house.color ? new THREE.Color(b.house.color) : SIDING[n % SIDING.length])); houseRoofs.push(tint(roof, b.house.color ? SHINGLE[0] : SHINGLE[(n >> 3) % SHINGLE.length]));
-  if (b.bare) return; const rd = nearestRoad(cx, cz); if (!rd) return; let dx = rd[0] - cx, dz = rd[1] - cz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  if (b.bare) return; const rd = b.yard || nearestRoad(cx, cz); if (!rd) return; let dx = rd[0] - cx, dz = rd[1] - cz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const fz = dx * -Math.sin(a) + dz * Math.cos(a), fx = dx * Math.cos(a) + dz * Math.sin(a), onZ = Math.abs(fz) >= Math.abs(fx), sg = Math.sign(onZ ? fz : fx) || 1;
   const faceW = onZ ? W : Dp, half = (onZ ? Dp : W) / 2 + .03, side = hash(cx, cz) < .5 ? 1 : -1, rot = onZ ? (sg > 0 ? 0 : Math.PI) : sg * Math.PI / 2;
   const at = (lat, y) => new THREE.Vector3(onZ ? lat : sg * half, y, onZ ? sg * half : lat).applyMatrix4(m);
   const put = (arr, w, h, lat) => { const g = new THREE.PlaneGeometry(w, h); g.rotateY(rot); const c = at(lat, h / 2); g.applyMatrix4(new THREE.Matrix4().makeRotationY(-a)); g.translate(c.x, c.y, c.z); arr.push(g); };
   const nwx = c => onZ ? -Math.sin(a) * sg : Math.cos(a) * sg, nw = [onZ ? -Math.sin(a) * sg : Math.cos(a) * sg, onZ ? Math.cos(a) * sg : Math.sin(a) * sg];
-  if (faceW >= 8.5) { const gl = side * (faceW / 2 - 3.1); put(garageG, 4.9, 2.3, gl); put(doorG, 1, 2.1, -side * (faceW / 2 - 1.8));
+  if (b.yard) put(doorG, 1, 2.1, 0); // the fort: a door on the yard, no garage or driveway
+  else if (faceW >= 8.5) { const gl = side * (faceW / 2 - 3.1); put(garageG, 4.9, 2.3, gl); put(doorG, 1, 2.1, -side * (faceW / 2 - 1.8));
     const s0 = at(gl, 0), r2 = nearestRoad(s0.x, s0.z); if (r2) { const run = (r2[0] - s0.x) * nw[0] + (r2[1] - s0.z) * nw[1] - r2[2]; if (run > 1 && run < 40) drivewayG.push(ribbon([[s0.x, s0.z], [s0.x + nw[0] * run, s0.z + nw[1] * run]], 5.2, .05)); } }
   else if (b.unit === "entry") { put(doorG, 1, 2.1, 0); const s0 = at(0, 0), r2 = nearestRoad(s0.x, s0.z); if (r2) { const run = (r2[0] - s0.x) * nw[0] + (r2[1] - s0.z) * nw[1] - r2[2]; if (run > 1 && run < 40) drivewayG.push(ribbon([[s0.x, s0.z], [s0.x + nw[0] * run, s0.z + nw[1] * run]], 1.4, .05)); } }
   else if (faceW >= 6.4) { put(garageG, 4.6, 2.3, .9); put(doorG, 1, 2.1, -faceW / 2 + .9); const s0 = at(.9, 0), r2 = nearestRoad(s0.x, s0.z); if (r2) { const run = (r2[0] - s0.x) * nw[0] + (r2[1] - s0.z) * nw[1] - r2[2]; if (run > 1 && run < 40) drivewayG.push(ribbon([[s0.x, s0.z], [s0.x + nw[0] * run, s0.z + nw[1] * run]], 4.8, .05)); } }
