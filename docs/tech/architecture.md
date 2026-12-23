@@ -24,6 +24,7 @@ Three versions of one game, sharing the same rules and map data.
 | Hair install | `unreal/hair_install.py` | Applies Hair_S_Messy groom to the Mesh head socket with strawberry blonde settings (hairMelanin 0.22, hairRedness 1.0). |
 | Pants carve | `unreal/pants.py` | Carves pants from the body mesh in Blender: height band waist 100 to ankle -5, offset 3 cm. |
 | Pants import | `unreal/pants_install.py` | Imports carved pants with Interchange FBX onto the polo skeleton. |
+| Hoodie | `unreal/polo.py -- hoodie`, `unreal/hoodie_install.py` | Grey hoodie cut and skinned like the polo, with the Gastown Polo bear logo (`unreal/logo_png.mjs`) on the chest. Starts hidden, so the polo stays on. Not yet run in Blender or Unreal. |
 | Mission dialogue | `unreal/employees.dsl` | DSL draft for mission one characters and dialogue with Apple Store employees. |
 | Mission one | `unreal/mission1.dsl` | Mission one script: rob Apple Store, two chasing employees, gun tutorial. |
 
