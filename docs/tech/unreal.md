@@ -24,6 +24,12 @@ The GTA 4+ version. Real Vancouver, real engine, Claude building it through Unre
 - First launch needed Xcode's Metal toolchain: `xcodebuild -downloadComponent MetalToolchain`.
 - Cesium for Unreal comes from Fab in the Epic launcher (Install to Engine, 5.8).
 
+## Trying VibeUE (not installed or timed yet)
+- https://github.com/kevinpbuckley/VibeUE, branch `5-8`, MIT. A candidate to replace the slow Unreal MCP. It needs Epic's Unreal MCP and Editor Tools plugins on, so keep those enabled. Follow its README to install it in the project's `Plugins/`, then restart the editor.
+- Time the same read-only task on both, same editor session, Play stopped. Epic's side: `python3 unreal/mcp.py tools/call '{"name":"call_tool","arguments":{"toolset_name":"EditorToolset.EditorAppToolset","tool_name":"IsPIERunning","arguments":{}}}' 20`. It prints median, min and max.
+- Then run VibeUE's closest equivalent with the same run count (`python3 unreal/mcp.py tools/list` shows what the server offers). If it serves its own address, put `MCP_URL=<address>` in front.
+- Write both medians here. Switch only if VibeUE is clearly faster.
+
 ## Vancouver is in (2026-09-22)
 - Google 3D Tiles stream into `Lvl_ThirdPerson`: CesiumGeoreference at Granville & Georgia (49.2833, -123.1187, 80 m) plus a Cesium3DTileset on ion asset 2275207 with the token from `.env`. No Cesium ion panel login needed.
 - The MCP can't `import unreal`. Drive it with `unreal/mcp.py` (raw HTTP client) through `call_tool`: SceneTools `add_to_scene_from_class`, ObjectTools `set_properties`. Property names are lowerCamel (`ionAssetId`, `originLatitude`) and `values` is a JSON string.
