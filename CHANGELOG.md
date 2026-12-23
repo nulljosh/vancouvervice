@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## Unreleased
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
 Fix: a damaged settings file no longer stops the game from loading. It starts with the default settings instead.
+New: the old fort in Fort Langley looks like a fort inside its walls (browser game). The Big House is white with a hipped roof and a porch, the workshops are low timber buildings with doors on the yard, and the bastions stand above the palisade. They were drawn as ordinary suburban buildings, most of them 9 m tall.
 
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 

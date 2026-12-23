@@ -16,7 +16,7 @@ We take one area to A+ before starting the next: real street names, every landma
 | 2 | Downtown Vancouver | 49.2833, -123.1187 | downtown | live, polishing |
 | 3 | Kitsilano | 49.2690, -123.1575 | suburb | live |
 | 4 | Langley City | 49.1044, -122.6604 | town centre | live |
-| 5 | Fort Langley | 49.1680, -122.5790 | village | live: real footprints, photo trees, the fort's palisade, heritage false fronts on Glover Road |
+| 5 | Fort Langley | 49.1680, -122.5790 | village | live: real footprints, photo trees, the fort's palisade, the Big House and the workshops inside it, heritage false fronts on Glover Road |
 | 6 | Walnut Grove | 49.1640, -122.6400 | suburb | live: real footprints, photo trees |
 | 7 | Surrey City Centre | 49.1890, -122.8490 | downtown | live: Overture footprints and roads (Overpass was down), photo facades |
 | 8 | Cloverdale | 49.1060, -122.7330 | town centre | live: Overture footprints and roads, heritage false fronts on 176 Street |
