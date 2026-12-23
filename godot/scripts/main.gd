@@ -735,7 +735,10 @@ func _qa(dt: float) -> void:
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
 		if area == "corridor": check.call(props.hw_lights > 500 and props.hw_signs.size() > 20, "Highway 1 has light standards (%d) and green signs to the towns (%d)" % [props.hw_lights, props.hw_signs.size()])
-		check.call(city.awnings > 200 and city.balconies > 200, "shopfronts have awnings (%d) and apartments balconies (%d)" % [city.awnings, city.balconies])
+		if area == "brookswood":
+			var signed: int = city.named.filter(func(n): return not city.blocked(n[1])).size(); var east: int = city.named.filter(func(n): return n[1].x > 1000.0).size()
+			check.call(signed >= 15 and east >= 5, "Brookswood's landmarks wear their names (%d signs clear of the walls, %d out by 208 Street)" % [signed, east])
+		check.call(city.awnings > 200 and city.balconies > 200,"shopfronts have awnings (%d) and apartments balconies (%d)" % [city.awnings, city.balconies])
 		var c0 := clock; _daylight(23.0)
 		var lamps: float = props.lamp_mat.emission_energy_multiplier if props.lamp_mat else 0.0
 		check.call(night > 0.95 and sun.light_energy < 0.5 and lamps > 5.0, "at 11 pm it is night: moonlight %.2f, street lamps %.1f, windows lit (night %.2f)" % [sun.light_energy, lamps, night])
