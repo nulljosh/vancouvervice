@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: the car radio plays on the real-streets map (city.html) too, with the same four stations as the main game. Drive and press R to change station, or turn it off.
+
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 
 New: every gun looks like itself. The SMG, shotgun, rifle, sniper and launcher each have their own model in your hand, with a flash at the barrel and a magazine that comes out when you reload.
