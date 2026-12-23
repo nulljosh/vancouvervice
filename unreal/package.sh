@@ -102,9 +102,9 @@ fi
   -scheme VancouverVice -configuration Development -destination generic/platform=macOS \
   CODE_SIGN_ALLOW_ENTITLEMENTS_MODIFICATION=YES -allowProvisioningUpdates UE_XCODE_BUILD_MODE=Stage \
   -hideShellScriptEnvironment >> "$LOG" 2>&1) || { echo "xcode finalize FAILED, see $LOG" >&2; exit 1; }
-if [ -n "$APP" ]; then
+if [ -d "$APP" ]; then
   echo "packaged: $APP"
 else
-  echo "BuildCookRun reported success but no .app was found under $ARCHDIR, check $LOG" >&2
+  echo "BuildCookRun reported success but no .app was found at ${APP:-$ARCHDIR}, check $LOG" >&2
   exit 1
 fi

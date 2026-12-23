@@ -14,7 +14,7 @@ Three versions of one game, sharing the same rules and map data.
 | Apps | `apps/` | Native shells: Windows C#, Linux C, Mac and iOS SwiftUI, Android Java. Each opens the live game. |
 | Models | `site/models/` | Hero and 12 people (Rocketbox, MIT), converted with Blender. |
 | Key art | `tools/key_art.py` | Generates six-panel Unreal cover grid: Harbour Centre at sunset, cop chase, seagull, Gastown clock, SkyTrain, drawn in code and rasterized. |
-| Key art render | `tools/key_art.mjs` | Browser render of the key art panels for README and landing preview. |
+| Key art render | `tools/key_art.mjs` | Browser render of the key art panels for the landing page and its preview. |
 | RAM watchdog | `unreal/guard.sh` | Monitors editor memory, restarts if footprint exceeds safe limits or free RAM drops below 15 percent. |
 | MetaHuman API notes | `docs/tech/metahuman-api.md` | Everything learned driving the MetaHuman plugin from Python: build params, body DNA conform, groom crashes, what renders in Play. |
 | Avatar pipeline | `unreal/avatar.sh` | One command: fresh editor, body build, Blender clothes and hair, reimport, scene, photo. |

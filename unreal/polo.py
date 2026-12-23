@@ -25,6 +25,7 @@ NECK_CUT_Z = 137.5           # torso mesh stops here, collar geometry added abov
 TORSO_RADIUS = 27.0          # max horizontal dist from spine axis kept as "torso"
 SLEEVE_T_MAX = 0.55          # fraction of shoulder->elbow kept as sleeve (short sleeve)
 SLEEVE_RADIUS = 13.0         # max dist from upperarm bone axis kept as "sleeve"
+ARM_RADIUS = 9.0             # past the cuff, this close to the arm axis is bare arm, never "torso"
 CLOTH_OFFSET = 2.0           # cm; 4.5 ballooned the chest into a bust
 FRONT_SIGN = -1.0            # -Y is front (checked against renders below)
 
@@ -81,7 +82,15 @@ def torso_test(co):
     r = (Vector((co.x, co.y)) - spine_axis_xy).length
     return r <= TORSO_RADIUS
 
+def past_cuff(co, shoulder, elbow):
+    """Arm below the sleeve. The torso cylinder reaches it, which hung a ragged flap off the inner sleeve."""
+    axis = elbow - shoulder
+    t = (co - shoulder).dot(axis) / axis.length_squared
+    return t > SLEEVE_T_MAX and (co - (shoulder + axis * t)).length <= ARM_RADIUS
+
 def keep_test(co):
+    if past_cuff(co, shoulder_l, elbow_l) or past_cuff(co, shoulder_r, elbow_r):
+        return False
     return torso_test(co) or sleeve_test(co, shoulder_l, elbow_l) or sleeve_test(co, shoulder_r, elbow_r)
 
 # ---- duplicate body -> Polo shell, keep only the torso/sleeve region ------------------
@@ -134,6 +143,20 @@ def loop_centroid(edges):
     for v in vs:
         c += v.co
     return c / len(vs), vs
+
+# straight hem: the lowest boundary loop is the hem (neck and sleeves sit far above it).
+# Pull every hem vertex to one level so the bottom edge reads as a cut, not a wobble.
+hem_edges = min(loops, key=lambda g: loop_centroid(g)[0].z)
+for v in loop_centroid(hem_edges)[1]:
+    v.co.z = HEM_Z
+
+# straight cuffs, same idea: slide each sleeve's edge along the arm onto one plane across it
+for shoulder, elbow in ((shoulder_l, elbow_l), (shoulder_r, elbow_r)):
+    axis = elbow - shoulder
+    cuff = shoulder + axis * SLEEVE_T_MAX
+    cuff_edges = min(loops, key=lambda g: (loop_centroid(g)[0] - cuff).length)
+    for v in loop_centroid(cuff_edges)[1]:
+        v.co -= axis * ((v.co - cuff).dot(axis) / axis.length_squared)
 
 neck_loop_edges = None
 best_z = -1e9
