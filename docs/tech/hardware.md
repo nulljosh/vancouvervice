@@ -20,6 +20,12 @@ Best Buy had the T7 Shield 2 TB at $779.99 on 2026-10-01. Skip that.
 
 ## Moving off the LaCie
 
-The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Then point the scripts at the new drive: `export VV_DRIVE=/Volumes/<name>`, or write that path into `unreal/.drive` (gitignored). The drive holds `UE_5.8/` and `Unreal/VancouverVice/`; `unreal/drive.sh` works out the rest.
+The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Copy `UE_5.8` whole: the Joshua2 and Retarget assets live in its Templates folder.
+
+The scripts have no drive path in them. `unreal/drive.sh` finds `UE_5.8/` and `Unreal/` at the top of whatever drive `VV_DRIVE` names, so put this in `~/.zshrc` with the new drive's name:
+
+`export VV_DRIVE="/Volumes/<new drive>"`
+
+If the Mac already has an `unreal/.drive` file, change the path in it too. The file only covers the scripts that source `drive.sh`; `unreal/face_scan.py` and `tools/ue_region.sh` need the export. Then run `sh unreal/open.sh`, and update the `/Volumes/LaCie` paths in `docs/tech/unreal.md`.
 
 Run `git lfs install` once before committing any of the project: `.gitattributes` sends `.uasset` and `.umap` files to Git LFS.
