@@ -1,4 +1,5 @@
-import bpy
+import bpy, os
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 
 # Create materials
@@ -49,5 +50,5 @@ bpy.ops.object.join()
 obj = bpy.context.object
 obj.name = "SM_HardDrive"
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-bpy.ops.export_scene.fbx(filepath="/Users/joshua/Documents/Code/vancouvervice/unreal/assets/harddrive.fbx", use_selection=True)
+bpy.ops.export_scene.fbx(filepath=os.path.join(REPO, "unreal/assets/harddrive.fbx"), use_selection=True)
 print("HARDDRIVE OK")
