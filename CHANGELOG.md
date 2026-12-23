@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: stores you walk into. Press E (CAR on a phone) in the doorway of the gun store, a clothes store, a barber, a cafe or the pawn shop and you're in its own room, with someone behind the counter. The barber gives you a mohawk, an afro, a bowl cut or a top knot, and it's kept in your save. The cafe's coffee and sandwiches top up health and stamina. The pawn shop buys your spare guns. B, F and P on the map.
+
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 
 New: every gun looks like itself. The SMG, shotgun, rifle, sniper and launcher each have their own model in your hand, with a flash at the barrel and a magazine that comes out when you reload.
