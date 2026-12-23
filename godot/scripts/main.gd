@@ -91,6 +91,8 @@ func _ready() -> void:
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
 	var map_data: Dictionary = JSON.parse_string(text)
+	# the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
+	if area == "corridor": map_data.water.append([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]])
 	city.build(map_data)
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")

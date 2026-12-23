@@ -38,6 +38,7 @@ const AREA = new URLSearchParams(location.search).get("area") || "vancouver", AR
 const SUBURB = ["brookswood", "fortlangley", "walnutgrove", "cloverdale", "whiterock", "steveston", "ambleside", "portmoody", "ladner", "mapleridge", "abbotsford", "mission", "chilliwack"].includes(AREA), HERITAGE = ["fortlangley", "cloverdale", "steveston", "ladner", "abbotsford", "mission", "chilliwack"].includes(AREA); /* old main streets */ // old main streets: Glover Road, 176 Street // houses on lots, pitched roofs, ditches and tall firs instead of downtown towers
 const D = await fetch(`data/${AREA}.json`).then(r => r.ok ? r.json() : fetch("data/vancouver.json").then(r => r.json()));
 const HIGHWAY = AREA === "corridor"; // the drive between the real-scale towns: Highway 1 and the big roads at half scale (tools/corridor.py)
+if (HIGHWAY) D.water.push([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]]); // the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
 // every map shares one compass: +x east, +z south. Its origin and scale turn a spot into latitude and longitude, so a car can drive off one map and onto the next
 const [LAT0, LON0] = D.origin || [49.2833, -123.1187], SC = D.scale || 1, KX = Math.cos(LAT0 * Math.PI / 180) * 111320;
 // the Port Mann's deck climbs off the Fraser to 22 m at mid-span; anything on it (road, paint, cars, you) rides this height
