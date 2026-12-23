@@ -9,6 +9,7 @@ New: the old fort in Fort Langley looks like a fort inside its walls (browser ga
 New: Brookswood's landmarks wear their names across the whole neighbourhood, not just around 40 Avenue: the schools, churches, firehall, playhouse, seniors' centre and George Preston rec centre each have a sign on the wall facing the street.
 New: story posters on the landing page. Six missions, from Genius Bar to Rainy Day, each with its own poster made from our story art.
 New: stores you walk into. Press E (CAR on a phone) in the doorway of the gun store, a clothes store, a barber, a cafe or the pawn shop and you're in its own room, with someone behind the counter. The barber gives you a mohawk, an afro, a bowl cut or a top knot, and it's kept in your save. The cafe's coffee and sandwiches top up health and stamina. The pawn shop buys your spare guns. B, F and P on the map.
+New: the car radio plays on the real-streets map (city.html) too, with the same four stations as the main game. Drive and press R to change station, or turn it off.
 
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 

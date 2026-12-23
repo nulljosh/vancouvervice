@@ -32,6 +32,7 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildHero } from "./js/hero.js";
+import { STATIONS } from "./js/data.js";
 
 // ?area=victoria (Alexandre's turf) or kits; default downtown Vancouver
 const AREA = new URLSearchParams(location.search).get("area") || "vancouver", AREA_NAMES = { vancouver: "Vancouver", victoria: "Victoria", kits: "Kitsilano", langley: "Langley", harrison: "Harrison Hot Springs", brookswood: "Brookswood", fortlangley: "Fort Langley", walnutgrove: "Walnut Grove", surrey: "Surrey City Centre", cloverdale: "Cloverdale", whiterock: "White Rock", metrotown: "Metrotown, Burnaby", newwest: "New Westminster", steveston: "Steveston", lonsdale: "Lonsdale, North Vancouver", ambleside: "Ambleside, West Vancouver", portmoody: "Port Moody", ladner: "Ladner, Delta", mapleridge: "Maple Ridge", abbotsford: "Abbotsford", mission: "Mission", chilliwack: "Chilliwack", corridor: "Highway 1" }, AREA_NAME = AREA_NAMES[AREA] || "Vancouver";
@@ -721,6 +722,21 @@ function autoTick() { const A = S.auto, c = S.car, P2 = A.path; if (!A || A.done
 const post = !matchMedia("(pointer: coarse)").matches; let composer = null;
 if (post) { composer = new EffectComposer(R); composer.addPass(new RenderPass(scene, cam)); const ao = new GTAOPass(scene, cam, innerWidth, innerHeight); ao.blendIntensity = .9; const aoRender = ao.render.bind(ao); ao.render = (...a) => { CARDS.forEach(c => c.visible = false); aoRender(...a); CARDS.forEach(c => c.visible = true); }; composer.addPass(ao); composer.addPass(new OutputPass()); composer.addPass(new SMAAPass(innerWidth * R.getPixelRatio(), innerHeight * R.getPixelRatio())); }
 let last = performance.now();
+// car radio: the same synth stations as play.html, on while you drive. R changes station
+let radioCtx = null; const RADIO = { st: 1, step: 0, next: 0 };
+function radioTick() {
+  if (!radioCtx || !S.driving || !RADIO.st) return;
+  const St = STATIONS[RADIO.st], spb = 60 / St.bpm / 2, ctx = radioCtx; if (RADIO.next < ctx.currentTime) RADIO.next = ctx.currentTime + .05;
+  while (RADIO.next < ctx.currentTime + .2) {
+    const t = RADIO.next, st = RADIO.step++ % 8, note = (m, d, v, type = "sine") => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d); };
+    if (St.beat[st]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + .12); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .16); }
+    if (St.hat && st % 2) note(100, .03, .02, "square");
+    const prog = [0, 0, 5, 7][Math.floor(RADIO.step / 8) % 4];
+    if (st % 2 === 0) note(St.root + prog + (st === 4 ? 12 : 0), spb * 1.6, .09, "sawtooth");
+    if (St.pad && st === 0) [0, 4, 7].forEach(i => note(St.root + 24 + prog + i, spb * 8, .03, "triangle"));
+    RADIO.next += spb;
+  }
+}
 function frame(now) {
   const dt = Math.min((now - last) / 1000, .05) * (window.TS || 1); last = now; S.simT = (S.simT || 0) + dt; const k = c => S.keys.has(c);
   if (S.auto) autoTick(); const A = S.auto && !S.auto.done && S.driving ? S.auto : null;
@@ -740,7 +756,7 @@ function frame(now) {
     if (Math.hypot(q.x - S.p.x, q.z - S.p.y) > 1200) { recycle(c); continue; } c.g.position.set(q.x, inRoom ? -100 : Y(q.x, q.z, q.a), q.z); c.g.rotation.y = -q.a; drawCar(c);
     if (S.driving && Math.abs(S.car.v) > 12 && Math.hypot(q.x - S.p.x, q.z - S.p.y) < 3) { S.car.v *= -.3; c.v = 0; setTimeout(() => placeCar(c, c.l, c.d), 4000); P.stars = Math.max(P.stars, 1); P.starT = 20; toast("Crash! One star"); }
     if (!S.driving && !inRoom && Math.hypot(q.x - S.p.x, q.z - S.p.y) < 1.6) { P.hp -= 25; S.p.x -= Math.sin(q.a) * 2; S.p.y += Math.cos(q.a) * 2; toast("Hit by a car. Look both ways"); if (P.hp <= 0) { P.hp = 100; toast("Wasted"); } } }
-  for (const im of CARPARTS) im.instanceMatrix.needsUpdate = true; mixer?.update(dt);
+  for (const im of CARPARTS) im.instanceMatrix.needsUpdate = true; mixer?.update(dt); radioTick();
   hero.visible = !S.driving; hero.position.set(S.p.x, Y(S.p.x, S.p.y, S.a), S.p.y); hero.rotation.y = -S.a; hero.scale.setScalar(1);
   carG.position.set(S.car.p.x, Y(S.car.p.x, S.car.p.y, S.car.a), S.car.p.y); carG.rotation.y = -S.car.a;
   let back = inRoom ? 3.2 : S.driving ? 9 : 4.5; const up = inRoom ? 2 : S.driving ? 3.2 : 2.1; while (!inRoom && back > 1.2 && solid(S.p.x - Math.cos(S.a) * back, S.p.y - Math.sin(S.a) * back)) back -= .4; /* pull in rather than sit inside a building */
@@ -751,7 +767,7 @@ function frame(now) {
   for (const a of actors) { if (a.dead) continue; const dx = S.p.x - a.m.position.x, dz = S.p.y - a.m.position.z, d = Math.hypot(dx, dz);
     if (a.role === "drunk" || a.role === "robber") { a.m.rotation.y = -Math.atan2(dz, dx); if (d > 1.1 && d < 9) { a.m.position.x += dx / d * 1.6 * dt; a.m.position.z += dz / d * 1.6 * dt; } else if (d <= 1.1 && (a.cool -= dt) <= 0) { a.cool = 1.2; P.hp -= a.role === "robber" ? 12 : 6; if (P.hp <= 0) { P.hp = 100; P.cash = Math.floor(P.cash / 2); toast("Knocked out. Lost half your cash"); leave(); break; } } } }
   if (P.starT > 0 && (P.starT -= dt) <= 0) { P.stars = Math.max(0, P.stars - 1); if (P.stars) P.starT = 15; } if (toastT > 0 && (toastT -= dt) <= 0) document.getElementById("toast").style.display = "none";
-  document.getElementById("hud").textContent = `${others.size ? others.size + 1 + " online   " : ""}$${P.cash}   ${"★".repeat(P.stars)}   HP ${P.hp}\n` + (inRoom ? `Inside ${inRoom.name} (${KIND[inRoom.kind] || "Lobby"})` : `${street(S.p.x, S.p.y)}, ${AREA_NAME}`) + hint + `\n${S.driving ? Math.round(Math.abs(S.car.v) * 3.6) + " km/h" : "On foot"}\nW A S D, Shift run, mouse look, E car or door, F punch, G rob the till, T go anywhere` + (JOB?.line ? "\n" + JOB.line : "");
+  document.getElementById("hud").textContent = `${others.size ? others.size + 1 + " online   " : ""}$${P.cash}   ${"★".repeat(P.stars)}   HP ${P.hp}\n` + (inRoom ? `Inside ${inRoom.name} (${KIND[inRoom.kind] || "Lobby"})` : `${street(S.p.x, S.p.y)}, ${AREA_NAME}`) + hint + `\n${S.driving ? Math.round(Math.abs(S.car.v) * 3.6) + " km/h" : "On foot"}\nW A S D, Shift run, mouse look, E car or door, F punch, G rob the till, R radio, T go anywhere` + (JOB?.line ? "\n" + JOB.line : "");
   window.GS_CAMHOOK?.(cam); composer ? composer.render() : R.render(scene, cam); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -767,7 +783,7 @@ const toggle = () => {
 function travelMenu() { const m = document.getElementById("tmenu"); if (m) return m.remove(); const names = { corridor: "Highway 1 (the whole Lower Mainland)", ...Object.fromEntries(Object.keys(TOWNS).map(k => [k, AREA_NAMES[k]])), victoria: "Victoria" };
   document.body.insertAdjacentHTML("beforeend", `<div id="tmenu" style="position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:24px;z-index:9;font:600 15px -apple-system,Helvetica">${Object.entries(names).map(([k, n]) => `<button data-go="${k}" style="padding:12px 18px;border-radius:24px;border:0;background:${k === AREA ? "#fff" : "#2c2c2e"};color:${k === AREA ? "#000" : "#fff"};font:inherit;cursor:pointer">${n}</button>`).join("")}</div>`);
   document.getElementById("tmenu").onclick = e => { const k = e.target.dataset?.go; if (k) location.search = "?area=" + k; else document.getElementById("tmenu").remove(); }; }
-addEventListener("keydown", e => { if (e.code === "KeyT" && !e.repeat) travelMenu(); if (e.code === "KeyE" && !e.repeat) toggle(); if (e.code === "KeyF" && !e.repeat) punch(); if (e.code === "KeyG" && !e.repeat) rob(); if (e.code === "Escape") location.href = "play.html"; if (e.code === "Tab" && !e.repeat) { const next = AREA === "victoria" ? "vancouver" : "victoria"; document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:26px;z-index:9">Flying to ${next === "victoria" ? "Victoria" : "Vancouver"}...</div>`); setTimeout(() => location.search = "?area=" + next, 600); } S.keys.add(e.code); });
+addEventListener("keydown", e => { if (e.code === "KeyT" && !e.repeat) travelMenu(); if (e.code === "KeyE" && !e.repeat) toggle(); if (e.code === "KeyF" && !e.repeat) punch(); if (e.code === "KeyG" && !e.repeat) rob(); if (e.code === "KeyR" && !e.repeat) { radioCtx ??= new AudioContext(); radioCtx.resume(); RADIO.st = (RADIO.st + 1) % STATIONS.length; toast(RADIO.st ? "Radio: " + STATIONS[RADIO.st].name : "Radio off"); } if (e.code === "Escape") location.href = "play.html"; if (e.code === "Tab" && !e.repeat) { const next = AREA === "victoria" ? "vancouver" : "victoria"; document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:26px;z-index:9">Flying to ${next === "victoria" ? "Victoria" : "Vancouver"}...</div>`); setTimeout(() => location.search = "?area=" + next, 600); } S.keys.add(e.code); });
 addEventListener("keyup", e => S.keys.delete(e.code));
 // the Mac app (WKWebView, no "Safari/" in its UA) sends raw deltas through GS_mouse instead
 const IN_MAC_APP = /Vancouver ViceApp/.test(navigator.userAgent);
