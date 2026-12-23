@@ -831,6 +831,7 @@ func _qa(dt: float) -> void:
 		_qa_shops(check)
 		_qa_solid(check)
 		_qa_damage(check)
+		if area == "downtown": _qa_shore(check)
 		_qa_police(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
 		for f in ft: mean += f / ft.size(); peak = maxf(peak, f)
@@ -1423,6 +1424,31 @@ func _qa_damage(check: Callable) -> void:
 	A.reload_t = 0.0; A.ammo = A.mag()
 	for n in [a, b]: A.cars.erase(n); n.queue_free()
 	D.clear(); A.wanted = 0; health = 100.0; player.global_position = Vector3(me.x, 0.2, me.y)
+
+## Cars stop at the shore: from clear ground 12 m back, full throttle at False Creek never puts one in the water.
+func _qa_shore(check: Callable) -> void:
+	var A: Node3D = action; var p0 := player.global_position
+	var from := Vector2.INF; var out := Vector2.ZERO
+	for sea: Vector2 in [Vector2(-1200, 1121), Vector2(-800, 1496), Vector2(200, 1292), Vector2(760, 1204)]:  # points on the False Creek boat route
+		for k in 48:
+			var d := Vector2.from_angle(k * TAU / 48.0); var r := 0.0
+			while r < 200.0 and city.open_water(sea + d * r): r += 0.5
+			var clear := r > 0.0 and r < 200.0
+			for i in 16: clear = clear and not city.open_water(sea + d * (r + i)) and not city.blocked(sea + d * (r + i))
+			if clear: from = sea + d * (r + 12.0); out = -d; break
+		if from != Vector2.INF: break
+	if from == Vector2.INF: check.call(false, "a clear shore for the water test"); return
+	A.traffic.clear()
+	var c: Node3D = A.add_car(from, out); c.global_position = Vector3(from.x, 0, from.y)
+	A.car = c; A.car_h = c.rotation.y; A.car_v = 0.0; A.auto.throttle = 1.0; A.auto.steer = 0.0
+	var wet := false; var far := 0.0
+	for i in 180:
+		A._drive(1.0 / 60.0)
+		var at := Vector2(c.global_position.x, c.global_position.z)
+		wet = wet or city.open_water(at); far = maxf(far, at.distance_to(from))
+	A.auto.erase("throttle"); A.auto.erase("steer"); A.car = null; A.car_v = 0.0
+	check.call(not wet and far > 5.0, "a car stops at the shore, it doesn't drive on the water (%.1f m of the 12 m to it)" % far)
+	A.cars.erase(c); c.queue_free(); player.drive_car = null; player.global_position = p0
 
 ## --demo --crash: a 25 s show reel for the damage model. Drive into a parked car, back off, get out and empty the
 ## magazine into it until it burns and blows up.

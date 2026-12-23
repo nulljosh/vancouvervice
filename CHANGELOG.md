@@ -15,6 +15,8 @@ New: a hard crash knocks the bumper off, then the bonnet; they tumble and lie in
 
 New: GPS to another town. Press T on the big map to pick a town, nearest first. The line leads to the edge of the map, and the route carries on through every town until you arrive, all the way to Brookswood or Chilliwack.
 
+Fix: you can't drive on water. The shore stops a car the way it already stopped a boat; bridges are open as before.
+
 ## 5.0.0: The story
 Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.
 New: a fast car is a hard target. The faster you drive, the more police shots miss, so outrunning three stars works.

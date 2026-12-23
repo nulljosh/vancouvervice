@@ -35,7 +35,7 @@ var _blocks := {}                   # Vector2i -> Array[PackedVector2Array]
 var _streets := {}                  # Vector2i -> Array[[Vector2, Vector2, String]]
 var _forest := {}                   # Vector2i (WET_GRID cell) -> forest polygons, for in_woods()
 var _wet := {}                      # Vector2i (GRID cell) -> water polygons touching it, for open_land()
-var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2]], drivable centrelines
+var _drive := {}                    # Vector2i -> Array[[Vector2, Vector2, float]], drivable centrelines and how far out their deck reaches
 var fwy_lights := []  # [spot, dir] every 80 m on a motorway's right shoulder, for props.highway()
 var fwy_signs := []   # [spot, dir] every 1.4 km of motorway, on the right shoulder: green signs to the next town
 var kerb_pts := PackedVector2Array()  # spots on the sidewalk just behind the kerb, every 16 m, clear of junctions: for trees and lamps
@@ -196,7 +196,7 @@ func _roads(roads: Array) -> void:
 							if sw > hw: _fan(walk, a, n0, nrm, sw, Y_WALK)
 				for c in _cells(a, b):
 					if not _drive.has(c): _drive[c] = []
-					_drive[c].append([a, b])
+					_drive[c].append([a, b, sw + 1.0])
 				var ow := int(r.get("ow", 0)) == 1
 				if ow and int(r.get("lanes", 1)) >= 2: _paint_oneway(yellow, white, a, dir, nrm, len, dist, w, int(r.lanes), junc)
 				elif w >= 10.0: _paint(yellow, white, a, b, dir, nrm, len, dist, w, junc)
@@ -681,6 +681,16 @@ func wet(p: Vector2) -> bool:
 	for poly in _wet.get(_key(p.x, p.y, WET_GRID), []):
 		if Geometry2D.is_point_in_polygon(p, poly): return true
 	return false
+
+## Water with no road over it: a car can't go here, but it can cross a bridge.
+func open_water(p: Vector2) -> bool:
+	if not wet(p): return false
+	var c := _key(p.x, p.y, GRID)
+	for ox in [-1, 0, 1]:
+		for oz in [-1, 0, 1]:
+			for s in _drive.get(c + Vector2i(ox, oz), []):
+				if p.distance_to(Geometry2D.get_closest_point_to_segment(p, s[0], s[1])) <= s[2]: return false
+	return true
 
 ## Metres to the nearest drivable centreline, up to `cap` (checks the 3x3 cells around p).
 func road_dist(p: Vector2, cap := 50.0) -> float:
