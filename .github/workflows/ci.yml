@@ -1,7 +1,8 @@
 name: CI
 on:
   push:
-    branches: ['**']  # branches only: a release tag builds in release.yml, not a second CI run
+    # Trippy's branches always have a pull request, which runs every job below; building the push as well ran each one twice.
+    branches: ['**', '!tripwire/**', '!trippy-batch*']  # branches only: a release tag builds in release.yml, not a second CI run
     paths-ignore: ['unreal/**', 'docs/**', '**/*.md', 'LICENSE']
   pull_request:
     paths-ignore: ['unreal/**', 'docs/**', '**/*.md', 'LICENSE']

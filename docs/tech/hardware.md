@@ -20,4 +20,17 @@ Best Buy had the T7 Shield 2 TB at $779.99 on 2026-10-01. Skip that.
 
 ## Moving off the LaCie
 
-The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Then update the paths in `unreal/open.sh`, `unreal/package.sh` and `docs/tech/unreal.md` (`/Volumes/LaCie/UE_5.8`, `/Volumes/LaCie/Unreal/VancouverVice`).
+The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Copy `UE_5.8` whole: the Joshua2 and Retarget assets live in its Templates folder.
+
+The scripts have no drive path in them. `unreal/drive.sh` finds `UE_5.8/` and `Unreal/` at the top of whatever drive `VV_DRIVE` names, so put this in `~/.zshrc` with the new drive's name:
+
+`export VV_DRIVE="/Volumes/<new drive>"`
+
+If the Mac already has an `unreal/.drive` file, change the path in it too. The file only covers the scripts that source `drive.sh`; `unreal/face_scan.py` and `tools/ue_region.sh` need the export. Then run `sh unreal/open.sh`, and update the `/Volumes/LaCie` paths in `docs/tech/unreal.md`.
+
+Once the project opens from the new drive, close the editor and run `sh unreal/commit.sh "message"`. It needs Git LFS (`brew install git-lfs`). It makes a git repo inside `Unreal/VancouverVice` on the drive and commits the project there, with the big files in Git LFS. Run it again after each working session.
+
+- Leave room: Git LFS keeps a second copy of every big file, so the first commit can take up to another 16 GB.
+- It is not a backup. The repo sits on the same drive and nothing is pushed.
+- Never push it to a public repo: the saved level holds the Cesium token.
+- It does not cover the Joshua2 and Retarget assets, because they live in the engine's Templates folder.
