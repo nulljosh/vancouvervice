@@ -18,7 +18,7 @@ The GTA 4+ version. Real Vancouver, real engine, Claude building it through Unre
 - https://github.com/per-simmons/unreal-agent-harness
 
 ## Current setup (2026-09-22)
-- Engine: `/Volumes/LaCie/UE_5.8` (5.8.2). Project: `/Volumes/LaCie/Unreal/VancouverVice`.
+- Engine: `$VV_DRIVE/UE_5.8` (5.8.2). Project: `$VV_DRIVE/Unreal/VancouverVice`. Set `VV_DRIVE` or `unreal/.drive` to the drive (see `unreal/drive.sh`).
 - Open it with `unreal/open.sh`. That starts the MCP server on port 18000 (port 8000 belongs to the local LLM server).
 - Claude is registered with `claude mcp add --transport http unreal http://127.0.0.1:18000/mcp -s user`. New sessions see it; run `/mcp` to check.
 - First launch needed Xcode's Metal toolchain: `xcodebuild -downloadComponent MetalToolchain`.
