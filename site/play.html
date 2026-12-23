@@ -347,16 +347,32 @@ function fastTravel(i) {
 // The store on Georgia: Mac minis on the tables, two staff who notice the first grab, an alarm, and fresh stock
 // while you're away. It runs in free roam too, so the store is a repeatable score: rob it, pawn it, lie low.
 const CARRY = 4, STORE = { macs: [], staff: [], alarm: false, alarmT: 0, loot: 0, wasIn: false, restockT: 0 };
+// The opening scene of a new game: he strolls in through the sliding doors, then the Macs, then the staff. Any key skips it.
+const CINE = { t: -1, walk: 1.6, macs: 2.2, staff: 4, end: 6 };
+function cineTick(dt) {
+  if (G.keys.size || STORE.alarm || !storeIn()) { CINE.t = -1; return; }
+  const t0 = CINE.t; CINE.t += dt; G.mouseDX = 0;
+  if (t0 < CINE.walk) G.player.y -= 10 * dt;
+  if (t0 < CINE.staff && CINE.t >= CINE.staff) say(STORE.staff[1], "Hi there! Just looking today?");
+  if (CINE.t >= CINE.end) CINE.t = -1;
+}
+function cineCam() { // three shots, each with a slow push
+  const R = ROOMS[1], cx = R.x + R.w / 2, t = CINE.t, q = STORE.staff[1].p;
+  if (t < CINE.macs) { cam.position.set(cx + 14, 32, R.y + 74 + t * 3); cam.lookAt(G.player.x, 14, G.player.y); }
+  else if (t < CINE.staff) { cam.position.set(cx - 18 + (t - CINE.macs) * 10, 26, R.y + 86); cam.lookAt(cx + 20, 13, R.y + 64); }
+  else { cam.position.set(q.x - 46 + (t - CINE.staff) * 4, 24, q.y + 5); cam.lookAt(q.x, 18, q.y); }
+}
+const bagged = () => G.heroes[G.cur].name === "Joshua" ? (G.loot.mac || 0) + (G.loot.book || 0) : 0; // Macs in the bag on his shoulder
 const storeIn = () => inRoom(G.player) === ROOMS[1], restock = () => STORE.macs.forEach(m => { m.taken = false; m.fly = null; m.mesh.visible = true; if (m.home) m.mesh.position.copy(m.home); m.mesh.scale.setScalar(1); });
 const staffPed = i => { const R = ROOMS[1], p = { p: { x: R.x + (i ? 150 : 30), y: R.y + (i ? 40 : 128) }, a: i ? Math.PI : 0, t: 0, hood: { ...HOODS.downtown, shirts: [0x1e6fd9] }, uniform: 0x1e6fd9, staff: true, still: true, sex: i ? "f" : "m" }; G.peds.push(p); return p; };
 STORE.staff = [0, 1].map(staffPed);
 function storeTick(dt) {
   const inside = storeIn(), R = ROOMS[1];
   if (STORE.doors) { const o = Math.hypot(G.player.x - (R.x + R.w / 2), G.player.y - (R.y + R.h)) < 60 ? 1 : 0; for (const d of STORE.doors) { d.o += (o - d.o) * Math.min(1, dt * 6); d.position.x = R.x + R.w / 2 + d.sx * (9 + d.o * 17); d.handle.position.x = d.position.x - d.sx * 7; } }
-  for (const m of STORE.macs) if (m.fly != null) { m.fly = Math.min(1, m.fly + dt * 4); const t = m.fly; m.mesh.position.set(m.home.x + (G.player.x - m.home.x) * t, m.home.y + Math.sin(t * Math.PI) * 8 + (13 - m.home.y) * t, m.home.z + (G.player.y - m.home.z) * t); m.mesh.scale.setScalar(1 - t * .6); if (t >= 1) { m.fly = null; m.mesh.visible = false; } } // the Mac lifts off the table into his hands
+  for (const m of STORE.macs) if (m.fly != null) { m.fly = Math.min(1, m.fly + dt * 4); const t = m.fly; m.mesh.position.set(m.home.x + (G.player.x - m.home.x) * t, m.home.y + Math.sin(t * Math.PI) * 8 + (10 - m.home.y) * t, m.home.z + (G.player.y - m.home.z) * t); m.mesh.scale.setScalar(1 - t * .6); if (t >= 1) { m.fly = null; m.mesh.visible = false; } } // the Mac lifts off the table into his bag
   if (inside && G.heroes[G.cur].name === "Joshua") for (const m of STORE.macs) if (!m.taken && STORE.loot < CARRY && dist(m, G.player) < 20) { // you can carry four, then it's a run for the door
     m.taken = true; m.home ??= m.mesh.position.clone(); m.fly = 0; G.grabAt = performance.now(); G.loot[m.kind] = (G.loot[m.kind] || 0) + 1; STORE.loot++; if (ac) chirp(1200, 1800, .08, .05);
-    toast(STORE.loot < CARRY ? `${LOOT[m.kind][0]} ${STORE.loot}/${CARRY}` : "Arms full. Run for the door");
+    toast(STORE.loot < CARRY ? `${LOOT[m.kind][0]} ${STORE.loot}/${CARRY}` : "Bag's full. Run for the door");
     if (!STORE.alarm) { STORE.alarm = true; STORE.staff.forEach((p, i) => { p.angry = true; say(p, i ? "Hey! Those aren't paid for!" : "Stop! Security! Nobody leaves!"); }); STORE.staff[0].block = { x: R.x + R.w / 2, y: R.y + R.h - 16 }; } // he plants himself in the doorway
   }
   // out the door with stock: both staff follow you onto Georgia and one calls it in
@@ -420,7 +436,7 @@ function runMission(dt) {
   if (m.kind === "meet" && dist(G.player, m.target ?? G.target) < 60) { const s = STORY[m.n]; done(0); card(s.title.replace(/^[\w ]+: /, ""), s.scene); } // the scene is the payoff
   if (m.kind === "heist" && G.heroes[G.cur].name === "Joshua") {
     const got = STORE.macs.filter(x => x.taken).length;
-    if (m.stage === 0) m.text = m.tip = m.fled ? "" : storeIn() ? (got ? (STORE.loot >= CARRY ? "Arms full. Get through the door" : `Macs ${STORE.loot}/${CARRY}. Grab more or run for the door`) : "Walk along the tables and grab a few Macs") : "Get back in the store on Georgia (yellow beacon)";
+    if (m.stage === 0) m.text = m.tip = m.fled ? "" : storeIn() ? (got ? (STORE.loot >= CARRY ? "Bag's full. Get through the door" : `Macs ${STORE.loot}/${CARRY}. Grab more or run for the door`) : "Walk along the tables and grab a few Macs") : "Get back in the store on Georgia (yellow beacon)";
     if (m.stage === 0 && m.fled) { m.stage = 1; m.text = m.tip = "Staff on your heels and the cops are coming. Get in a car (E) and lose them"; }
     else if (m.stage === 1 && G.wanted === 0 && dist(G.player, ROOMS[1].out) > 400) done(300);
   }
@@ -481,6 +497,7 @@ function tick(dt) {
   if (SW.t >= 0) return;
   if (G.dieAt) { if (performance.now() - G.dieAt > DIE * 1000) respawn(); else return; } // the world holds while he goes down
   const k = c => G.keys.has(c), fwd = k("KeyW") || k("ArrowUp"), back = k("KeyS") || k("ArrowDown"), left = k("KeyA") || k("ArrowLeft"), right = k("KeyD") || k("ArrowRight");
+  if (CINE.t >= 0) cineTick(dt);
   if (G.carAnim) carAnimTick(dt);
   else if (G.driving !== null) {
     const c = G.cars[G.driving];
@@ -492,7 +509,8 @@ function tick(dt) {
     if (!solid(nx, ny)) G.player = { x: nx, y: ny }; if (K.t <= 0) G.knock = null;
   } else {
     G.pa += ((right ? 1 : 0) - (left ? 1 : 0)) * 3 * dt + G.mouseDX * .004 * SET.sens; G.mouseDX = 0;
-    const run = k("ShiftLeft") || k("ShiftRight"), s = (fwd ? (run ? SPRINT : JOG) * perk("run") : 0) - (back && !fwd ? BACK : 0), nx = G.player.x + Math.cos(G.pa) * s * dt, ny = G.player.y + Math.sin(G.pa) * s * dt;
+    G.holdT = Math.max(0, (G.holdT || 0) - dt); // someone has hold of the bag: he drags them until it tears loose
+    const run = k("ShiftLeft") || k("ShiftRight"), s = ((fwd ? (run ? SPRINT : JOG) * perk("run") : 0) - (back && !fwd ? BACK : 0)) * (G.holdT > 0 ? .3 : 1), nx = G.player.x + Math.cos(G.pa) * s * dt, ny = G.player.y + Math.sin(G.pa) * s * dt;
     if (!solid(nx, ny)) G.player = { x: nx, y: ny }; else if (!solid(nx, G.player.y)) G.player = { x: nx, y: G.player.y }; else if (!solid(G.player.x, ny)) G.player = { x: G.player.x, y: ny };
     if (G.z > 0 || G.vz > 0) { G.vz -= 600 * dt; G.z = Math.max(0, G.z + G.vz * dt); if (G.z === 0) G.vz = 0; }
   }
@@ -502,7 +520,7 @@ function tick(dt) {
     if (p.block && dist(p.p, G.player) > 40) { const d = dist(p.p, p.block), clear = [.25, .5, .75].every(f => !solid(p.p.x + (p.block.x - p.p.x) * f, p.p.y + (p.block.y - p.p.y) * f)), ax = ROOMS[1].x + 14, tg = clear ? p.block : Math.abs(p.p.x - ax) > 4 ? { x: ax, y: p.p.y } : { x: ax, y: p.block.y }; /* over to the wall aisle, down it, then across to the door */ p.a = d > 4 ? Math.atan2(tg.y - p.p.y, tg.x - p.p.x) : Math.atan2(G.player.y - p.p.y, G.player.x - p.p.x); if (d > 4) { const nx = p.p.x + Math.cos(p.a) * 48 * dt, ny = p.p.y + Math.sin(p.a) * 48 * dt; if (!solid(nx, ny)) p.p = { x: nx, y: ny }; else if (!solid(nx, p.p.y)) p.p = { x: nx, y: p.p.y }; else if (!solid(p.p.x, ny)) p.p = { x: p.p.x, y: ny }; p.t += dt * 20; } continue; }
     if (p.angry && G.driving === null && dist(p.p, G.player) < 300) {
       p.a = Math.atan2(G.player.y - p.p.y, G.player.x - p.p.x); p.swingT = (p.swingT || 0) - dt;
-      if (dist(p.p, G.player) < 16) { if (p.swingT <= 0) { p.swingT = 1; p.punching = .3; bang(.3); hurt(7); if (G.hp <= 0) { wasted(); return; } } p.punching = Math.max(0, (p.punching || 0) - dt); continue; }
+      if (dist(p.p, G.player) < 16) { if (p.swingT <= 0) { p.swingT = 1; p.punching = .3; bang(.3); if (p.staff && bagged()) { G.holdT = .45; hurt(3); if (!p.say) say(p, "Give me the bag!"); } /* store staff go for the bag, not his face */ else hurt(7); if (G.hp <= 0) { wasted(); return; } } p.punching = Math.max(0, (p.punching || 0) - dt); continue; }
       const nx = p.p.x + Math.cos(p.a) * 48 * dt, ny = p.p.y + Math.sin(p.a) * 48 * dt; if (!solid(nx, ny)) p.p = { x: nx, y: ny }; else if (!solid(nx, p.p.y)) p.p = { x: nx, y: p.p.y }; else if (!solid(p.p.x, ny)) p.p = { x: p.p.x, y: ny }; p.t += dt * 20; continue;
     }
     if (p.dance) p.a += p.dance * dt * .9; // dancers turn on the spot to the beat
@@ -1117,6 +1135,9 @@ let hero = person(0xe8b21a); { const hood = new THREE.Mesh(new THREE.SphereGeome
   const sniper = make([[box(2.2, .55, .4), metal, 0, .3], [tube(.08, 3.2), metal, 2.7, .36], [tube(.2, 1.8), poly, .25, 1], [tube(.24, .25), glass, 1.2, 1], [box(.2, .35, .16), metal, -.3, .7], [box(.2, .35, .16), metal, .8, .7], [box(.32, .7, .28), metal, .5, -.3, -.1], [box(.42, .95, .36), wood, -.55, -.32, .3], [box(2, .7, .34), wood, -2, .1, .06], [guard(), metal, 0, -.05]]);
   return [null, pistol, shotgun, smg, revolver, ar, sniper]; })();
 const gun = new THREE.Group(); GUNS.forEach(m => m && gun.add(m)); window.GS_GUN = gun; // the hand holds all six; only the drawn one shows gun.position.set(7, 14, 4); hero.add(gun);
+// the bag: a black duffel on his left hip, strap over the shoulder, fuller with every Mac (sync shows it)
+const BAG = new THREE.Group(); { const cloth = mat(0x1d1f24); BAG.duffel = new THREE.Mesh(new THREE.CapsuleGeometry(2.6, 6, 8, 20).rotateZ(Math.PI / 2), cloth); BAG.duffel.position.set(-1, 10, -4.8); BAG.duffel.castShadow = true; BAG.add(BAG.duffel);
+  for (const x of [-2.4, 2.2]) { const strap = new THREE.Mesh(new THREE.BoxGeometry(.4, 10, .9), cloth); strap.position.set(x, 15, -1.6); strap.rotation.x = .65; BAG.add(strap); } BAG.visible = false; hero.add(BAG); }
 // shared smooth car parts: one sedan geometry per size, one tyre and rim for every wheel
 const SEDAN_TURN = 0; // which way the sedan model faces: 0 if its nose is +x, Math.PI if it is -x
 const WHEEL = { tyre: new THREE.CylinderGeometry(3.6, 3.6, 2.6, 32).rotateX(Math.PI / 2), rim: new THREE.CylinderGeometry(2.3, 2.3, 2.8, 24).rotateX(Math.PI / 2), alloy: new THREE.MeshStandardMaterial({ color: 0xc8ccd0, metalness: .9, roughness: .3 }) };
@@ -1225,11 +1246,13 @@ function sync(now) {
     m.rotation.set(0, -p.a, 0); if (p.hitT > 0) { p.hitT -= 1 / 60; m.rotation.z = p.hitT * 1.4; } if (p.punching > 0) { m.position.x += Math.cos(p.a) * 5; m.position.z += Math.sin(p.a) * 5; m.rotation.z = -.4; } /* rocked back by a hit, lunging on a swing */ m.legs.forEach((l, j) => l.rotation.z = Math.sin(p.t + j * Math.PI) * .5); m.arms[1].rotation.z = p.punching > 0 ? 1.5 : 0; });
   const a = G.driving !== null ? G.cars[G.driving].a : G.pa;
   hero.visible = heroReady && G.driving === null; hero.position.set(G.player.x, G.z, G.player.y); hero.rotation.y = -a;
+  const macs = bagged(); BAG.visible = macs > 0; BAG.duffel.scale.setScalar(.7 + Math.min(macs, CARRY) * .08);
+  if (SW.t >= 0) CINE.t = -1; const cine = CINE.t >= 0, stroll = cine && CINE.t < CINE.walk && !G.paused; document.body.classList.toggle("cine", cine);
   const kd = G.knock ? Math.min(1, (G.knock.dur - G.knock.t) * 5, G.knock.t / .45) : 0; hero.rotation.z = hero.mix?.acts.fall ? 0 : kd * Math.PI / 2; // knocked flat, back up over the last half second
   hero.arms[1].rotation.z = performance.now() - (G.punchAt || 0) < 200 ? 1.6 : 0; hero.arms[0].rotation.z = G.weapon ? .9 : 0; gun.visible = !!G.weapon && hero.visible; if (heroHand && gun.visible) { heroHand.getWorldPosition(handV); const rec = G.recoil || 0, aim = G.reloadT > 0 ? -1.1 + Math.sin(G.reloadT * 9) * .15 : performance.now() - G.shotAt < 700 ? rec * .45 : -.55; gun.rotation.set(0, -a, aim, "YXZ"); gun.position.set(handV.x - Math.cos(a) * rec * 1.6, handV.y - .5 + rec * .4, handV.z - Math.sin(a) * rec * 1.6); } GUNS.forEach((m, i) => { if (m) m.visible = i === G.weapon; }); if (!muzzle) { const c = document.createElement("canvas"); c.width = c.height = 64; const x = c.getContext("2d"), gr = x.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,250,220,1)"); gr.addColorStop(.3, "rgba(255,190,80,.9)"); gr.addColorStop(1, "rgba(255,120,0,0)"); x.fillStyle = gr; x.fillRect(0, 0, 64, 64); muzzle = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), blending: THREE.AdditiveBlending, depthWrite: false })); muzzle.light = new THREE.PointLight(0xffc070, 0, 90, 2); scene.add(muzzle, muzzle.light); }
   { const on = G.flash > 0 && G.weapon && G.driving === null, fx = G.player.x + Math.cos(a) * 11 - Math.sin(a) * 3, fz = G.player.y + Math.sin(a) * 11 + Math.cos(a) * 3; muzzle.visible = on; muzzle.light.intensity = on ? 2600 : 0; if (on) { muzzle.position.set(fx, 14, fz); muzzle.light.position.set(fx, 15, fz); muzzle.scale.setScalar(5 + Math.random() * 4); muzzle.material.rotation = Math.random() * 6; } } // muzzle flash that lights the street
-  const moving = G.keys.has("KeyW") || G.keys.has("KeyS") || !!G.carAnim, fast = G.keys.has("ShiftLeft") || G.keys.has("ShiftRight"); if (hero.mix) { const w = hero.mix.acts.walk || hero.mix.acts.run, A = hero.mix.acts; if (A.idle && A.idle !== w) { // Joshua: idle standing, walk, run on Shift
-      const bk = G.keys.has("KeyS") && !G.keys.has("KeyW"), sp = bk ? BACK : (fast ? SPRINT : JOG) * perk("run"), walking = bk || G.knock || A.run === w;
+  const moving = G.keys.has("KeyW") || G.keys.has("KeyS") || !!G.carAnim || stroll, fast = G.keys.has("ShiftLeft") || G.keys.has("ShiftRight"); if (hero.mix) { const w = hero.mix.acts.walk || hero.mix.acts.run, A = hero.mix.acts; if (A.idle && A.idle !== w) { // Joshua: idle standing, walk, run on Shift
+      const bk = G.keys.has("KeyS") && !G.keys.has("KeyW"), sp = bk ? BACK : stroll ? 10 : (fast ? SPRINT : JOG) * perk("run"), walking = bk || stroll || G.knock || A.run === w;
       const one = G.dieAt && A.die ? "die" : G.weapon && performance.now() - G.shotAt < 500 && A.shoot ? "shoot" : G.knock && A.fall ? (G.knock.t > GETUP ? "fall" : "getup") : G.z > 0 && A.jump ? "jump" : performance.now() - (G.punchAt || 0) < 450 && A.punch ? "punch" : performance.now() - (G.grabAt || 0) < 700 && A.grab ? "grab" : null;
       if (one) { setAnim(hero, one); const c = A[one], D = c.getClip().duration; c.timeScale = one === "fall" ? D / (KNOCK - GETUP) : one === "getup" ? D / GETUP : one === "die" ? D / (DIE * .8) : one === "shoot" ? 1 : one === "jump" ? D / .75 : one === "grab" ? D / .7 : D / .45; } else
       setAnim(hero, !moving || G.knock ? (A.idle2 && now % 24000 > 17000 ? "idle2" : "idle") : walking ? "walk" : "run"); /* every so often he shifts his weight */ if (A.run !== w) A.run.timeScale = sp / RUN_V; w.timeScale = (bk ? -1 : 1) * sp / (A.run === w ? RUN_V : WALK_V); }
@@ -1245,7 +1268,8 @@ function sync(now) {
     else if (T < SW.up + SW.pan) { const k = e((T - SW.up) / SW.pan); x = SW.from.x + (SW.to.x - SW.from.x) * k; z = SW.from.y + (SW.to.y - SW.from.y) * k; y = H; }
     else { const k = e(Math.min(1, (T - SW.up - SW.pan) / SW.down)); x = SW.to.x; z = SW.to.y; y = H + (base.y - H) * k; if (k >= 1) SW.t = -1; }
     cam.position.set(x - (y < 200 ? Math.cos(a) * d : 0), y, z - (y < 200 ? Math.sin(a) * d : 0) + (y >= 200 ? 1 : 0)); cam.lookAt(x, 0, z); if (SW.t < 0) cam.rotation.order = "YXZ";
-  } else {
+  } else if (cine) cineCam();
+  else {
   const side = G.driving === null ? (rmC ? 4 : 14) : 0; cam.position.set(G.player.x - Math.cos(a) * d - Math.sin(a) * side, up, G.player.y - Math.sin(a) * d + Math.cos(a) * side); const pt = -.28 - (G.pitch || 0) + (G.kick || 0); /* the muzzle climbs on each shot */ cam.rotation.set(pt, -a - Math.PI / 2, 0, "YXZ"); cam.position.y = Math.max(8, up + (G.pitch || 0) * 60); }
   const tg = G.aimT && (G.aimT.kind === "ped" ? G.peds[G.aimT.i]?.p : G.cars[G.aimT.i]?.p); ring.visible = !!tg; if (tg) ring.position.set(tg.x, 1, tg.y);
   sun.position.set(G.player.x - 400, 900, G.player.y + 300); sun.target.position.set(G.player.x, 0, G.player.y);
@@ -1321,7 +1345,7 @@ const $ = id => document.getElementById(id), WELCOME = () => card("Welcome to Va
 function showTitle() { G.paused = true; document.getElementById("title").style.display = "flex"; document.getElementById("tCont").style.display = save.game ? "" : "none"; }
 const hideTitle = () => { $("title").style.display = "none"; G.paused = false; G.keys.clear(); };
 // New game opens mid-heist: Joshua inside the store on Georgia, Mac minis on the tables
-function newGame() { const R = ROOMS[1]; G.cur = 0; G.driving = null; G.player = { x: R.x + R.w / 2, y: R.y + R.h - 30 }; G.pa = -Math.PI / 2; G.heroes[0].p = { ...G.player }; G.step = 5; G.free = null; restoring = true; startMission(0); restoring = false; }
+function newGame() { const R = ROOMS[1]; G.cur = 0; G.driving = null; CINE.t = 0; G.player = { x: R.x + R.w / 2, y: R.y + R.h - 14 }; /* just inside the doors: the opening scene walks him in */ G.pa = -Math.PI / 2; G.heroes[0].p = { ...G.player }; G.step = 5; G.free = null; restoring = true; startMission(0); restoring = false; }
 $("tNew").onclick = () => { hideTitle(); delete save.game; persist(); newGame(); WELCOME(); };
 $("tCont").onclick = () => { hideTitle(); if (loadGame()) toast("Welcome back. Game loaded."); else { newGame(); WELCOME(); } };
 $("tQuit").onclick = () => { if (window.close && window.opener === null && history.length <= 1) window.close(); location.href = "./"; };
@@ -1380,5 +1404,5 @@ R.domElement.addEventListener("touchstart", e => { const t = e.changedTouches[0]
 document.querySelectorAll("#btns button").forEach(b => { b.addEventListener("touchstart", e => { e.preventDefault(); const k = b.dataset.k;
   if (k === "Brake") { G.keys.add("KeyS"); return; } if (k === "ShiftLeft") { G.keys.add(k); return; } dispatchEvent(new KeyboardEvent("keydown", { code: k })); }, { passive: false });
   b.addEventListener("touchend", () => { if (b.dataset.k === "Brake") G.keys.delete("KeyS"); if (b.dataset.k === "ShiftLeft") G.keys.delete("ShiftLeft"); dispatchEvent(new KeyboardEvent("keyup", { code: b.dataset.k })); }); });
-window.G = G; window.GS = { scene, wasted, perf: () => { R.info.autoReset = false; R.info.reset(); R.render(scene, cam); const r = { calls: R.info.render.calls, tris: R.info.render.triangles, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; R.info.autoReset = true; return r; }, hood, solid, cell, streetName, lane, sidewalkPed, living, roadPoint, tick, frame: null, STARS, explode, damageCar, saveGame, loadGame, STORY, RADIO, WEAPONS, say, streetLife, RAIN, punch, startMission, fastTravel, pawnTick, PAWN, COUNTER, inRoom, ROOMS, STORE, SET, applyGfx, addHeat, shoot, findTarget, killPed, unlock, save };
+window.G = G; window.GS = { scene, wasted, perf: () => { R.info.autoReset = false; R.info.reset(); R.render(scene, cam); const r = { calls: R.info.render.calls, tris: R.info.render.triangles, geometries: R.info.memory.geometries, textures: R.info.memory.textures }; R.info.autoReset = true; return r; }, hood, solid, cell, streetName, lane, sidewalkPed, living, roadPoint, tick, frame: null, STARS, explode, damageCar, saveGame, loadGame, STORY, RADIO, WEAPONS, say, streetLife, RAIN, punch, startMission, fastTravel, pawnTick, PAWN, COUNTER, inRoom, ROOMS, STORE, CINE, BAG, SET, applyGfx, addHeat, shoot, findTarget, killPed, unlock, save };
 </script></body></html>
