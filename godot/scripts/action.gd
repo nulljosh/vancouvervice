@@ -132,6 +132,7 @@ func street_dir(p: Vector2) -> Vector2:
 func _populate(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t > 0.0: return
+	if main.shops and main.shops.inside != "": return  # in a store's room, high over its door: the street below keeps its people and cars
 	spawn_t = 1.0
 	var me := here()
 	for p in peds.duplicate():
@@ -211,6 +212,14 @@ func _kit(n: Node3D) -> void:
 		var um := StandardMaterial3D.new(); um.albedo_color = Color("#f2efe8"); cup.material = um
 		var ci := MeshInstance3D.new(); ci.mesh = cup; ci.position = Vector3(-0.24, 1.0, 0.16); n.add_child(ci)
 
+## Gives a walker model Joshua's clips (one shared copy).
+func _clips(ap: AnimationPlayer) -> void:
+	if _lib == null:
+		var donor := (load(ANIMS) as PackedScene).instantiate()
+		_lib = (donor.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library("").duplicate(true); donor.free()
+	if ap.has_animation_library(""): ap.remove_animation_library("")
+	ap.add_animation_library("", _lib)
+
 const CREW := [1, 2, 3]  # Pierce's people (thieves, runners): the hoodie, the bomber, the suit. Never the hi-vis worker, the grandma or the teen
 func add_ped(at: Vector2, role := "") -> Dictionary:
 	var pick: int = CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size()
@@ -220,12 +229,7 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 	var ap: AnimationPlayer = null
 	var f := n.find_children("*", "AnimationPlayer", true, false)
 	if f.size():
-		ap = f[0]
-		if _lib == null:
-			var donor := (load(ANIMS) as PackedScene).instantiate()
-			_lib = (donor.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library("").duplicate(true); donor.free()
-		if ap.has_animation_library(""): ap.remove_animation_library("")
-		ap.add_animation_library("", _lib)
+		ap = f[0]; _clips(ap)
 		if ap.has_animation("Casual_Walk"): ap.get_animation("Casual_Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Casual_Walk"); ap.seek(randf() * 1.0, true)
 	_dress(n, randf(), PED_TOP.get(PEDS[pick].get_file().get_basename(), ""))  # (the shader also drops the metallic the export leaves on)
 	_kit(n)
@@ -415,7 +419,9 @@ func _run_off(p: Dictionary, n: Node3D, dt: float) -> void:
 const BUMP_R := 0.7
 var bumps := 0
 func _bump(p: Dictionary, n: Node3D) -> void:
-	var h := hero(); var d: Vector3 = n.global_position - h.global_position; d.y = 0.0
+	var h := hero(); var d: Vector3 = n.global_position - h.global_position
+	if absf(d.y) > 50.0: return  # he's in a store's room (shops.gd), they're on the street under it
+	d.y = 0.0
 	var l := d.length()
 	if l >= BUMP_R or l < 0.001: return
 	var sep := d / l; var hv := Vector2(h.velocity.x, h.velocity.z).length()
