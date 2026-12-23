@@ -10,6 +10,33 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # Two jobs need a Mac, and Macs are scarce: a change waited hours for them though it touched neither app they build.
+  # They run when one of those apps or this file changes, and whenever the list of files can't be read.
+  changes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {contents: read, pull-requests: read}
+    outputs:
+      mac: ${{ steps.files.outputs.mac }}
+    steps:
+      - id: files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SINCE: ${{ github.event.before }}
+        run: |
+          mac=true; files=""
+          if [ -n "$PR" ]; then
+            files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files?per_page=100" -q '.[] | .filename, (.previous_filename // empty)') || files=""
+          elif [ -n "$SINCE" ] && [ -n "${SINCE//0/}" ]; then
+            # GitHub lists 300 files at most here, so a list that long is not trusted.
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$SINCE...$GITHUB_SHA" -q 'if .status == "ahead" and (.files | length) < 300 then .files[] | .filename, (.previous_filename // empty) else empty end') || files=""
+          fi
+          if [ -n "$files" ]; then
+            if printf '%s\n' "$files" | grep -E '^(apps/(apple|topdown)|\.github)/'; then mac=true; elif [ $? = 1 ]; then mac=false; fi
+          fi
+          echo "mac=$mac" | tee -a "$GITHUB_OUTPUT"
+
   native-shells:
     runs-on: ubuntu-24.04
     steps:
@@ -24,6 +51,8 @@ jobs:
       - run: gradle assembleDebug lintDebug
         working-directory: apps/android
   qa:
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -70,6 +99,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - run: apps/linux/build.sh
   apple-build:
+    needs: changes
+    if: needs.changes.outputs.mac == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
