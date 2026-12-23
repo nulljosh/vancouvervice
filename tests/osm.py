@@ -24,6 +24,17 @@ assert area(polys) == 50
 assert all(0 <= x <= 10 and 0 <= y <= 10 for p in polys for x, y in p)
 print('PASS directed coast, clipping, islands, split ways, empty coast')
 
+# The whole City of Vancouver is inside some export box: UBC to Boundary Road, the Fraser to Burrard Inlet.
+city = [osm.AREAS[a][1] for a in ('downtown', 'hastings', 'eastvan', 'kerrisdale', 'pointgrey')]
+def mapped(lat, lon): return any(s <= lat <= n and w <= lon <= e for s, w, n, e in city)
+for i in range(95):  # every 0.001 degrees, about 100 m
+    for j in range(241):
+        lat, lon = 49.200 + i / 1000, -123.264 + j / 1000
+        if lon < -123.225 and lat < 49.235 or lon < -123.165 and lat > 49.283: continue  # the Fraser and English Bay
+        assert mapped(lat, lon), f'no map covers {lat:.3f}, {lon:.3f}'
+for a, ((lat, lon), (s, w, n, e)) in osm.AREAS.items(): assert s < lat < n and w < lon < e, a + ' origin outside its box'
+print('PASS the whole city has an export area')
+
 # Real exports: city centres stay dry, harbours stay wet.
 import json, math
 for name, offshore in [('downtown', (49.294, -123.12)), ('kits', (49.2755, -123.16)), ('victoria', (48.423, -123.371))]:
