@@ -15,6 +15,8 @@ const CAR_TURN := -PI / 2     # the sedan's nose points down -X
 const BODIES := {"taxi": ["res://assets/cars/taxi.glb", 4.6, -PI / 2], "van": ["res://assets/cars/van.glb", 5.6, -PI / 2]}
 const MAX_PEDS := 32
 const MAX_CARS := 14
+const SPAWN_PEDS := 3  # new walkers per 1 s spawn tick: a full refill in one frame is the 100 to 360 ms hitch on the 2017 iMac
+const SPAWN_CARS := 2  # new cars per spawn tick, for the same reason
 
 var main: Node
 var city: Node
@@ -150,14 +152,16 @@ func _populate(dt: float) -> void:
 		var in_shot: bool = cam != null and cam.is_position_in_frustum(c.global_position)
 		if tt > 120.0 or tt > 20.0 and not in_shot: c.queue_free(); cars.erase(c); towed += 1
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
+	var made := 0
 	for q in near:
-		if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
+		if peds.size() >= MAX_PEDS or made >= SPAWN_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
 		if q.distance_to(me) < 15.0: continue
 		var s: Vector2 = preload("res://scripts/player.gd").curb(city, q)
-		if s != q: add_ped(s)
+		if s != q: add_ped(s); made += 1
 	var far: Array = city.road_points_near(me, 120.0); far.shuffle()
+	made = 0
 	for q in far:
-		if cars.size() >= MAX_CARS: break
+		if cars.size() >= MAX_CARS or made >= SPAWN_CARS: break
 		if q.distance_to(me) < 8.0: continue
 		var ok := true
 		for c in cars: if Vector2(c.global_position.x, c.global_position.z).distance_to(q) < 12.0: ok = false
@@ -165,6 +169,7 @@ func _populate(dt: float) -> void:
 			var roll := randf(); var kind := "taxi" if roll < 0.1 else ("van" if roll < 0.24 else "sedan")
 			var pc := add_car(q, street_dir(q), kind)
 			if kind == "sedan": paint(pc, Color(traffic.PAINT[randi() % traffic.PAINT.size()]))
+			made += 1
 
 func paint(n: Node3D, col: Color) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
