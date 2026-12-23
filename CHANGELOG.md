@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New, in the browser game: the Mac mini heist opens on a short scene. Joshua walks in through the sliding doors, then you see the Macs and the staff; any key skips it. What he takes goes in a duffel bag on his shoulder, and the staff grab at the bag and slow him down on the way out.
+
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 
 New: every gun looks like itself. The SMG, shotgun, rifle, sniper and launcher each have their own model in your hand, with a flash at the barrel and a magazine that comes out when you reload.
