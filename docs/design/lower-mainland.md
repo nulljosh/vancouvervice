@@ -35,5 +35,8 @@ We take one area to A+ before starting the next: real street names, every landma
 | 21 | Harrison Hot Springs | 49.2972, -121.7850 | village | live |
 | 22 | Victoria (across the water) | 48.4250, -123.3650 | downtown | live |
 
+## The rest of the City of Vancouver
+Downtown's map stops at latitude 49.255, a little south of 16th Avenue. `tools/osm.py` has four more areas that cover the rest of the city, none exported yet: `hastings`, `eastvan`, `kerrisdale` (with Dunbar, Oakridge and Marpole) and `pointgrey` (with UBC). For each one, run `tools/osm.py` and `tools/overture.py`, add it to `NAMES` in `tools/godot_data.py` once its JSON is in `site/data` (the script stops on a missing file), then run `tools/godot_data.py`.
+
 ## Landmarks by hand
 A landmark is measured off Esri World Imagery (zoom 20, about 10 cm a pixel): centre, width, depth, roof shape. It goes in `LANDMARKS` or `BUILT` in `city.html`, which clears whatever footprints sit under it. Brookswood has a duplex row on 40 Avenue, the Apostolic Faith Church, the Chevron at 208 Street and Brookswood Secondary.
