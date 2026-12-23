@@ -16,7 +16,7 @@ We take one area to A+ before starting the next: real street names, every landma
 | 2 | Downtown Vancouver | 49.2833, -123.1187 | downtown | live, polishing |
 | 3 | Kitsilano | 49.2690, -123.1575 | suburb | live |
 | 4 | Langley City | 49.1044, -122.6604 | town centre | live |
-| 5 | Fort Langley | 49.1680, -122.5790 | village | live: real footprints, photo trees, the fort's palisade, heritage false fronts on Glover Road |
+| 5 | Fort Langley | 49.1680, -122.5790 | village | live: real footprints, photo trees, the fort's palisade, the Big House and the workshops inside it, heritage false fronts on Glover Road |
 | 6 | Walnut Grove | 49.1640, -122.6400 | suburb | live: real footprints, photo trees |
 | 7 | Surrey City Centre | 49.1890, -122.8490 | downtown | live: Overture footprints and roads (Overpass was down), photo facades |
 | 8 | Cloverdale | 49.1060, -122.7330 | town centre | live: Overture footprints and roads, heritage false fronts on 176 Street |
@@ -34,6 +34,9 @@ We take one area to A+ before starting the next: real street names, every landma
 | 20 | Chilliwack | 49.1580, -121.9510 | town centre | live |
 | 21 | Harrison Hot Springs | 49.2972, -121.7850 | village | live |
 | 22 | Victoria (across the water) | 48.4250, -123.3650 | downtown | live |
+
+## The rest of the City of Vancouver
+Downtown's map stops at latitude 49.255, a little south of 16th Avenue. `tools/osm.py` has four more areas that cover the rest of the city, none exported yet: `hastings`, `eastvan`, `kerrisdale` (with Dunbar, Oakridge and Marpole) and `pointgrey` (with UBC). For each one, run `tools/osm.py` and `tools/overture.py`, add it to `NAMES` in `tools/godot_data.py` once its JSON is in `site/data` (the script stops on a missing file), then run `tools/godot_data.py`.
 
 ## Landmarks by hand
 A landmark is measured off Esri World Imagery (zoom 20, about 10 cm a pixel): centre, width, depth, roof shape. It goes in `LANDMARKS` or `BUILT` in `city.html`, which clears whatever footprints sit under it. Brookswood has a duplex row on 40 Avenue, the Apostolic Faith Church, the Chevron at 208 Street and Brookswood Secondary.

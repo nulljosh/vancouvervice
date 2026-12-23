@@ -23,7 +23,7 @@ So "GTA VI level" here means: **ten minutes in downtown Vancouver stands up next
 | Driving | Hundreds of cars, weighty handling, deep damage | Sedan, van, taxi, boat, dents, smoke, fire, smooth at any frame rate (physics interpolation), faster cars are harder to hit | D+ | 8+ car models, body roll, handbrake slides, skid marks, tire smoke |
 | Combat and police | Cover, a weapon wheel, ragdolls, flanking SWAT, helicopters | 6 guns, armour, stars, roadblocks | D- | Cover, a weapon wheel, ragdolls, cops on foot that flank, a helicopter at 4 stars |
 | Story | A long voiced story, cutscenes, two leads | 15 missions, 3 heroes, phone calls, intros, an epilogue | D+ | Animated cutscenes at key beats, text-to-speech one-liners, a heist that uses all three |
-| Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
+| Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks, five kinds of walk-in store | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
 | Stability | Ships at 30 fps on PS5 with some drops | 7 ms frames headless, every mission played in CI, zero engine errors gated, signed and notarized Mac build, C++ hot paths started (vvcore) | B+ | No stuck spots in a full demo run, a frame budget gate on a real GPU in CI |
 
 ### Gaps from a peer build (Enigma, "Claude Fable 5.2: I Forced AI to Build GTA 6", Dec 12)
@@ -146,7 +146,7 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] (Note) "Game glitches and keeps falling through floor."
 - [ ] (Note) Wheels don't turn. They need a turning animation.
 - [ ] (Note) Ben's hat is still wrong: it sits over his eyes.
-- [ ] (Note) You can drive on water. You shouldn't be able to.
+- [x] (Note) You can drive on water. You shouldn't be able to.
 - [ ] (Note) Flying through the windshield happens too easily. Only above about 50 mph.
 - [ ] (Note) M opens the map and it still doesn't show the Lower Mainland. The whole Lower Mainland should be mapped and drivable, out to Brookswood and beyond.
 - [ ] (Note) A little more traffic on the road.
