@@ -11,6 +11,7 @@ New: story posters on the landing page. Six missions, from Genius Bar to Rainy D
 New: stores you walk into. Press E (CAR on a phone) in the doorway of the gun store, a clothes store, a barber, a cafe or the pawn shop and you're in its own room, with someone behind the counter. The barber gives you a mohawk, an afro, a bowl cut or a top knot, and it's kept in your save. The cafe's coffee and sandwiches top up health and stamina. The pawn shop buys your spare guns. B, F and P on the map.
 New: the car radio plays on the real-streets map (city.html) too, with the same four stations as the main game. Drive and press R to change station, or turn it off.
 New, in the browser game: the Mac mini heist opens on a short scene. Joshua walks in through the sliding doors, then you see the Macs and the staff; any key skips it. What he takes goes in a duffel bag on his shoulder, and the staff grab at the bag and slow him down on the way out.
+New: more of Kitsilano. The downtown map now runs west past Macdonald and Balaclava, with no loading screen on the way.
 
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 

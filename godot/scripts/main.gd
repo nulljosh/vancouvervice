@@ -85,15 +85,14 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(qa + "_0.png")
 	if OS.has_feature("web") and not FileAccess.file_exists("res://data/areas.json"): _web_areas = await _web_text("/data/areas.json")
 	_pick_area()
-	var path := "res://data/%s.json" % area
-	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/%s.json" % area)
-	var text := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
-	if text == "" and OS.has_feature("web"): text = await _web_text("/data/%s.json" % area)
+	var text: String = await _map_text(area)
+	var more: String = await _map_text(JOINED[area].map) if area in JOINED else ""
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
 	var map_data: Dictionary = JSON.parse_string(text)
 	# the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
 	if area == "corridor": map_data.water.append([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]])
+	if more != "": _join(map_data, JSON.parse_string(more), JOINED[area])
 	city.build(map_data)
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
@@ -804,6 +803,9 @@ func _qa(dt: float) -> void:
 		check.call(cash == 1234 and ui.dollars(cash) == "$1,234", "cash survives save and Continue ($1,234)")
 		check.call(action.done == ["genius_bar"] and action.next_for("Joshua") == "burrard_bridge", "passed missions survive Continue and don't start again (Joshua is on to the bridge)")
 		map._process(0.0); check.call(map.size_px.x > 1000 and map.visible, "radar shows the city map (%dx%d px)" % [map.size_px.x, map.size_px.y])
+		if area == "downtown":  # west Kits comes from the kits map: Balaclava Street at 2nd, by road to the Burrard Bridge
+			var wk := Vector2(-3999.5, 1454.0); var wr: PackedVector2Array = map.astar.get_point_path(map.nearest(wk), map.nearest(Vector2(-1646, 1022)))
+			check.call(city.street(wk) == "Balaclava Street" and _inside(wk, area, 80.0) and wr.size() > 3 and wr[0].distance_to(wk) < 120.0, "all of Kitsilano is on the downtown map, joined by road (%s, %d points)" % [city.street(wk), wr.size()])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
 		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom
@@ -1747,6 +1749,57 @@ func _web_text(path: String) -> String:
 	h.queue_free()
 	return (r[3] as PackedByteArray).get_string_from_utf8() if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else ""
 
+func _map_text(name: String) -> String:
+	var path := "res://data/%s.json" % name
+	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/%s.json" % name)
+	var text := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+	if text == "" and OS.has_feature("web"): text = await _web_text("/data/%s.json" % name)
+	return text
+
+## Maps that load as part of a neighbour, one city with no handoff between them. Downtown's export stops at 123.165 W, halfway
+## through Kitsilano; the kits map has the rest, out to 123.175 W. In the host map's metres: `edge` is where the host's
+## export ends, `box` is the ground the joined map covers, `sea` is English Bay north of it, past both exports.
+const JOINED := {"downtown": {"map": "kits", "edge": -3362.1, "box": [-4088.3, 806.9, -2817.0, 2354.0],
+	"sea": [[-4088.3, -3504.1], [-3362.1, -3504.1], [-3362.1, 806.9], [-4088.3, 806.9]]}}
+
+## Adds map e to map d, in d's metres: only what lies wholly west of j.edge (anything that crosses it is in d already).
+func _join(d: Dictionary, e: Dictionary, j: Dictionary) -> void:
+	var edge: float = j.edge
+	var kx: float = cos(deg_to_rad(d.origin[0])) * 111320.0
+	var k: float = kx / (cos(deg_to_rad(e.origin[0])) * 111320.0)
+	var off := Vector2((e.origin[1] - d.origin[1]) * kx, (d.origin[0] - e.origin[0]) * 110540.0)
+	var ends := {}  # d's road points near the seam, by half-metre cell: the GPS only joins streets whose points match exactly
+	for r in d.roads:
+		for q in r.p:
+			if q[0] < edge + 50.0: ends[Vector2i(roundi(q[0] * 2.0), roundi(q[1] * 2.0))] = q
+	var east := func(q: Array) -> bool: return off.x + q[0] * k > edge
+	var move := func(q: Array) -> Array:
+		var p := Vector2(off.x + q[0] * k, off.y + q[1])
+		for ox in [-1, 0, 1]:
+			for oz in [-1, 0, 1]:
+				var s = ends.get(Vector2i(roundi(p.x * 2.0) + ox, roundi(p.y * 2.0) + oz))
+				if s != null and p.distance_to(Vector2(s[0], s[1])) < 0.25: return s
+		return [p.x, p.y]
+	for layer in ["buildings", "roads", "parks"]:
+		for it in e.get(layer, []):
+			var ring: Array = it.p if it is Dictionary else it
+			if ring.any(east): continue
+			ring = ring.map(move)
+			if it is Dictionary: it.p = ring; d[layer].append(it)
+			else: d[layer].append(ring)
+	for q in e.get("pois", []):
+		if not east.call(q): d.pois.append([off.x + q[0] * k, off.y + q[1], q[2], q[3]])
+	# water comes in strips right across the map, so it is cut at the edge instead
+	var west := PackedVector2Array([Vector2(-20000, -20000), Vector2(edge, -20000), Vector2(edge, 20000), Vector2(-20000, 20000)])
+	for src in e.get("water", []):
+		var poly := PackedVector2Array()
+		for q in src: poly.append(Vector2(off.x + q[0] * k, off.y + q[1]))
+		for cut in Geometry2D.intersect_polygons(poly, west):
+			var ring := []
+			for v in cut: ring.append([v.x, v.y])
+			d.water.append(ring)
+	d.water.append(j.sea)
+
 func _pick_area() -> void:
 	var af := "res://data/areas.json"
 	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("data/areas.json")
@@ -1797,7 +1850,9 @@ func from_latlon(ll: Vector2, name: String) -> Vector2:
 	var k := _proj(name); return Vector2((ll.y - k[1]) * k[2], -(ll.x - k[0]) * k[3])
 
 func _inside(p: Vector2, name: String, inset: float) -> bool:
-	var b: Array = areas[name].bounds
+	return _in_box(p, areas[name].bounds, inset) or (name in JOINED and _in_box(p, JOINED[name].box, inset))
+
+func _in_box(p: Vector2, b: Array, inset: float) -> bool:
 	return p.x > b[0] + inset and p.x < b[2] - inset and p.y > b[1] + inset and p.y < b[3] - inset
 
 ## A spot in this map where _edge wouldn't hand you on at once: inside a town's box, or on the corridor outside them all.
