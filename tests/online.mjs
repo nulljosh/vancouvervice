@@ -29,7 +29,8 @@ try {
   send(b, { x: 1, z: 2, a: 0, n: "Ben" }); check(!!(await got(a, m => m.t === "p" && m.id === b.id)), "relay works both ways");
 
   const before = b.msgs.length; send(a, "{not json"); send(a, "x".repeat(400)); await wait(600);
-  check(b.msgs.length === before, "garbage and oversized messages are dropped");
+  // only a's own relayed messages count: the live world also carries other players' moves and leaves
+  check(!b.msgs.slice(before).some(m => m.t === "p" && m.id === a.id), "garbage and oversized messages are dropped");
 
   send(a, { x: "NaN", z: null, a: {}, n: "A".repeat(40) }); const pc = await got(b, m => m.t === "p" && m.id === a.id && m.x === 0);
   check(!!pc && pc.z === 0 && pc.n.length <= 16, "bad fields are cleaned (numbers default to 0, names cut to 16)");
