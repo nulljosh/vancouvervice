@@ -22,6 +22,8 @@ Best Buy had the T7 Shield 2 TB at $779.99 on 2026-10-01. Skip that.
 
 The LaCie also holds Ollama models, Movies and Music through symlinks from the Mac. Copy all of it to the new drive and repoint the symlinks before the LaCie goes back. Copy `UE_5.8` whole: the Joshua2 and Retarget assets live in its Templates folder.
 
+`sh unreal/copy_drive.sh /Volumes/<new drive>` copies the whole LaCie onto the new drive, then checks every file against the original by checksum. It only reads the LaCie and deletes nothing. It lists the symlinks on the Mac that still point at the LaCie.
+
 The scripts have no drive path in them. `unreal/drive.sh` finds `UE_5.8/` and `Unreal/` at the top of whatever drive `VV_DRIVE` names, so put this in `~/.zshrc` with the new drive's name:
 
 `export VV_DRIVE="/Volumes/<new drive>"`
