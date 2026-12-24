@@ -68,6 +68,8 @@ For the Godot game, in order of what closes the most of the gap table in `roadma
 
 With a small balance, do row 1 only: the first four walkers cost 15.
 
+The ready-to-paste prompts for these rows are in `generation-prompts.md`.
+
 A new car body goes in `godot/assets/cars/`, then needs a row in `action.BODIES`, a spawn chance in `action._populate` and `traffic.gd`, a size and paint colour in `damage.gd`, and its name in the body check in `main.gd`'s QA. Credit every new model in `godot/assets/audio/CREDITS.txt`.
 
 ## Giving a body Joshua's moves
