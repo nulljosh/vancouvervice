@@ -5,7 +5,7 @@ import unreal
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 face = unreal.load_asset("/Game/Unpacked/Joshua/Joshua/Face/SKM_Joshua_FaceMesh")
 D = "/Game/VancouverVice/Joshua/Hair"
-t = unreal.AssetImportTask(); t.filename = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/hair.fbx"
+t = unreal.AssetImportTask(); t.filename = REPO + "/unreal/assets/hair.fbx"  # REPO comes from qa.py
 t.destination_path = D; t.destination_name = "SKM_HairShell"; t.automated = True; t.replace_existing = True; t.save = True
 ui = unreal.FbxImportUI(); ui.import_mesh = True; ui.import_as_skeletal = True; ui.import_materials = False
 ui.import_textures = False; ui.import_animations = False; ui.skeleton = face.skeleton

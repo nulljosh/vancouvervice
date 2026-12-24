@@ -23,7 +23,7 @@ So "GTA VI level" here means: **ten minutes in downtown Vancouver stands up next
 | Driving | Hundreds of cars, weighty handling, deep damage | Sedan, van, taxi, boat, dents, smoke, fire, smooth at any frame rate (physics interpolation), faster cars are harder to hit | D+ | 8+ car models, body roll, handbrake slides, skid marks, tire smoke |
 | Combat and police | Cover, a weapon wheel, ragdolls, flanking SWAT, helicopters | 6 guns, armour, stars, roadblocks | D- | Cover, a weapon wheel, ragdolls, cops on foot that flank, a helicopter at 4 stars |
 | Story | A long voiced story, cutscenes, two leads | 15 missions, 3 heroes, phone calls, intros, an epilogue | D+ | Animated cutscenes at key beats, text-to-speech one-liners, a heist that uses all three |
-| Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
+| Map | Leonida, hand built, dense interiors | The real Lower Mainland, 24 towns, two walk-in landmarks, five kinds of walk-in store | C- scale, F detail | 10 interiors downtown, building heights from LiDAR, a skyline you see from everywhere |
 | Stability | Ships at 30 fps on PS5 with some drops | 7 ms frames headless, every mission played in CI, zero engine errors gated, signed and notarized Mac build, C++ hot paths started (vvcore) | B+ | No stuck spots in a full demo run, a frame budget gate on a real GPU in CI |
 
 ### Gaps from a peer build (Enigma, "Claude Fable 5.2: I Forced AI to Build GTA 6", Dec 12)
@@ -97,6 +97,12 @@ One version about every five weeks, ten a year. Each era starts once the one bef
 | 81 to 90 | 81 Jan, 82 Feb, 83 Mar, 84 Apr, 85 Jun, 86 Jul, 87 Aug, 88 Sep, 89 Nov, 90 Dec 2034 | Looks real | Real lighting where the hardware allows, scanned characters, crowds in the thousands, weather you can feel |
 | 91 to 100 | 91 Feb, 92 May, 93 Jul, 94 Oct, 95 Dec 2035; 96 Mar, 97 May, 98 Aug, 99 Oct, 100 Dec 2036 | The long run | Seasons of new story, ports to new hardware, ten years of updates |
 
+## Milestone: vertical slice (the first five minutes), then package it
+The Unreal build (`docs/tech/unreal.md`). Build in the editor without Play; QA on the packaged app at each milestone.
+- Build the first five minutes in the editor, with the editor open only for building. Don't use Play for QA.
+- Package with `sh unreal/package.sh` with the editor closed. Done when it prints `packaged:` and the `.app` exists.
+- QA the packaged `.app` launched with `-autoplay`. Done when `Saved/Autoplay/result.txt` has a `PASS` line with a timestamp. Not runnable yet: `unreal/autoplay.dsl` is still a draft and must be applied to `BP_ThirdPersonCharacter` in the editor first (see `docs/tech/unreal.md`).
+
 ## Next, in order (the loop takes the top item)
 Now (2026-12-12): a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
 0. Every screen (2.17), in progress 2026-12-10: touch controls are in (`godot/scripts/touch.gd`). Left: the iPhone app past its loading screen (2026-12-10: the CI simulator, on Apple's software renderer, still shows LOADING at 4 min while headless boot reaches the intro in 5.4 s; `boot <step> ms` prints now show where it stalls) (the cloud simulator run in `.github/workflows/ios.yml` pulls the Godot log), then on a real iPhone through TestFlight; the native game in the browser at `/native/` (`tools/web_native.sh`, Worker stitching) tested on desktop and phone; the landing page offers it. QA each platform with video until it grades A+.
@@ -140,7 +146,7 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] (Note) "Game glitches and keeps falling through floor."
 - [ ] (Note) Wheels don't turn. They need a turning animation.
 - [ ] (Note) Ben's hat is still wrong: it sits over his eyes.
-- [ ] (Note) You can drive on water. You shouldn't be able to.
+- [x] (Note) You can drive on water. You shouldn't be able to.
 - [ ] (Note) Flying through the windshield happens too easily. Only above about 50 mph.
 - [ ] (Note) M opens the map and it still doesn't show the Lower Mainland. The whole Lower Mainland should be mapped and drivable, out to Brookswood and beyond.
 - [ ] (Note) A little more traffic on the road.

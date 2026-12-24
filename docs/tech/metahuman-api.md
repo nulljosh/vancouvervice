@@ -27,4 +27,4 @@ What we learned driving the UE 5.8 MetaHuman Character plugin from `unreal/qa.py
 
 ## Pipeline
 
-`sh unreal/avatar.sh out.jpg`: restart editor, build body (`body_build.py`), export body and face FBX, cut polo, jeans and hair in Blender, reimport (`reimport_clothes.py`, `hairshell_install.py`), apply the scene (`scene_setup.py`), photo (`photo.sh`). About 30 minutes, most of it the editor boot off the LaCie.
+`sh unreal/avatar.sh out.jpg`: restart editor, build body (`body_build.py`), export body and face FBX, reshape the body male (`body_male.py`) and cut polo, jeans and hair in Blender, reimport (`body_male_install.py`, `reimport_clothes.py`, `hairshell_install.py`), apply the scene (`scene_setup.py`), photo (`photo.sh`). About 30 minutes, most of it the editor boot off the LaCie.

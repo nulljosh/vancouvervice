@@ -40,7 +40,7 @@ OpenStreetMap extracts for `city.html`: `downtown.json`, `vancouver.json`, `kits
 
 ## Art (`img/`, `docs/img/`)
 
-`site/img` holds the landing page art. `docs/img` holds the Higgsfield reference renders: `landmark-*.jpg` for every landmark and `render-*.jpg` for the story.
+`site/img` holds the landing page art. `docs/img` holds the Higgsfield reference renders: `landmark-*.jpg` for every landmark and `render-*.jpg` for the story. The landing's story posters use the `render-*.jpg` files: `wrangler deploy` copies them to `site/img/story` (gitignored). To see them in a local preview, run the `[build]` command in `wrangler.toml` first.
 
 ## Making a new model
 

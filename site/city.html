@@ -32,12 +32,14 @@ import { GTAOPass } from "three/addons/postprocessing/GTAOPass.js";
 import { SMAAPass } from "three/addons/postprocessing/SMAAPass.js";
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { buildHero } from "./js/hero.js";
+import { STATIONS } from "./js/data.js";
 
 // ?area=victoria (Alexandre's turf) or kits; default downtown Vancouver
 const AREA = new URLSearchParams(location.search).get("area") || "vancouver", AREA_NAMES = { vancouver: "Vancouver", victoria: "Victoria", kits: "Kitsilano", langley: "Langley", harrison: "Harrison Hot Springs", brookswood: "Brookswood", fortlangley: "Fort Langley", walnutgrove: "Walnut Grove", surrey: "Surrey City Centre", cloverdale: "Cloverdale", whiterock: "White Rock", metrotown: "Metrotown, Burnaby", newwest: "New Westminster", steveston: "Steveston", lonsdale: "Lonsdale, North Vancouver", ambleside: "Ambleside, West Vancouver", portmoody: "Port Moody", ladner: "Ladner, Delta", mapleridge: "Maple Ridge", abbotsford: "Abbotsford", mission: "Mission", chilliwack: "Chilliwack", corridor: "Highway 1" }, AREA_NAME = AREA_NAMES[AREA] || "Vancouver";
 const SUBURB = ["brookswood", "fortlangley", "walnutgrove", "cloverdale", "whiterock", "steveston", "ambleside", "portmoody", "ladner", "mapleridge", "abbotsford", "mission", "chilliwack"].includes(AREA), HERITAGE = ["fortlangley", "cloverdale", "steveston", "ladner", "abbotsford", "mission", "chilliwack"].includes(AREA); /* old main streets */ // old main streets: Glover Road, 176 Street // houses on lots, pitched roofs, ditches and tall firs instead of downtown towers
 const D = await fetch(`data/${AREA}.json`).then(r => r.ok ? r.json() : fetch("data/vancouver.json").then(r => r.json()));
 const HIGHWAY = AREA === "corridor"; // the drive between the real-scale towns: Highway 1 and the big roads at half scale (tools/corridor.py)
+if (HIGHWAY) D.water.push([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]]); // the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
 // every map shares one compass: +x east, +z south. Its origin and scale turn a spot into latitude and longitude, so a car can drive off one map and onto the next
 const [LAT0, LON0] = D.origin || [49.2833, -123.1187], SC = D.scale || 1, KX = Math.cos(LAT0 * Math.PI / 180) * 111320;
 // the Port Mann's deck climbs off the Fraser to 22 m at mid-span; anything on it (road, paint, cars, you) rides this height
@@ -148,7 +150,7 @@ const LANDMARKS = { brookswood: [
   // Fort Langley National Historic Site: the cedar palisade, corners measured off Esri imagery (N, E, S, W)
   // White Rock: the 470 m pier into Semiahmoo Bay (OSM) and the painted granite boulder on the beach that named the town
   whiterock: [{ kind: "pier", line: [[-272.6, -104.2], [-272.8, 78], [-275.4, 360], [-264.8, 360.2]], rock: [-35, 11], name: "White Rock Pier" }],
-  fortlangley: [{ kind: "fort", wall: [[533.8, -56], [586.4, -22.9], [459.6, 107.8], [410.8, 74.6]], field: [405, -60, 590, 110], name: "Fort Langley" }] }[AREA] || [];
+  fortlangley: [{ kind: "fort", wall: [[533.8, -56], [586.4, -22.9], [459.6, 107.8], [410.8, 74.6]], field: [405, -60, 590, 110], yard: [498, 26], name: "Fort Langley" }] }[AREA] || [];
 // no trees on a landmark, its lot or its courts
 const PAVED = LANDMARKS.flatMap(L => [...(L.pads || []), ...(L.W ? [[L.x - L.W / 2 - 3, L.z - L.D / 2 - 3, L.x + L.W / 2 + 3, L.z + L.D / 2 + 3]] : []), ...(L.box ? [L.box] : []), ...(L.field ? [L.field] : []), ...(L.courts ? [[L.courts[0] - L.courts[2] / 2 - 2, L.courts[1] - L.courts[3] / 2 - 2, L.courts[0] + L.courts[2] / 2 + 2, L.courts[1] + L.courts[3] / 2 + 2]] : [])]);
 const paved = (x, z) => PAVED.some(([a, b, c, d]) => x > a && x < c && z > b && z < d);
@@ -161,6 +163,10 @@ if (SUBURB || HIGHWAY) { // the corridor's towns get the same houses and strip m
   const SHOPS = /^(commercial|retail|industrial|warehouse|church|religious|school|civic|public|office|supermarket)$/;
   for (const b of D.buildings) if (b.p.length >= 3 && b.h <= 9 && area(b.p) < (D.footprints ? 650 : 320) && !SHOPS.test(b.k || "") && !(D.pois || []).some(([x, z]) => inside(b, x, z))) b.house = obb(b.p);
   for (const b of D.buildings) if (/Gulf of Georgia Cannery|Britannia Shipyard Building/.test(b.n || "") && b.p.length >= 3) { b.house = { ...obb(b.p), rise: 6, color: 0xe6e0d4 }; b.h = 8; b.bare = true; } // Steveston's cannery and shipyard: long gabled wooden halls
+  for (const L of LANDMARKS.filter(L => L.kind === "fort")) for (const b of D.buildings) { if (b.p.length < 3) continue; const o = obb(b.p), big = b.n === "Big House", bastion = /bastion$/.test(b.n || ""), tent = /^oTENTik/.test(b.n || ""); if (!bastion && !inside({ p: L.wall }, o.cx, o.cz)) continue;
+    if (Math.cos(o.a) < 0) o.a += Math.PI; // the Big House's porch (local -z) looks north-east over the yard
+    b.h = big ? 6.6 : bastion ? 6.5 : tent || o.D < 5 ? 2.6 : 4.2; b.yard = L.yard; // the footprints guess 9 m for all but the Big House
+    b.house = { ...o, hip: big || bastion, porch: big, color: big ? 0xf4f1ea : tent ? 0xe4dcc8 : 0x9a7a58 }; } // inside the fort: the white Big House, timber workshops and corner bastions
   for (const L of LANDMARKS.filter(L => L.box)) for (const b of D.buildings) { if (b.p.length < 3) continue; const cx = b.p.reduce((a, q) => a + q[0], 0) / b.p.length, cz = b.p.reduce((a, q) => a + q[1], 0) / b.p.length;
     if (cx > L.box[0] && cx < L.box[2] && cz > L.box[1] && cz < L.box[3]) { b.school = true; delete b.house; } }
   for (const L of LANDMARKS.filter(L => L.W)) { const clear = [rect(L.x, L.z, 0, L.W + 2, L.D + 2), ...(L.store ? [rect(L.store[0], L.store[1], 0, L.store[2] + 2, L.store[3] + 2)] : [])].map(p => ({ p }));
@@ -209,13 +215,14 @@ function houseGeo(b, n) {
   if (b.house.porch) { const z0 = -Dp / 2, P = [[-W / 2, 3.2, z0], [W / 2, 3.2, z0], [W / 2, 2.6, z0 - 1.3], [-W / 2, 3.2, z0], [W / 2, 2.6, z0 - 1.3], [-W / 2, 2.6, z0 - 1.3]]; roof = mergeGeometries([roof, tri(P.flat(), P.flatMap(([x, y, z]) => [x / 1.4, (y + z) / 1.4]))]); }
   const walls = mergeGeometries(gab ? [box, gab] : [box]), m = new THREE.Matrix4().makeTranslation(cx, 0, cz).multiply(new THREE.Matrix4().makeRotationY(-a));
   walls.applyMatrix4(m); roof.applyMatrix4(m); houseWalls.push(tint(walls, b.house.color ? new THREE.Color(b.house.color) : SIDING[n % SIDING.length])); houseRoofs.push(tint(roof, b.house.color ? SHINGLE[0] : SHINGLE[(n >> 3) % SHINGLE.length]));
-  if (b.bare) return; const rd = nearestRoad(cx, cz); if (!rd) return; let dx = rd[0] - cx, dz = rd[1] - cz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
+  if (b.bare) return; const rd = b.yard || nearestRoad(cx, cz); if (!rd) return; let dx = rd[0] - cx, dz = rd[1] - cz; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
   const fz = dx * -Math.sin(a) + dz * Math.cos(a), fx = dx * Math.cos(a) + dz * Math.sin(a), onZ = Math.abs(fz) >= Math.abs(fx), sg = Math.sign(onZ ? fz : fx) || 1;
   const faceW = onZ ? W : Dp, half = (onZ ? Dp : W) / 2 + .03, side = hash(cx, cz) < .5 ? 1 : -1, rot = onZ ? (sg > 0 ? 0 : Math.PI) : sg * Math.PI / 2;
   const at = (lat, y) => new THREE.Vector3(onZ ? lat : sg * half, y, onZ ? sg * half : lat).applyMatrix4(m);
   const put = (arr, w, h, lat) => { const g = new THREE.PlaneGeometry(w, h); g.rotateY(rot); const c = at(lat, h / 2); g.applyMatrix4(new THREE.Matrix4().makeRotationY(-a)); g.translate(c.x, c.y, c.z); arr.push(g); };
   const nwx = c => onZ ? -Math.sin(a) * sg : Math.cos(a) * sg, nw = [onZ ? -Math.sin(a) * sg : Math.cos(a) * sg, onZ ? Math.cos(a) * sg : Math.sin(a) * sg];
-  if (faceW >= 8.5) { const gl = side * (faceW / 2 - 3.1); put(garageG, 4.9, 2.3, gl); put(doorG, 1, 2.1, -side * (faceW / 2 - 1.8));
+  if (b.yard) put(doorG, 1, 2.1, 0); // the fort: a door on the yard, no garage or driveway
+  else if (faceW >= 8.5) { const gl = side * (faceW / 2 - 3.1); put(garageG, 4.9, 2.3, gl); put(doorG, 1, 2.1, -side * (faceW / 2 - 1.8));
     const s0 = at(gl, 0), r2 = nearestRoad(s0.x, s0.z); if (r2) { const run = (r2[0] - s0.x) * nw[0] + (r2[1] - s0.z) * nw[1] - r2[2]; if (run > 1 && run < 40) drivewayG.push(ribbon([[s0.x, s0.z], [s0.x + nw[0] * run, s0.z + nw[1] * run]], 5.2, .05)); } }
   else if (b.unit === "entry") { put(doorG, 1, 2.1, 0); const s0 = at(0, 0), r2 = nearestRoad(s0.x, s0.z); if (r2) { const run = (r2[0] - s0.x) * nw[0] + (r2[1] - s0.z) * nw[1] - r2[2]; if (run > 1 && run < 40) drivewayG.push(ribbon([[s0.x, s0.z], [s0.x + nw[0] * run, s0.z + nw[1] * run]], 1.4, .05)); } }
   else if (faceW >= 6.4) { put(garageG, 4.6, 2.3, .9); put(doorG, 1, 2.1, -faceW / 2 + .9); const s0 = at(.9, 0), r2 = nearestRoad(s0.x, s0.z); if (r2) { const run = (r2[0] - s0.x) * nw[0] + (r2[1] - s0.z) * nw[1] - r2[2]; if (run > 1 && run < 40) drivewayG.push(ribbon([[s0.x, s0.z], [s0.x + nw[0] * run, s0.z + nw[1] * run]], 4.8, .05)); } }
@@ -715,6 +722,21 @@ function autoTick() { const A = S.auto, c = S.car, P2 = A.path; if (!A || A.done
 const post = !matchMedia("(pointer: coarse)").matches; let composer = null;
 if (post) { composer = new EffectComposer(R); composer.addPass(new RenderPass(scene, cam)); const ao = new GTAOPass(scene, cam, innerWidth, innerHeight); ao.blendIntensity = .9; const aoRender = ao.render.bind(ao); ao.render = (...a) => { CARDS.forEach(c => c.visible = false); aoRender(...a); CARDS.forEach(c => c.visible = true); }; composer.addPass(ao); composer.addPass(new OutputPass()); composer.addPass(new SMAAPass(innerWidth * R.getPixelRatio(), innerHeight * R.getPixelRatio())); }
 let last = performance.now();
+// car radio: the same synth stations as play.html, on while you drive. R changes station
+let radioCtx = null; const RADIO = { st: 1, step: 0, next: 0 };
+function radioTick() {
+  if (!radioCtx || !S.driving || !RADIO.st) return;
+  const St = STATIONS[RADIO.st], spb = 60 / St.bpm / 2, ctx = radioCtx; if (RADIO.next < ctx.currentTime) RADIO.next = ctx.currentTime + .05;
+  while (RADIO.next < ctx.currentTime + .2) {
+    const t = RADIO.next, st = RADIO.step++ % 8, note = (m, d, v, type = "sine") => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = type; o.frequency.value = 440 * 2 ** ((m - 69) / 12); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0001, t + d); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + d); };
+    if (St.beat[st]) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(40, t + .12); g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.001, t + .15); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .16); }
+    if (St.hat && st % 2) note(100, .03, .02, "square");
+    const prog = [0, 0, 5, 7][Math.floor(RADIO.step / 8) % 4];
+    if (st % 2 === 0) note(St.root + prog + (st === 4 ? 12 : 0), spb * 1.6, .09, "sawtooth");
+    if (St.pad && st === 0) [0, 4, 7].forEach(i => note(St.root + 24 + prog + i, spb * 8, .03, "triangle"));
+    RADIO.next += spb;
+  }
+}
 function frame(now) {
   const dt = Math.min((now - last) / 1000, .05) * (window.TS || 1); last = now; S.simT = (S.simT || 0) + dt; const k = c => S.keys.has(c);
   if (S.auto) autoTick(); const A = S.auto && !S.auto.done && S.driving ? S.auto : null;
@@ -734,7 +756,7 @@ function frame(now) {
     if (Math.hypot(q.x - S.p.x, q.z - S.p.y) > 1200) { recycle(c); continue; } c.g.position.set(q.x, inRoom ? -100 : Y(q.x, q.z, q.a), q.z); c.g.rotation.y = -q.a; drawCar(c);
     if (S.driving && Math.abs(S.car.v) > 12 && Math.hypot(q.x - S.p.x, q.z - S.p.y) < 3) { S.car.v *= -.3; c.v = 0; setTimeout(() => placeCar(c, c.l, c.d), 4000); P.stars = Math.max(P.stars, 1); P.starT = 20; toast("Crash! One star"); }
     if (!S.driving && !inRoom && Math.hypot(q.x - S.p.x, q.z - S.p.y) < 1.6) { P.hp -= 25; S.p.x -= Math.sin(q.a) * 2; S.p.y += Math.cos(q.a) * 2; toast("Hit by a car. Look both ways"); if (P.hp <= 0) { P.hp = 100; toast("Wasted"); } } }
-  for (const im of CARPARTS) im.instanceMatrix.needsUpdate = true; mixer?.update(dt);
+  for (const im of CARPARTS) im.instanceMatrix.needsUpdate = true; mixer?.update(dt); radioTick();
   hero.visible = !S.driving; hero.position.set(S.p.x, Y(S.p.x, S.p.y, S.a), S.p.y); hero.rotation.y = -S.a; hero.scale.setScalar(1);
   carG.position.set(S.car.p.x, Y(S.car.p.x, S.car.p.y, S.car.a), S.car.p.y); carG.rotation.y = -S.car.a;
   let back = inRoom ? 3.2 : S.driving ? 9 : 4.5; const up = inRoom ? 2 : S.driving ? 3.2 : 2.1; while (!inRoom && back > 1.2 && solid(S.p.x - Math.cos(S.a) * back, S.p.y - Math.sin(S.a) * back)) back -= .4; /* pull in rather than sit inside a building */
@@ -745,7 +767,7 @@ function frame(now) {
   for (const a of actors) { if (a.dead) continue; const dx = S.p.x - a.m.position.x, dz = S.p.y - a.m.position.z, d = Math.hypot(dx, dz);
     if (a.role === "drunk" || a.role === "robber") { a.m.rotation.y = -Math.atan2(dz, dx); if (d > 1.1 && d < 9) { a.m.position.x += dx / d * 1.6 * dt; a.m.position.z += dz / d * 1.6 * dt; } else if (d <= 1.1 && (a.cool -= dt) <= 0) { a.cool = 1.2; P.hp -= a.role === "robber" ? 12 : 6; if (P.hp <= 0) { P.hp = 100; P.cash = Math.floor(P.cash / 2); toast("Knocked out. Lost half your cash"); leave(); break; } } } }
   if (P.starT > 0 && (P.starT -= dt) <= 0) { P.stars = Math.max(0, P.stars - 1); if (P.stars) P.starT = 15; } if (toastT > 0 && (toastT -= dt) <= 0) document.getElementById("toast").style.display = "none";
-  document.getElementById("hud").textContent = `${others.size ? others.size + 1 + " online   " : ""}$${P.cash}   ${"★".repeat(P.stars)}   HP ${P.hp}\n` + (inRoom ? `Inside ${inRoom.name} (${KIND[inRoom.kind] || "Lobby"})` : `${street(S.p.x, S.p.y)}, ${AREA_NAME}`) + hint + `\n${S.driving ? Math.round(Math.abs(S.car.v) * 3.6) + " km/h" : "On foot"}\nW A S D, Shift run, mouse look, E car or door, F punch, G rob the till, T go anywhere` + (JOB?.line ? "\n" + JOB.line : "");
+  document.getElementById("hud").textContent = `${others.size ? others.size + 1 + " online   " : ""}$${P.cash}   ${"★".repeat(P.stars)}   HP ${P.hp}\n` + (inRoom ? `Inside ${inRoom.name} (${KIND[inRoom.kind] || "Lobby"})` : `${street(S.p.x, S.p.y)}, ${AREA_NAME}`) + hint + `\n${S.driving ? Math.round(Math.abs(S.car.v) * 3.6) + " km/h" : "On foot"}\nW A S D, Shift run, mouse look, E car or door, F punch, G rob the till, R radio, T go anywhere` + (JOB?.line ? "\n" + JOB.line : "");
   window.GS_CAMHOOK?.(cam); composer ? composer.render() : R.render(scene, cam); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -761,7 +783,7 @@ const toggle = () => {
 function travelMenu() { const m = document.getElementById("tmenu"); if (m) return m.remove(); const names = { corridor: "Highway 1 (the whole Lower Mainland)", ...Object.fromEntries(Object.keys(TOWNS).map(k => [k, AREA_NAMES[k]])), victoria: "Victoria" };
   document.body.insertAdjacentHTML("beforeend", `<div id="tmenu" style="position:fixed;inset:0;background:rgba(0,0,0,.8);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:24px;z-index:9;font:600 15px -apple-system,Helvetica">${Object.entries(names).map(([k, n]) => `<button data-go="${k}" style="padding:12px 18px;border-radius:24px;border:0;background:${k === AREA ? "#fff" : "#2c2c2e"};color:${k === AREA ? "#000" : "#fff"};font:inherit;cursor:pointer">${n}</button>`).join("")}</div>`);
   document.getElementById("tmenu").onclick = e => { const k = e.target.dataset?.go; if (k) location.search = "?area=" + k; else document.getElementById("tmenu").remove(); }; }
-addEventListener("keydown", e => { if (e.code === "KeyT" && !e.repeat) travelMenu(); if (e.code === "KeyE" && !e.repeat) toggle(); if (e.code === "KeyF" && !e.repeat) punch(); if (e.code === "KeyG" && !e.repeat) rob(); if (e.code === "Escape") location.href = "play.html"; if (e.code === "Tab" && !e.repeat) { const next = AREA === "victoria" ? "vancouver" : "victoria"; document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:26px;z-index:9">Flying to ${next === "victoria" ? "Victoria" : "Vancouver"}...</div>`); setTimeout(() => location.search = "?area=" + next, 600); } S.keys.add(e.code); });
+addEventListener("keydown", e => { if (e.code === "KeyT" && !e.repeat) travelMenu(); if (e.code === "KeyE" && !e.repeat) toggle(); if (e.code === "KeyF" && !e.repeat) punch(); if (e.code === "KeyG" && !e.repeat) rob(); if (e.code === "KeyR" && !e.repeat) { radioCtx ??= new AudioContext(); radioCtx.resume(); RADIO.st = (RADIO.st + 1) % STATIONS.length; toast(RADIO.st ? "Radio: " + STATIONS[RADIO.st].name : "Radio off"); } if (e.code === "Escape") location.href = "play.html"; if (e.code === "Tab" && !e.repeat) { const next = AREA === "victoria" ? "vancouver" : "victoria"; document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:26px;z-index:9">Flying to ${next === "victoria" ? "Victoria" : "Vancouver"}...</div>`); setTimeout(() => location.search = "?area=" + next, 600); } S.keys.add(e.code); });
 addEventListener("keyup", e => S.keys.delete(e.code));
 // the Mac app (WKWebView, no "Safari/" in its UA) sends raw deltas through GS_mouse instead
 const IN_MAC_APP = /Vancouver ViceApp/.test(navigator.userAgent);

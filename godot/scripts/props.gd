@@ -395,8 +395,10 @@ func _process(dt: float) -> void:
 		if i >= tn.size(): l.visible = false; continue
 		var t: Array = tn[i][1]; var spot: Vector2 = t[1]; var out: Vector2 = t[2]; var h: float = t[3]; var wl: float = t[4]
 		var letters: float = clampf(wl * 0.8 / (maxf(4.0, String(t[0]).length()) * 0.5), 1.0, 4.5)  # letter height that fits the wall
+		var low := h < 18.0  # a school or church: smaller letters just under the roof line
+		if low: letters = clampf(wl * 0.8 / (maxf(4.0, String(t[0]).length()) * 0.5), 0.5, 0.9)
 		l.text = String(t[0]).to_upper(); l.pixel_size = letters / 96.0
-		l.position = Vector3(spot.x, h - letters * 1.1 - 1.0, spot.y); l.rotation.y = atan2(out.x, out.y); l.visible = true
+		l.position = Vector3(spot.x, h - letters * 0.5 - 0.35 if low else h - letters * 1.1 - 1.0, spot.y); l.rotation.y = atan2(out.x, out.y); l.visible = true
 
 # --- air traffic: airliners on the way into YVR, floatplanes over the harbour, a news helicopter ----------
 # All built from primitives (no branding), flown on simple paths that follow the player like the gulls do.
