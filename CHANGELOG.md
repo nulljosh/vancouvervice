@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: aim from the car. Hold right-click or fire while you drive and the crosshair and your round count come up, and the camera stays where you point it instead of swinging back behind the car.
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
 Fix: when the game can't write a file (a full disk or blocked browser storage), changing towns or heroes still works, and the save buttons say the game was not saved.
