@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## Unreleased
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
 Fix: a damaged settings file no longer stops the game from loading. It starts with the default settings instead.
+Fix: a saved game or settings file with a value the game can't read no longer stops it. That value is skipped and the usual one is used.
 New: the old fort in Fort Langley looks like a fort inside its walls (browser game). The Big House is white with a hipped roof and a porch, the workshops are low timber buildings with doors on the yard, and the bastions stand above the palisade. They were drawn as ordinary suburban buildings, most of them 9 m tall.
 New: Brookswood's landmarks wear their names across the whole neighbourhood, not just around 40 Avenue: the schools, churches, firehall, playhouse, seniors' centre and George Preston rec centre each have a sign on the wall facing the street.
 New: story posters on the landing page. Six missions, from Genius Bar to Rainy Day, each with its own poster made from our story art.

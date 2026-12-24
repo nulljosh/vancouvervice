@@ -69,7 +69,7 @@ func _ready() -> void:
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE); HANDOFF = "user://qa_handoff.json"
 	if qa != "": seed(hash(" ".join(args)))  # QA plays one fixed world per command line (traffic, parked cars, people): a failure replays the same way
 	demo = "--demo" in args
-	settings.merge(read_json(CFG), true)
+	settings.merge(drop_wrong(read_json(CFG), settings), true)
 	var desktop: bool = not (OS.has_feature("web") or OS.has_feature("mobile"))
 	if desktop: fs_default(settings)
 	if desktop and qa == "": desktop_scale(get_tree().root)
@@ -283,7 +283,7 @@ func new_game() -> void:
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
 func continue_game() -> void:
-	var s := read_json(SAVE)
+	var s := read_save(SAVE)
 	if s.is_empty(): new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
@@ -404,11 +404,37 @@ static func read_json(path: String) -> Dictionary:
 	var js := JSON.new(); if js.parse(FileAccess.get_file_as_string(path)) != OK: return {}  # (parse_string prints an engine error, and those fail the web build)
 	return js.data if js.data is Dictionary else {}
 
+## A save or settings file from another version, or edited by hand, can hold a value of the wrong kind, which stops
+## the script that reads it. Drop those: every reader has a default for a missing one.
+static func drop_wrong(d: Dictionary, like: Dictionary) -> Dictionary:
+	var num := [TYPE_INT, TYPE_FLOAT]
+	for k in d.keys():
+		if like.has(k) and typeof(d[k]) != typeof(like[k]) and not (typeof(d[k]) in num and typeof(like[k]) in num): d.erase(k)
+	return d
+
+const SAVE_LIKE := {"area": "", "who": "", "played": 0.0, "time": 0.0, "street": "", "spots": {}, "cash": 0, "done": [], "areas": {},
+	"guns": {}, "weapon": "", "clock": 0.0, "rain": 0.0, "armour": 0.0, "garage": {}, "outfits": {}, "hair": {}}
+
+## A saved game, with anything that would stop the game taken out.
+static func read_save(path: String) -> Dictionary:
+	var s := drop_wrong(read_json(path), SAVE_LIKE)
+	if s.has("who") and not HEROES.has(s.who): s.erase("who")
+	if s.has("done"): s.done = s.done.filter(func(d): return d is String)
+	for h in s.get("spots", {}).keys():
+		var p = s.spots[h]
+		if not (HEROES.has(h) and p is Array and p.size() == 2 and p[0] is float and p[1] is float): s.spots.erase(h)
+	for h in s.get("areas", {}).keys(): if not s.areas[h] is String: s.areas.erase(h)
+	for g in s.get("guns", {}).keys(): if not s.guns[g] is float: s.guns.erase(g)
+	if s.has("garage"):
+		var car := drop_wrong(s.garage, {"kind": "", "paint": "", "engine_lvl": 0, "plate": 0})
+		if not (car.get("area") is String and car.get("x") is float and car.get("z") is float and car.get("h") is float): s.erase("garage")
+	return s
+
 func slot_path(i: int) -> String:
 	return "user://qa_save%s.json" % ("" if i == 0 else "_%d" % i) if qa != "" else "user://save%s.json" % ("" if i == 0 else "_%d" % i)
 
 func slot_info(i: int) -> Dictionary:
-	return read_json(slot_path(i))
+	return read_save(slot_path(i))
 
 func slot() -> int:
 	return int(Engine.get_meta("vv_slot")) if Engine.has_meta("vv_slot") else newest_slot()
@@ -455,7 +481,7 @@ func save_game() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
 func _save_summary() -> String:
-	var s := read_json(SAVE)
+	var s := read_save(SAVE)
 	if s.is_empty(): return ""
 	var name: String = "Dad" if s.get("who") == "Brian" else s.get("who", "Joshua")
 	var mins := int(s.get("played", 0.0) / 60.0)
@@ -476,7 +502,7 @@ func set_setting(k: String, v, store := true) -> void:
 				for qk in QUALITY[int(v)]: set_setting(qk, QUALITY[int(v)][qk], true)
 		"scale": _render_scale()
 		"aa":
-			var vp := get_viewport(); var a := int(v)
+			var vp := get_viewport(); var a := clampi(int(v), 0, 3)
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][a]
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if a == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		"fps": if qa == "": Engine.max_fps = int(v)  # (QA runs as fast as it can)
@@ -795,6 +821,11 @@ func _qa(dt: float) -> void:
 		var bad := slot_path(2); var safe := true
 		for txt in ["", "{\"who\": \"Bri", "null", "[1]"]:
 			FileAccess.open(bad, FileAccess.WRITE).store_string(txt); safe = safe and read_json(bad) == {} and slot_info(2).is_empty()
+		FileAccess.open(bad, FileAccess.WRITE).store_string(JSON.stringify({"who": "Nobody", "time": "noon", "cash": 70, "done": [1, "genius_bar"], "spots": {"Ben": [1]}, "areas": {"Ben": 4}, "guns": {"smg": null}, "garage": {"area": "downtown"}}))
+		var odd_save := slot_info(2)
+		check.call(odd_save == {"cash": 70.0, "done": ["genius_bar"], "spots": {}, "areas": {}, "guns": {}}, "a save with values of the wrong kind loads without them (%s)" % str(odd_save))
+		var odd_set := drop_wrong({"view": null, "sens": "fast", "shadows": 1.0, "fov": 80.0, "fs2": true}, settings)
+		check.call(odd_set == {"fov": 80.0, "fs2": true}, "settings of the wrong kind fall back to the defaults (%s)" % str(odd_set))
 		DirAccess.remove_absolute(bad)
 		check.call(safe and read_json(bad) == {} and read_json(SAVE).get("who", "") == "Brian", "a damaged or missing save or settings file reads as empty, a good one still loads")
 	if at.call(14.0):
@@ -1761,7 +1792,7 @@ func _pick_area() -> void:
 		handoff = read_json(HANDOFF); DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
 	elif ai >= 0 and ai + 1 < args.size(): area = args[ai + 1]
 	elif qa == "" and FileAccess.file_exists(SAVE):
-		area = read_json(SAVE).get("area", "downtown")
+		area = read_save(SAVE).get("area", "downtown")
 	if not areas.has(area): area = "downtown"
 	area = fit_area(area)  # downtown and the corridor run a phone browser out of WebGL memory
 
