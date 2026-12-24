@@ -4,7 +4,7 @@ name: iOS
 on:
   workflow_dispatch:
   push:
-    branches: ['**']  # branches only: tags build in release.yml
+    branches: ['**', '!tripwire/**', '!trippy-batch*']  # branches only: tags build in release.yml. Trippy's branches get theirs on main, a Mac each was too many
     paths: ['godot/**', '.github/workflows/ios.yml']
 concurrency:  # a newer push on the same branch supersedes; main always finishes
   group: ios-${{ github.ref }}
