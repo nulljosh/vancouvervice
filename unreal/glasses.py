@@ -1,4 +1,5 @@
-import bpy, math
+import bpy, math, os
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 bpy.ops.wm.read_factory_settings(use_empty=True)
 def mat(n, c):
     m = bpy.data.materials.new(n); m.diffuse_color = c; return m
@@ -32,5 +33,5 @@ for o in objs: o.select_set(True)
 bpy.context.view_layer.objects.active = objs[0]; bpy.ops.object.join()
 o = bpy.context.object; o.name = "SM_Glasses"
 bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-bpy.ops.export_scene.fbx(filepath="/Users/joshua/Documents/Code/vancouvervice/unreal/assets/glasses.fbx", use_selection=True)
+bpy.ops.export_scene.fbx(filepath=os.path.join(REPO, "unreal/assets/glasses.fbx"), use_selection=True)
 print("GLASSES OK", [m.name for m in o.data.materials])

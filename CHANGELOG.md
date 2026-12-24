@@ -3,6 +3,15 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
+Fix: a damaged settings file no longer stops the game from loading. It starts with the default settings instead.
+New: the old fort in Fort Langley looks like a fort inside its walls (browser game). The Big House is white with a hipped roof and a porch, the workshops are low timber buildings with doors on the yard, and the bastions stand above the palisade. They were drawn as ordinary suburban buildings, most of them 9 m tall.
+New: Brookswood's landmarks wear their names across the whole neighbourhood, not just around 40 Avenue: the schools, churches, firehall, playhouse, seniors' centre and George Preston rec centre each have a sign on the wall facing the street.
+New: story posters on the landing page. Six missions, from Genius Bar to Rainy Day, each with its own poster made from our story art.
+New: stores you walk into. Press E (CAR on a phone) in the doorway of the gun store, a clothes store, a barber, a cafe or the pawn shop and you're in its own room, with someone behind the counter. The barber gives you a mohawk, an afro, a bowl cut or a top knot, and it's kept in your save. The cafe's coffee and sandwiches top up health and stamina. The pawn shop buys your spare guns. B, F and P on the map.
+New: the car radio plays on the real-streets map (city.html) too, with the same four stations as the main game. Drive and press R to change station, or turn it off.
+New, in the browser game: the Mac mini heist opens on a short scene. Joshua walks in through the sliding doors, then you see the Macs and the staff; any key skips it. What he takes goes in a duffel bag on his shoulder, and the staff grab at the bag and slow him down on the way out.
+
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 
 New: every gun looks like itself. The SMG, shotgun, rifle, sniper and launcher each have their own model in your hand, with a flash at the barrel and a magazine that comes out when you reload.
@@ -14,8 +23,6 @@ New: headlights. From dusk, or under a dark rain sky, the car you drive lights t
 New: a hard crash knocks the bumper off, then the bonnet; they tumble and lie in the road. Every shot throws a spent brass case.
 
 New: GPS to another town. Press T on the big map to pick a town, nearest first. The line leads to the edge of the map, and the route carries on through every town until you arrive, all the way to Brookswood or Chilliwack.
-
-Fix: you can't drive on water. The shore stops a car the way it already stopped a boat; bridges are open as before.
 
 ## 5.0.0: The story
 Fifteen story missions for Joshua, Brian and Ben, from the Genius Bar to Rainy Day, where Dad drives and you ride shotgun. This release also carries everything built for 4.0: the gun store, armour, the respray and upgrades, gas stations and corner stores to rob, clothes and safehouses.

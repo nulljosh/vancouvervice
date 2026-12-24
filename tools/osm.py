@@ -1,6 +1,6 @@
 """Export OSM buildings, roads, parks, POIs and coastal water in local metres.
 
-Run: python3 tools/osm.py --area downtown|kits|victoria|langley|harrison|brookswood|fortlangley|walnutgrove|surrey|cloverdale|whiterock|metrotown|newwest|steveston|lonsdale|ambleside|portmoody|ladner|mapleridge|abbotsford|mission|chilliwack. +x east, +y south.
+Run: python3 tools/osm.py --area downtown|kits|hastings|eastvan|kerrisdale|pointgrey|victoria|langley|harrison|brookswood|fortlangley|walnutgrove|surrey|cloverdale|whiterock|metrotown|newwest|steveston|lonsdale|ambleside|portmoody|ladner|mapleridge|abbotsford|mission|chilliwack. +x east, +y south.
 Downtown also writes vancouver.json for the existing city page.
 """
 import argparse, json, math, urllib.request, urllib.parse, pathlib
@@ -10,6 +10,11 @@ WIDTH = {"motorway": 18, "trunk": 16, "primary": 14, "secondary": 12, "tertiary"
 AREAS = {
     "downtown": ((49.2833, -123.1187), (49.2550, -123.1650, 49.3150, -123.0750)),  # downtown, Stanley Park, the West End, Fairview, Mount Pleasant and Strathcona to Commercial Drive
     "kits": ((49.2690, -123.1575), (49.2620, -123.1750, 49.2760, -123.1400)),
+    # the rest of the City of Vancouver, edge to edge with downtown (tests/osm.py checks there is no gap)
+    "hastings": ((49.2810, -123.0450), (49.2550, -123.0750, 49.2950, -123.0230)),  # Hastings-Sunrise, the PNE and Renfrew, Commercial Drive to Boundary Road
+    "eastvan": ((49.2260, -123.0660), (49.1980, -123.1050, 49.2550, -123.0230)),  # Victoria-Fraserview, Sunset, Killarney and Joyce, Main Street to Boundary Road
+    "kerrisdale": ((49.2340, -123.1560), (49.1980, -123.2250, 49.2550, -123.1050)),  # Kerrisdale, Dunbar, Oakridge and Marpole, down to the Fraser
+    "pointgrey": ((49.2640, -123.2100), (49.2350, -123.2650, 49.2830, -123.1650)),  # West Point Grey, Pacific Spirit Park and UBC
     "victoria": ((48.4250, -123.3650), (48.4150, -123.3800, 48.4350, -123.3500)),
     "langley": ((49.1044, -122.6604), (49.0950, -122.6750, 49.1120, -122.6450)),
     "harrison": ((49.2972, -121.7850), (49.2935, -121.7990, 49.3085, -121.7690)),

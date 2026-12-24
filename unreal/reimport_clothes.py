@@ -3,7 +3,7 @@
 import unreal
 unreal.SystemLibrary.execute_console_command(None, "Interchange.FeatureFlags.Import.FBX 0")
 skel = unreal.load_asset("/Game/VancouverVice/Joshua/Polo/SKM_Polo").skeleton
-A = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/"
+A = REPO + "/unreal/assets/"  # REPO comes from qa.py
 tasks = []
 for fbx, dest, name in (("polo.fbx", "/Game/VancouverVice/Joshua/Polo", "SKM_Polo"), ("pants.fbx", "/Game/VancouverVice/Joshua/Pants", "SKM_Pants"),
                         ("hoodie.fbx", "/Game/VancouverVice/Joshua/Hoodie", "SKM_Hoodie")):

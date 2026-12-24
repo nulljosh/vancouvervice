@@ -132,6 +132,35 @@ func wear(scene: PackedScene, anims: Dictionary) -> void:
 func set_hat(col: String) -> void:
 	for h in model.find_children("Hat", "", true, false): h.get_parent().queue_free(); h.name = "Old"
 	if col != "": _hat(Color(col))
+	for h in model.find_children("Haircut", "", true, false): h.visible = col == ""  # a cap hides the cut
+
+## Haircuts from the barber (shops.gd, main.hair), built over his own hair from a few parts: [shape, size, position, colour],
+## in metres from the middle of the hairline, +y up and +z the way he faces. A ball or dome's size is (radius, height, 0).
+const HAIR := {
+	"mohawk": [["fin", Vector3(0.03, 0.09, 0.05), Vector3(0, 0.07, 0.09), "#ff4fa3"], ["fin", Vector3(0.03, 0.11, 0.05), Vector3(0, 0.1, 0.05), "#ff4fa3"], ["fin", Vector3(0.03, 0.12, 0.05), Vector3(0, 0.115, 0.01), "#ff4fa3"],
+		["fin", Vector3(0.03, 0.12, 0.05), Vector3(0, 0.11, -0.03), "#ff4fa3"], ["fin", Vector3(0.03, 0.11, 0.05), Vector3(0, 0.09, -0.07), "#ff4fa3"], ["fin", Vector3(0.03, 0.1, 0.05), Vector3(0, 0.05, -0.105), "#ff4fa3"]],
+	"afro": [["ball", Vector3(0.155, 0.3, 0), Vector3(0, 0.08, -0.025), "#2a1a12"]],
+	"bowl": [["dome", Vector3(0.128, 0.135, 0), Vector3(0, -0.01, -0.005), "#1b1512"]],
+	"knot": [["ball", Vector3(0.045, 0.08, 0), Vector3(0, 0.14, -0.03), "#8a4b2a"], ["fin", Vector3(0.05, 0.02, 0.05), Vector3(0, 0.1, -0.03), "#1b1c1f"]],
+}
+
+## Give him this cut; "" is his own hair.
+func set_hair(style: String) -> void:
+	for h in model.find_children("Haircut", "", true, false): h.get_parent().queue_free(); h.name = "Old"
+	var f := _head_fit()
+	if not HAIR.has(style) or f.is_empty(): return
+	var cut := Node3D.new(); cut.name = "Haircut"
+	for part in HAIR[style]:
+		var size: Vector3 = part[1]; var mi := MeshInstance3D.new(); var mat := StandardMaterial3D.new(); mat.albedo_color = Color(str(part[3])); mat.roughness = 0.9
+		if part[0] == "fin":
+			var bm := BoxMesh.new(); bm.size = size; bm.material = mat; mi.mesh = bm
+		else:
+			var sm := SphereMesh.new(); sm.radius = size.x; sm.height = size.y; sm.is_hemisphere = part[0] == "dome"; sm.radial_segments = 24; sm.rings = 12; sm.material = mat; mi.mesh = sm
+		mi.position = part[2]; cut.add_child(mi)
+	var at := BoneAttachment3D.new(); at.bone_idx = f[0]; skel.add_child(at); at.add_child(cut)
+	var hb: Transform3D = f[1]; var top: float = f[2]; var front: Vector3 = f[3]; var fit: float = map.get("hat_fit", 1.2)
+	cut.transform = hb.affine_inverse() * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * fit), Vector3(hb.origin.x, top - 0.088, lerpf(hb.origin.z, front.z, 0.5)))
+	cut.visible = model.find_children("Hat", "", true, false).is_empty()
 
 ## The gun in his right hand. Each weapon is its own model, built from a few parts on the hand bone: [shape, size, y, z,
 ## colour], in metres, +y out of the barrel and +z up. A "mag" part drops out while he reloads. "box" size is (width,
@@ -198,21 +227,28 @@ func mag_in(yes: bool) -> void:
 	var m: Node3D = gun.get_node_or_null("Mag") if gun else null
 	if m and m.visible != yes: m.visible = yes
 
-## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
-## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
-func _hat(col: Color) -> void:
-	if not skel: return
+## Where things sit on his head: [head bone, its transform, top of the head (y), front of the head], in model space.
+## Empty with no head bone.
+func _head_fit() -> Array:
+	if not skel: return []
 	var head := -1
 	for i in skel.get_bone_count():
 		if skel.get_bone_name(i).to_lower() == "head": head = i
-	if head < 0: return
+	if head < 0: return []
 	# Skinned mesh bounds live in bind space, so measure the skull from the rig's own markers instead.
 	var inv := model.global_transform.affine_inverse(); var to_model := inv * skel.global_transform
 	var hb: Transform3D = to_model * skel.get_bone_global_pose(head)   # head bone, model space
 	var tip_i := skel.find_bone("head_end"); var front_i := skel.find_bone("headfront")
 	var tip: Vector3 = (to_model * skel.get_bone_global_pose(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
 	var front: Vector3 = (to_model * skel.get_bone_global_pose(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
-	var top := tip.y
+	return [head, hb, tip.y, front]
+
+## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
+## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
+func _hat(col: Color) -> void:
+	var f := _head_fit()
+	if f.is_empty(): return
+	var head: int = f[0]; var hb: Transform3D = f[1]; var top: float = f[2]; var front: Vector3 = f[3]
 	# The cap itself is modelled in Blender (tools/snapback.py): six panels, eyelets, button, flat brim, snap strap.
 	var hat: Node3D = (load("res://assets/snapback.glb") as PackedScene).instantiate(); hat.name = "Hat"
 	for mi in hat.find_children("*", "MeshInstance3D", true, false):

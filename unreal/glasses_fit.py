@@ -1,10 +1,11 @@
-import bpy, math, json, mathutils
+import bpy, math, json, mathutils, os
 
-FACE_FBX = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/joshua_face.fbx"
-OUT_FBX = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/glasses_fit.fbx"
-OUT_JSON = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/glasses_fit.json"
-OUT_FRONT_PNG = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/glasses_fit_front.png"
-OUT_34_PNG = "/Users/joshua/Documents/Code/vancouvervice/unreal/assets/glasses_fit_34.png"
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+FACE_FBX = os.path.join(REPO, "unreal/assets/joshua_face.fbx")
+OUT_FBX = os.path.join(REPO, "unreal/assets/glasses_fit.fbx")
+OUT_JSON = os.path.join(REPO, "unreal/assets/glasses_fit.json")
+OUT_FRONT_PNG = os.path.join(REPO, "unreal/assets/glasses_fit_front.png")
+OUT_34_PNG = os.path.join(REPO, "unreal/assets/glasses_fit_34.png")
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.fbx(filepath=FACE_FBX)

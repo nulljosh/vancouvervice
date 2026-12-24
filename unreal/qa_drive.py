@@ -15,7 +15,7 @@ walker = pc.get_controlled_pawn()
 MISSIONS = unreal.GameplayStatics.get_actor_of_class(world, unreal.load_asset("/Game/VancouverVice/BP_Missions").generated_class())
 T0 = MISSIONS.get_editor_property("Targets")[0]
 walker.set_actor_location(unreal.Vector(T0.x, T0.y, walker.get_actor_location().z + 50), False, True)  # finish mission one on the spot
-DRIVE = {"t": 0.0, "stage": "mission1", "start": None, "tap": 0.0}
+DRIVE = {"t": 0.0, "stage": "mission1", "start": None, "tap": 0.0, "busted0": MISSIONS.get_editor_property("Busted")}
 QA_RESULT = "RUNNING"
 
 def press(action, value=1.0):
@@ -62,7 +62,7 @@ def _step(dt):
         else:
             _tap_every(EnterCar, 0.5)
     elif DRIVE["stage"] == "busted":  # stand still on foot: the cop should catch up and bust the player
-        busted = MISSIONS.get_editor_property("Busted") > 0
+        busted = MISSIONS.get_editor_property("Busted") > DRIVE["busted0"]  # a bust from before this test does not count
         if busted or DRIVE["t"] > 30:
             ok = DRIVE["dist"] > 5 and DRIVE["out"] and DRIVE["wanted"] and busted
             return _finish(f"{'PASS' if ok else 'FAIL'} drove {DRIVE['dist']:.1f} m in 6 s at {DRIVE['frames'] / 6:.0f} fps, got back out: {DRIVE['out']}, wanted: {DRIVE['wanted']}, busted after {DRIVE['t']:.0f} s: {busted}")

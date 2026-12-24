@@ -15,8 +15,7 @@ const CAR_TURN := -PI / 2     # the sedan's nose points down -X
 const BODIES := {"taxi": ["res://assets/cars/taxi.glb", 4.6, -PI / 2], "van": ["res://assets/cars/van.glb", 5.6, -PI / 2]}
 const MAX_PEDS := 32
 const MAX_CARS := 14
-const SPAWN_PEDS := 3  # new walkers per 1 s spawn tick: a full refill in one frame is the 100 to 360 ms hitch on the 2017 iMac
-const SPAWN_CARS := 2  # new cars per spawn tick, for the same reason
+const SPAWNS_PER_TICK := 3  # new walkers and new cars per _populate tick: a refill spreads over a few seconds, not one frame hitch
 
 var main: Node
 var city: Node
@@ -133,6 +132,7 @@ func street_dir(p: Vector2) -> Vector2:
 func _populate(dt: float) -> void:
 	spawn_t -= dt
 	if spawn_t > 0.0: return
+	if main.shops and main.shops.inside != "": return  # in a store's room, high over its door: the street below keeps its people and cars
 	spawn_t = 1.0
 	var me := here()
 	for p in peds.duplicate():
@@ -154,22 +154,21 @@ func _populate(dt: float) -> void:
 	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
 	var made := 0
 	for q in near:
-		if peds.size() >= MAX_PEDS or made >= SPAWN_PEDS or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
+		if peds.size() >= MAX_PEDS or made >= SPAWNS_PER_TICK or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
 		if q.distance_to(me) < 15.0: continue
 		var s: Vector2 = preload("res://scripts/player.gd").curb(city, q)
 		if s != q: add_ped(s); made += 1
 	var far: Array = city.road_points_near(me, 120.0); far.shuffle()
 	made = 0
 	for q in far:
-		if cars.size() >= MAX_CARS or made >= SPAWN_CARS: break
+		if cars.size() >= MAX_CARS or made >= SPAWNS_PER_TICK: break
 		if q.distance_to(me) < 8.0: continue
 		var ok := true
 		for c in cars: if Vector2(c.global_position.x, c.global_position.z).distance_to(q) < 12.0: ok = false
 		if ok:
 			var roll := randf(); var kind := "taxi" if roll < 0.1 else ("van" if roll < 0.24 else "sedan")
-			var pc := add_car(q, street_dir(q), kind)
+			var pc := add_car(q, street_dir(q), kind); made += 1
 			if kind == "sedan": paint(pc, Color(traffic.PAINT[randi() % traffic.PAINT.size()]))
-			made += 1
 
 func paint(n: Node3D, col: Color) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
@@ -213,6 +212,14 @@ func _kit(n: Node3D) -> void:
 		var um := StandardMaterial3D.new(); um.albedo_color = Color("#f2efe8"); cup.material = um
 		var ci := MeshInstance3D.new(); ci.mesh = cup; ci.position = Vector3(-0.24, 1.0, 0.16); n.add_child(ci)
 
+## Gives a walker model Joshua's clips (one shared copy).
+func _clips(ap: AnimationPlayer) -> void:
+	if _lib == null:
+		var donor := (load(ANIMS) as PackedScene).instantiate()
+		_lib = (donor.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library("").duplicate(true); donor.free()
+	if ap.has_animation_library(""): ap.remove_animation_library("")
+	ap.add_animation_library("", _lib)
+
 const CREW := [1, 2, 3]  # Pierce's people (thieves, runners): the hoodie, the bomber, the suit. Never the hi-vis worker, the grandma or the teen
 func add_ped(at: Vector2, role := "") -> Dictionary:
 	var pick: int = CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size()
@@ -222,12 +229,7 @@ func add_ped(at: Vector2, role := "") -> Dictionary:
 	var ap: AnimationPlayer = null
 	var f := n.find_children("*", "AnimationPlayer", true, false)
 	if f.size():
-		ap = f[0]
-		if _lib == null:
-			var donor := (load(ANIMS) as PackedScene).instantiate()
-			_lib = (donor.find_children("*", "AnimationPlayer", true, false)[0] as AnimationPlayer).get_animation_library("").duplicate(true); donor.free()
-		if ap.has_animation_library(""): ap.remove_animation_library("")
-		ap.add_animation_library("", _lib)
+		ap = f[0]; _clips(ap)
 		if ap.has_animation("Casual_Walk"): ap.get_animation("Casual_Walk").loop_mode = Animation.LOOP_LINEAR; ap.play("Casual_Walk"); ap.seek(randf() * 1.0, true)
 	_dress(n, randf(), PED_TOP.get(PEDS[pick].get_file().get_basename(), ""))  # (the shader also drops the metallic the export leaves on)
 	_kit(n)
@@ -381,7 +383,10 @@ func _walk(dt: float) -> void:
 				p.speed = 1.2 + randf() * 0.4
 				if p.anim and p.anim.has_animation("Casual_Walk"): p.anim.play("Casual_Walk")
 		if not car and not entering: _bump(p, n)
-		if p.get("bump_t", 0.0) > 0.0: p.bump_t -= dt; continue
+		if p.get("bump_t", 0.0) > 0.0:
+			p.bump_t -= dt
+			if p.bump_t <= 0.0 and p.anim and p.anim.current_animation == "Right_Jab_from_Guard" and p.anim.has_animation("Casual_Walk"): p.anim.play("Casual_Walk")  # the jab's done: back to walking
+			continue
 		if p.speed <= 0.0: continue
 		var cur := Vector2(n.global_position.x, n.global_position.z)
 		var nxt: Vector2 = cur + p.dir * p.speed * dt
@@ -414,7 +419,9 @@ func _run_off(p: Dictionary, n: Node3D, dt: float) -> void:
 const BUMP_R := 0.7
 var bumps := 0
 func _bump(p: Dictionary, n: Node3D) -> void:
-	var h := hero(); var d: Vector3 = n.global_position - h.global_position; d.y = 0.0
+	var h := hero(); var d: Vector3 = n.global_position - h.global_position
+	if absf(d.y) > 50.0: return  # he's in a store's room (shops.gd), they're on the street under it
+	d.y = 0.0
 	var l := d.length()
 	if l >= BUMP_R or l < 0.001: return
 	var sep := d / l; var hv := Vector2(h.velocity.x, h.velocity.z).length()
@@ -429,6 +436,8 @@ func _bump(p: Dictionary, n: Node3D) -> void:
 	if p.get("bump_t", 0.0) <= 0.0:
 		bumps += 1; p["bump_t"] = 1.2 if hv > 4.5 else 0.6
 		n.rotation.y = atan2(-sep.x, -sep.z)  # turn round to see who did that
+		if p.anim and p.anim.has_animation("Right_Jab_from_Guard") and p.get("react_t", 0.0) <= 0.0:  # then a jab from Joshua's guard (not while fleeing or filming)
+			p.anim.get_animation("Right_Jab_from_Guard").loop_mode = Animation.LOOP_NONE; p.anim.play("Right_Jab_from_Guard")
 		if hv > 4.5: create_tween().tween_property(n, "rotation:x", -0.25, 0.12); get_tree().create_timer(0.5).timeout.connect(func(): if is_instance_valid(n) and not p.dead: n.rotation.x = 0.0)
 
 func kill(p: Dictionary, from: Vector3, fling := Vector3.ZERO) -> void:
@@ -897,8 +906,8 @@ func _drive(dt: float) -> void:
 		if sp > 24.0 and _eject(sp, bumper): return
 		car_v = -car_v * 0.25; nxt = cur
 		if absf(car_v) > 2.0: crime(0)
-	# the shore is a wall for cars, bridges aside; one that's already in the water (an old save) can still drive out
-	if not boat and city.open_water(nxt + fwd * signf(car_v) * 2.3) and not city.open_water(cur): car_v = -car_v * 0.25; nxt = cur
+	elif city.open_water(nxt + fwd * signf(car_v) * 2.3) and not city.open_water(cur):  # the shore stops a car too; one already out there can still drive back
+		car_v = -car_v * 0.25; nxt = cur
 	car.global_position = Vector3(nxt.x, 0.0, nxt.y); car.rotation.y = car_h
 	for p in peds:  # run them over
 		if not p.dead and absf(car_v) > 4.0 and p.node.global_position.distance_to(car.global_position) < 2.2:
