@@ -525,6 +525,10 @@ func settings(back: Callable, first := "GRAPHICS") -> void:
 	set_meta("back", back)
 
 const SETTINGS_TABS := ["GRAPHICS", "CONTROLS", "SOUND", "GAME", "SAVES"]
+const KEY_ROWS := [["Move", "W A S D"], ["Sprint", "Shift"], ["Aim", "Q or right-click"], ["Shoot", "Click or F"], ["Guns", "1 to 6, X"], ["Car", "E"], ["Radio", ", and ."], ["Switch hero", "Tab"], ["Look back", "C"], ["Pause", "Esc"], ["Map", "M"], ["Map: move", "Drag or arrows"], ["Map: zoom", "Scroll, pinch, + and -"], ["Map: waypoint", "Click"]]
+const TOUCH_ROWS := [["Walk", "Left stick"], ["Look", "Drag on the right"], ["Shoot", "FIRE"], ["Aim", "AIM"], ["Jump", "JUMP"], ["Sprint", "Hold RUN"], ["Car", "CAR"], ["Switch hero", "SWAP"], ["Pause", "II"], ["Map", "MAP, then CLOSE"], ["Map: move", "Drag"], ["Map: waypoint", "Tap"]]  # phones and tablets: the touch.gd buttons
+## The CONTROLS page lists the bindings the player actually has: touch buttons on a touch device, keys otherwise.
+func controls_rows() -> Array: return TOUCH_ROWS if main.touch != null else KEY_ROWS
 var settings_grid: GridContainer
 var tut_card: PanelContainer
 func was_playing() -> bool:
@@ -581,7 +585,7 @@ func settings_tab(tab: String) -> void:
 			toggle.call("Invert look", "inv")
 			slider.call("Camera distance", "cam", 2.0, 8.0, 0.1)
 			toggle.call("Aim assist", "assist")
-			for row in [["Move", "W A S D"], ["Sprint", "Shift"], ["Aim", "Q or right-click"], ["Shoot", "Click or F"], ["Guns", "1 to 6, X"], ["Car", "E"], ["Radio", ", and ."], ["Switch hero", "Tab"], ["Look back", "C"], ["Pause", "Esc"], ["Map", "M"], ["Map: move", "Drag or arrows"], ["Map: zoom", "Scroll, pinch, + and -"], ["Map: waypoint", "Click"]]:
+			for row in controls_rows():
 				g.add_child(_label(row[0], 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT)); g.add_child(_label(row[1], 18, Color("#9aa3ad"), HORIZONTAL_ALIGNMENT_LEFT))
 		"SOUND":
 			slider.call("Master volume", "master", 0.0, 1.0, 0.05)
