@@ -1,6 +1,6 @@
 """Export OSM buildings, roads, parks, POIs and coastal water in local metres.
 
-Run: python3 tools/osm.py --area downtown|kits|hastings|eastvan|kerrisdale|pointgrey|northburnaby|southburnaby|richmond|eastrichmond|victoria|langley|harrison|brookswood|fortlangley|walnutgrove|surrey|cloverdale|whiterock|metrotown|newwest|steveston|lonsdale|ambleside|portmoody|ladner|mapleridge|abbotsford|mission|chilliwack. +x east, +y south.
+Run: python3 tools/osm.py --area downtown|kits|hastings|eastvan|kerrisdale|pointgrey|northburnaby|southburnaby|richmond|eastrichmond|victoria|langley|harrison|brookswood|fortlangley|walnutgrove|surrey|cloverdale|whiterock|metrotown|newwest|steveston|lonsdale|ambleside|portmoody|coquitlam|portcoquitlam|ladner|mapleridge|abbotsford|mission|chilliwack. +x east, +y south.
 Downtown also writes vancouver.json for the existing city page.
 """
 import argparse, json, math, urllib.request, urllib.parse, pathlib
@@ -35,6 +35,8 @@ AREAS = {
     "lonsdale": ((49.3140, -123.0800), (49.3060, -123.0940, 49.3220, -123.0660)),  # Lonsdale Avenue above the Quay, North Vancouver
     "ambleside": ((49.3290, -123.1560), (49.3210, -123.1700, 49.3370, -123.1420)),  # Marine Drive at 14th Street, Ambleside, West Vancouver
     "portmoody": ((49.2790, -122.8450), (49.2710, -122.8590, 49.2870, -122.8310)),  # Murray Street at Rocky Point, Port Moody
+    "coquitlam": ((49.2780, -122.8000), (49.2700, -122.8140, 49.2860, -122.7860)),  # Coquitlam Centre and Lafarge Lake
+    "portcoquitlam": ((49.2620, -122.7810), (49.2540, -122.7950, 49.2700, -122.7670)),  # Shaughnessy Street, downtown Port Coquitlam
     "ladner": ((49.0890, -123.0820), (49.0810, -123.0960, 49.0970, -123.0680)),  # Delta Street, Ladner village, Delta
     "mapleridge": ((49.2190, -122.6010), (49.2110, -122.6150, 49.2270, -122.5870)),  # 224 Street, Maple Ridge town centre
     "abbotsford": ((49.0500, -122.3040), (49.0420, -122.3180, 49.0580, -122.2900)),  # Essendene Avenue, historic downtown Abbotsford
