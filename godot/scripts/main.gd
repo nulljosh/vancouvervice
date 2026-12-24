@@ -69,7 +69,7 @@ func _ready() -> void:
 	if i >= 0 and i + 1 < args.size(): qa = args[i + 1]; SAVE = "user://qa_save.json"; DirAccess.remove_absolute(SAVE); HANDOFF = "user://qa_handoff.json"
 	if qa != "": seed(hash(" ".join(args)))  # QA plays one fixed world per command line (traffic, parked cars, people): a failure replays the same way
 	demo = "--demo" in args
-	settings.merge(read_json(CFG), true)
+	settings.merge(drop_wrong(read_json(CFG), settings), true)
 	var desktop: bool = not (OS.has_feature("web") or OS.has_feature("mobile"))
 	if desktop: fs_default(settings)
 	if desktop and qa == "": desktop_scale(get_tree().root)
@@ -282,7 +282,7 @@ func new_game() -> void:
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
 
 func continue_game() -> void:
-	var s := read_json(SAVE)
+	var s := read_save(SAVE)
 	if s.is_empty(): new_game(); return
 	if tut >= 0: tut = -1; ui.tutorial([], 0, 0)  # a tutorial in progress doesn't follow you into a save
 	carry_guns = s.get("guns", {}); carry_weapon = s.get("weapon", "pistol")
@@ -403,11 +403,37 @@ static func read_json(path: String) -> Dictionary:
 	var js := JSON.new(); if js.parse(FileAccess.get_file_as_string(path)) != OK: return {}  # (parse_string prints an engine error, and those fail the web build)
 	return js.data if js.data is Dictionary else {}
 
+## A save or settings file from another version, or edited by hand, can hold a value of the wrong kind, which stops
+## the script that reads it. Drop those: every reader has a default for a missing one.
+static func drop_wrong(d: Dictionary, like: Dictionary) -> Dictionary:
+	var num := [TYPE_INT, TYPE_FLOAT]
+	for k in d.keys():
+		if like.has(k) and typeof(d[k]) != typeof(like[k]) and not (typeof(d[k]) in num and typeof(like[k]) in num): d.erase(k)
+	return d
+
+const SAVE_LIKE := {"area": "", "who": "", "played": 0.0, "time": 0.0, "street": "", "spots": {}, "cash": 0, "done": [], "areas": {},
+	"guns": {}, "weapon": "", "clock": 0.0, "rain": 0.0, "armour": 0.0, "garage": {}, "outfits": {}, "hair": {}}
+
+## A saved game, with anything that would stop the game taken out.
+static func read_save(path: String) -> Dictionary:
+	var s := drop_wrong(read_json(path), SAVE_LIKE)
+	if s.has("who") and not HEROES.has(s.who): s.erase("who")
+	if s.has("done"): s.done = s.done.filter(func(d): return d is String)
+	for h in s.get("spots", {}).keys():
+		var p = s.spots[h]
+		if not (HEROES.has(h) and p is Array and p.size() == 2 and p[0] is float and p[1] is float): s.spots.erase(h)
+	for h in s.get("areas", {}).keys(): if not s.areas[h] is String: s.areas.erase(h)
+	for g in s.get("guns", {}).keys(): if not s.guns[g] is float: s.guns.erase(g)
+	if s.has("garage"):
+		var car := drop_wrong(s.garage, {"kind": "", "paint": "", "engine_lvl": 0, "plate": 0})
+		if not (car.get("area") is String and car.get("x") is float and car.get("z") is float and car.get("h") is float): s.erase("garage")
+	return s
+
 func slot_path(i: int) -> String:
 	return "user://qa_save%s.json" % ("" if i == 0 else "_%d" % i) if qa != "" else "user://save%s.json" % ("" if i == 0 else "_%d" % i)
 
 func slot_info(i: int) -> Dictionary:
-	return read_json(slot_path(i))
+	return read_save(slot_path(i))
 
 func slot() -> int:
 	return int(Engine.get_meta("vv_slot")) if Engine.has_meta("vv_slot") else newest_slot()
@@ -454,7 +480,7 @@ func save_game() -> void:
 	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
 
 func _save_summary() -> String:
-	var s := read_json(SAVE)
+	var s := read_save(SAVE)
 	if s.is_empty(): return ""
 	var name: String = "Dad" if s.get("who") == "Brian" else s.get("who", "Joshua")
 	var mins := int(s.get("played", 0.0) / 60.0)
@@ -475,7 +501,7 @@ func set_setting(k: String, v, store := true) -> void:
 				for qk in QUALITY[int(v)]: set_setting(qk, QUALITY[int(v)][qk], true)
 		"scale": _render_scale()
 		"aa":
-			var vp := get_viewport(); var a := int(v)
+			var vp := get_viewport(); var a := clampi(int(v), 0, 3)
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][a]
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if a == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
 		"fps": if qa == "": Engine.max_fps = int(v)  # (QA runs as fast as it can)
@@ -540,8 +566,19 @@ const TUTORIAL := [
 	["THE MAP", "M opens the map: drag to move, scroll to zoom, click to set a waypoint."],
 	["STAY ALIVE", "Blue rings are guns, green rings are food. Tab switches hero, Esc pauses. Welcome to Vancouver."]]
 
+## The same six steps on a phone or tablet, naming touch.gd's stick and buttons instead of keys.
+const TUTORIAL_TOUCH := [
+	["WALK", "Push the left stick to walk, hold RUN to sprint. Running uses stamina, the yellow bar."],
+	["LOOK AND SHOOT", "Drag on the right to look. Tap AIM to raise your gun, FIRE to shoot."],
+	["GET A CAR", "Walk up to a car and tap CAR. Tap CAR again to get out."],
+	["DRIVE", "Push the stick up for gas, down to brake, left and right to steer. Hold RUN to go faster."],
+	["THE MAP", "Tap MAP to open it: drag to move, tap to set a waypoint, CLOSE to go back."],
+	["STAY ALIVE", "Blue rings are guns, green rings are food. SWAP switches hero, II pauses. Welcome to Vancouver."]]
+
+func tutorial_cards() -> Array: return TUTORIAL_TOUCH if touch else TUTORIAL
+
 func tutorial_start() -> void:
-	tut = 0; tut_t = 0.0; tut_from = player.global_position if player else Vector3.ZERO; ui.tutorial(TUTORIAL[0], 0, TUTORIAL.size())
+	tut = 0; tut_t = 0.0; tut_from = player.global_position if player else Vector3.ZERO; ui.tutorial(tutorial_cards()[0], 0, TUTORIAL.size())
 
 func tutorial_done() -> void:
 	tut = -1; ui.tutorial([], 0, 0); set_setting("tutorial_done", true)
@@ -559,7 +596,7 @@ func _tutorial(dt: float) -> void:
 	if ok or tut_t > 25.0:
 		tut += 1; tut_t = 0.0
 		if tut >= TUTORIAL.size(): tutorial_done(); return
-		ui.tutorial(TUTORIAL[tut], tut, TUTORIAL.size())
+		ui.tutorial(tutorial_cards()[tut], tut, TUTORIAL.size())
 
 # --- per frame -------------------------------------------------------------------
 
@@ -610,12 +647,12 @@ func _process(dt: float) -> void:
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
 		ui.money.text = ui.dollars(cash)
-		ui.ammo.text = "" if action.car else ("%s  RELOADING" % action.WEAPONS[action.weapon].name.to_upper() if action.reload_t > 0.0 else "%s  %d / %d" % [action.WEAPONS[action.weapon].name.to_upper(), action.ammo, action.mag()]); ui.set_health(health / 100.0); ui.set_armour(armour / 100.0)
+		ui.ammo.text = "" if action.car and not player.driveby else ("%s  RELOADING" % action.WEAPONS[action.weapon].name.to_upper() if action.reload_t > 0.0 else "%s  %d / %d" % [action.WEAPONS[action.weapon].name.to_upper(), action.ammo, action.mag()]); ui.set_health(health / 100.0); ui.set_armour(armour / 100.0)
 		if action.car: ui.set_car(action.D.hp(action.car) / 100.0, action.D.engine(action.car) / 100.0)
 		else: ui.set_stamina(player.stamina / 100.0, player.winded)
 		if ui.fps.visible: ui.fps.text = "%d FPS" % Engine.get_frames_per_second()
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "")  # controls live in Settings > Controls only
-		ui.cross.visible = player.aiming and not action.car
+		ui.cross.visible = player.driveby if action.car else player.aiming
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 		_edge(dt)
 	if qa != "" and not (demo and lapse_n > 0): (_demo(dt) if demo else _qa(dt))
@@ -695,6 +732,8 @@ func _qa(dt: float) -> void:
 		if not ok: set_meta("failed", true)
 	if touch and at.call(9.5):
 		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
+		check.call(tutorial_cards().size() == TUTORIAL.size() and "tap CAR" in str(tutorial_cards()[2][1]), "the tutorial names touch buttons, not keys")
+		check.call(ui.controls_rows().any(func(r): return r[1] == "FIRE"), "the controls page names touch buttons on a touch device")
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0):
 		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
@@ -738,6 +777,7 @@ func _qa(dt: float) -> void:
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
 		if area == "corridor": check.call(props.hw_lights > 500 and props.hw_signs.size() > 20, "Highway 1 has light standards (%d) and green signs to the towns (%d)" % [props.hw_lights, props.hw_signs.size()])
+		if area == "corridor": check.call(city.pm_towers == 2, "the Port Mann stands on two towers with stay cables (%d)" % city.pm_towers)
 		if area == "brookswood":
 			var signed: int = city.named.filter(func(n): return not city.blocked(n[1])).size(); var east: int = city.named.filter(func(n): return n[1].x > 1000.0).size()
 			check.call(signed >= 15 and east >= 5, "Brookswood's landmarks wear their names (%d signs clear of the walls, %d out by 208 Street)" % [signed, east])
@@ -794,6 +834,11 @@ func _qa(dt: float) -> void:
 		var bad := slot_path(2); var safe := true
 		for txt in ["", "{\"who\": \"Bri", "null", "[1]"]:
 			FileAccess.open(bad, FileAccess.WRITE).store_string(txt); safe = safe and read_json(bad) == {} and slot_info(2).is_empty()
+		FileAccess.open(bad, FileAccess.WRITE).store_string(JSON.stringify({"who": "Nobody", "time": "noon", "cash": 70, "done": [1, "genius_bar"], "spots": {"Ben": [1]}, "areas": {"Ben": 4}, "guns": {"smg": null}, "garage": {"area": "downtown"}}))
+		var odd_save := slot_info(2)
+		check.call(odd_save == {"cash": 70.0, "done": ["genius_bar"], "spots": {}, "areas": {}, "guns": {}}, "a save with values of the wrong kind loads without them (%s)" % str(odd_save))
+		var odd_set := drop_wrong({"view": null, "sens": "fast", "shadows": 1.0, "fov": 80.0, "fs2": true}, settings)
+		check.call(odd_set == {"fov": 80.0, "fs2": true}, "settings of the wrong kind fall back to the defaults (%s)" % str(odd_set))
 		DirAccess.remove_absolute(bad)
 		check.call(safe and read_json(bad) == {} and read_json(SAVE).get("who", "") == "Brian", "a damaged or missing save or settings file reads as empty, a good one still loads")
 	if at.call(14.0):
@@ -1489,6 +1534,18 @@ func _qa_damage(check: Callable) -> void:
 	player.yaw = a.rotation.y + 1.0; for k in 30: player._process(1.0 / 60.0)
 	var off: float = absf(angle_difference(player.yaw, a.rotation.y)); player.driving = was_driving; player.drive_car = null
 	check.call(smooth_ok and off < 0.6, "driving is smooth: hero, cars and cruisers are drawn between physics ticks, the camera moves per frame and swings in behind the car (%.2f rad off after 0.5 s)" % off)
+	# a drive-by: with the gun up the view holds its angle to the car, and a round from the seat hits the car ahead, not your own
+	var touch0: bool = Engine.has_meta("touch"); Engine.set_meta("touch", true)  # QA never captures the mouse; touch stands in for it
+	player.driving = true; player.drive_car = a; player.look_t = 2.0; player.aim_t = 2.0; player.yaw = a.rotation.y + 1.2
+	for k in 60: player._process(1.0 / 60.0)
+	var held: float = absf(angle_difference(player.yaw, a.rotation.y)); var up: bool = player.driveby and not player.aiming
+	A.car = a; var hp_b: float = D.hp(b); var hp_own: float = D.hp(a); var cam_at: Vector3 = player.cam.position
+	player.cam.global_position = a.global_position + Vector3(0, 2.6, 0); A.auto.aim = b.global_position + Vector3(0, 0.8, 0)
+	A.ammo = A.mag(); A.cool = 0.0; A.reload_t = 0.0; A.shoot()
+	check.call(up and held > 1.1 and D.hp(b) < hp_b and D.hp(a) == hp_own, "a drive-by: the view stays out the side (%.2f rad), and the round hits the other car (hp %.0f -> %.0f)" % [held, hp_b, D.hp(b)])
+	A.auto.erase("aim"); A.car = null; player.cam.position = cam_at; b.set_meta("hp", hp_b)
+	if not touch0: Engine.remove_meta("touch")
+	player.driving = was_driving; player.drive_car = null; player.aim_t = 0.0; player._process(0.0)
 	# 5. keep hurting it: smoke, fire, then it blows up and stays a wreck nobody can drive
 	D.hit(b, b.global_position + Vector3(0, 0.8, 0), Vector3.DOWN, 90.0)
 	var lit: bool = b in D.burning and b.has_meta("fire")
@@ -1814,7 +1871,7 @@ func _pick_area() -> void:
 		handoff = read_json(HANDOFF); DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
 	elif ai >= 0 and ai + 1 < args.size(): area = args[ai + 1]
 	elif qa == "" and FileAccess.file_exists(SAVE):
-		area = read_json(SAVE).get("area", "downtown")
+		area = read_save(SAVE).get("area", "downtown")
 	if not areas.has(area): area = "downtown"
 	area = fit_area(area)  # downtown and the corridor run a phone browser out of WebGL memory
 
