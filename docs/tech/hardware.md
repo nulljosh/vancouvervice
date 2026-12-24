@@ -26,7 +26,7 @@ The scripts have no drive path in them. `unreal/drive.sh` finds `UE_5.8/` and `U
 
 `export VV_DRIVE="/Volumes/<new drive>"`
 
-If the Mac already has an `unreal/.drive` file, change the path in it too. The file only covers the scripts that source `drive.sh`; `unreal/face_scan.py` and `tools/ue_region.sh` need the export. Then run `sh unreal/open.sh`, and update the `/Volumes/LaCie` paths in `docs/tech/unreal.md`.
+If the Mac already has an `unreal/.drive` file, change the path in it too. Every script reads that file when `VV_DRIVE` is not set. Then run `sh unreal/open.sh`, and update the `/Volumes/LaCie` paths in `docs/tech/unreal.md`.
 
 Once the project opens from the new drive, close the editor and run `sh unreal/commit.sh "message"`. It needs Git LFS (`brew install git-lfs`). It makes a git repo inside `Unreal/VancouverVice` on the drive and commits the project there, with the big files in Git LFS. Run it again after each working session.
 

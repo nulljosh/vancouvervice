@@ -9,8 +9,10 @@ from qa import run
 
 zip_path, name = sys.argv[1], sys.argv[2]
 frame = int(sys.argv[3]) if len(sys.argv) > 3 else 60
-if not os.environ.get("VV_DRIVE"): sys.exit("set VV_DRIVE to the drive holding Unreal/ (see unreal/drive.sh)")
-dest = os.path.join(os.environ["VV_DRIVE"], "Unreal", "Captures", name)
+drive, saved = os.environ.get("VV_DRIVE"), os.path.join(os.path.dirname(os.path.abspath(__file__)), ".drive")
+if not drive and os.path.isfile(saved): drive = open(saved).read().rstrip("\n")
+if not drive: sys.exit("set VV_DRIVE (or unreal/.drive) to the drive holding Unreal/ (see unreal/drive.sh)")
+dest = os.path.join(drive, "Unreal", "Captures", name)
 zipfile.ZipFile(zip_path).extractall(dest)
 take = next(r for r, _, f in os.walk(dest) if "take.json" in f)
 mov = next(os.path.join(take, f) for f in os.listdir(take) if f.endswith(".mov"))
