@@ -30,7 +30,8 @@ for a in AREAS:
     index[a] = {"origin": d.get("origin", [49.2833, -123.1187]), "scale": d.get("scale", 1.0),
                 "bounds": [min(xs), min(zs), max(xs), max(zs)], "name": NAMES[a]}
     shutil.copyfile(os.path.join(SRC, a + ".json"), os.path.join(DST, a + ".json"))
-shutil.copyfile(os.path.join(SRC, "kits.json"), os.path.join(DST, "kits.json"))  # joined to downtown at load, not a town of its own
+for a in ["kits"]:  # joined to downtown at load, not a town of its own: the same maps as JOINED in main.gd
+    shutil.copyfile(os.path.join(SRC, a + ".json"), os.path.join(DST, a + ".json"))
 json.dump(index, open(os.path.join(DST,"areas.json"), "w"), indent=1)
 json.dump(index, open(os.path.join(SRC, "areas.json"), "w"), indent=1)  # the browser build fetches its maps from the site
 print("godot/data:", ", ".join(f"{a} {index[a]['bounds'][2] - index[a]['bounds'][0]:.0f}x{index[a]['bounds'][3] - index[a]['bounds'][1]:.0f} m" for a in AREAS))

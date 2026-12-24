@@ -86,13 +86,17 @@ func _ready() -> void:
 	if OS.has_feature("web") and not FileAccess.file_exists("res://data/areas.json"): _web_areas = await _web_text("/data/areas.json")
 	_pick_area()
 	var text: String = await _map_text(area)
-	var more: String = await _map_text(JOINED[area].map) if area in JOINED else ""
+	var joins: Array = JOINED[area].maps if area in JOINED else []
+	var more := []
+	for j in joins: more.append(await _map_text(j.map))
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
 	var map_data: Dictionary = JSON.parse_string(text)
 	# the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
 	if area == "corridor": map_data.water.append([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]])
-	if more != "": _join(map_data, JSON.parse_string(more), JOINED[area])
+	var covered: Array = [JOINED[area].own] if area in JOINED else []
+	for n in joins.size():
+		if more[n] != "": _join(map_data, JSON.parse_string(more[n]), covered, joins[n].get("sea", [])); covered.append(joins[n].box)
 	city.build(map_data)
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
@@ -851,6 +855,13 @@ func _qa(dt: float) -> void:
 		if area == "downtown":  # west Kits comes from the kits map: Balaclava Street at 2nd, by road to the Burrard Bridge
 			var wk := Vector2(-3999.5, 1454.0); var wr: PackedVector2Array = map.astar.get_point_path(map.nearest(wk), map.nearest(Vector2(-1646, 1022)))
 			check.call(city.street(wk) == "Balaclava Street" and _inside(wk, area, 80.0) and wr.size() > 3 and wr[0].distance_to(wk) < 120.0, "all of Kitsilano is on the downtown map, joined by road (%s, %d points)" % [city.street(wk), wr.size()])
+		# two small maps joined to a 200 m square, one south of it, one west of that: how East Van and the rest will join
+		var jd := {"origin": [49.0, -123.0], "buildings": [], "parks": [], "pois": [], "water": [], "roads": [{"p": [[0.0, 90.0], [0.0, 110.0]]}]}
+		var south := {"origin": [49.0, -123.0], "roads": [{"p": [[0.0, 90.0], [0.0, 110.0]]}, {"p": [[0.1, 110.0], [0.0, 200.0]]}],
+			"pois": [[0.0, 50.0, "cafe", "in"], [0.0, 150.0, "cafe", "out"]], "water": [[[-10.0, 50.0], [10.0, 50.0], [10.0, 150.0], [-10.0, 150.0]]]}
+		var west := {"origin": [49.0, -123.0], "roads": [{"p": [[-50.0, 250.0], [-150.0, 250.0]]}, {"p": [[-150.0, 250.0], [-200.0, 250.0]]}]}
+		_join(jd, south, [[-100.0, -100.0, 100.0, 100.0]], []); _join(jd, west, [[-100.0, -100.0, 100.0, 100.0], [-100.0, 0.0, 100.0, 300.0]], [])
+		check.call(jd.roads.size() == 3 and jd.roads[1].p[0] == [0.0, 110.0] and jd.pois.size() == 1 and jd.water.size() == 1 and jd.water[0].all(func(q): return q[1] > 99.9), "maps join on any side, one after another: nothing twice, road ends meet, water cut at the seam (%d roads, %d shops, %d water)" % [jd.roads.size(), jd.pois.size(), jd.water.size()])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
 		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom
@@ -1814,22 +1825,29 @@ func _map_text(name: String) -> String:
 	return text
 
 ## Maps that load as part of a neighbour, one city with no handoff between them. Downtown's export stops at 123.165 W, halfway
-## through Kitsilano; the kits map has the rest, out to 123.175 W. In the host map's metres: `edge` is where the host's
-## export ends, `box` is the ground the joined map covers, `sea` is English Bay north of it, past both exports.
-const JOINED := {"downtown": {"map": "kits", "edge": -3362.1, "box": [-4088.3, 806.9, -2817.0, 2354.0],
-	"sea": [[-4088.3, -3504.1], [-3362.1, -3504.1], [-3362.1, 806.9], [-4088.3, 806.9]]}}
+## through Kitsilano; the kits map has the rest, out to 123.175 W. In the host map's metres: `own` is the box the host's
+## export covers, `maps` join it in order, on any side. Each one's `box` is the ground it covers, reaching a few hundred
+## metres into the maps before it so _inside() has no gap at the seam; `sea` (optional) is open water past every export
+## (here English Bay, north of Kitsilano). List a map only once its JSON is in site/data.
+const JOINED := {"downtown": {"own": [-3362.1, -3504.1, 3173.3, 3128.3], "maps": [
+	{"map": "kits", "box": [-4088.3, 806.9, -2817.0, 2354.0],
+		"sea": [[-4088.3, -3504.1], [-3362.1, -3504.1], [-3362.1, 806.9], [-4088.3, 806.9]]}]}}
 
-## Adds map e to map d, in d's metres: only what lies wholly west of j.edge (anything that crosses it is in d already).
-func _join(d: Dictionary, e: Dictionary, j: Dictionary) -> void:
-	var edge: float = j.edge
+func _covered(p: Vector2, boxes: Array, inset: float) -> bool:
+	for b in boxes: if _in_box(p, b, inset): return true
+	return false
+
+## Adds map e to map d, in d's metres: only what lies wholly outside the `covered` boxes (anything that crosses into one
+## is in d already).
+func _join(d: Dictionary, e: Dictionary, covered: Array, sea: Array) -> void:
 	var kx: float = cos(deg_to_rad(d.origin[0])) * 111320.0
 	var k: float = kx / (cos(deg_to_rad(e.origin[0])) * 111320.0)
 	var off := Vector2((e.origin[1] - d.origin[1]) * kx, (d.origin[0] - e.origin[0]) * 110540.0)
 	var ends := {}  # d's road points near the seam, by half-metre cell: the GPS only joins streets whose points match exactly
 	for r in d.roads:
 		for q in r.p:
-			if q[0] < edge + 50.0: ends[Vector2i(roundi(q[0] * 2.0), roundi(q[1] * 2.0))] = q
-	var east := func(q: Array) -> bool: return off.x + q[0] * k > edge
+			if not _covered(Vector2(q[0], q[1]), covered, 50.0): ends[Vector2i(roundi(q[0] * 2.0), roundi(q[1] * 2.0))] = q
+	var had := func(q: Array) -> bool: return _covered(Vector2(off.x + q[0] * k, off.y + q[1]), covered, 0.0)
 	var move := func(q: Array) -> Array:
 		var p := Vector2(off.x + q[0] * k, off.y + q[1])
 		for ox in [-1, 0, 1]:
@@ -1840,22 +1858,27 @@ func _join(d: Dictionary, e: Dictionary, j: Dictionary) -> void:
 	for layer in ["buildings", "roads", "parks"]:
 		for it in e.get(layer, []):
 			var ring: Array = it.p if it is Dictionary else it
-			if ring.any(east): continue
+			if ring.any(had): continue
 			ring = ring.map(move)
 			if it is Dictionary: it.p = ring; d[layer].append(it)
 			else: d[layer].append(ring)
 	for q in e.get("pois", []):
-		if not east.call(q): d.pois.append([off.x + q[0] * k, off.y + q[1], q[2], q[3]])
-	# water comes in strips right across the map, so it is cut at the edge instead
-	var west := PackedVector2Array([Vector2(-20000, -20000), Vector2(edge, -20000), Vector2(edge, 20000), Vector2(-20000, 20000)])
+		if not had.call(q): d.pois.append([off.x + q[0] * k, off.y + q[1], q[2], q[3]])
+	# water comes in strips right across the map, so the covered boxes are cut out of it instead
 	for src in e.get("water", []):
 		var poly := PackedVector2Array()
 		for q in src: poly.append(Vector2(off.x + q[0] * k, off.y + q[1]))
-		for cut in Geometry2D.intersect_polygons(poly, west):
+		var left := [poly]
+		for b in covered:
+			var box := PackedVector2Array([Vector2(b[0], b[1]), Vector2(b[2], b[1]), Vector2(b[2], b[3]), Vector2(b[0], b[3])])
+			var cut := []
+			for part in left: cut.append_array(Geometry2D.clip_polygons(part, box))
+			left = cut
+		for part in left:
 			var ring := []
-			for v in cut: ring.append([v.x, v.y])
+			for v in part: ring.append([v.x, v.y])
 			d.water.append(ring)
-	d.water.append(j.sea)
+	if not sea.is_empty(): d.water.append(sea)
 
 func _pick_area() -> void:
 	var af := "res://data/areas.json"
@@ -1907,7 +1930,7 @@ func from_latlon(ll: Vector2, name: String) -> Vector2:
 	var k := _proj(name); return Vector2((ll.y - k[1]) * k[2], -(ll.x - k[0]) * k[3])
 
 func _inside(p: Vector2, name: String, inset: float) -> bool:
-	return _in_box(p, areas[name].bounds, inset) or (name in JOINED and _in_box(p, JOINED[name].box, inset))
+	return _in_box(p, areas[name].bounds, inset) or (name in JOINED and JOINED[name].maps.any(func(j): return _in_box(p, j.box, inset)))
 
 func _in_box(p: Vector2, b: Array, inset: float) -> bool:
 	return p.x > b[0] + inset and p.x < b[2] - inset and p.y > b[1] + inset and p.y < b[3] - inset
