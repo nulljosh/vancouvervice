@@ -10,7 +10,7 @@ def run(src, timeout=int(os.environ.get("QA_TIMEOUT", 60))):  # long builds: QA_
     os.makedirs(D, exist_ok=True)
     out = os.path.join(D, "out.txt")
     if os.path.exists(out): os.remove(out)
-    open(os.path.join(D, "cmd.py"), "w").write(src)
+    open(os.path.join(D, "cmd.py"), "w").write(f"REPO = {os.path.dirname(HERE)!r}\n" + src)  # snippets have no __file__, so tell them where this checkout is
     end = time.time() + timeout
     while time.time() < end:
         if os.path.exists(out): time.sleep(0.2); return open(out).read()
