@@ -1,6 +1,6 @@
 """Export OSM buildings, roads, parks, POIs and coastal water in local metres.
 
-Run: python3 tools/osm.py --area downtown|kits|hastings|eastvan|kerrisdale|pointgrey|victoria|langley|harrison|brookswood|fortlangley|walnutgrove|surrey|cloverdale|whiterock|metrotown|newwest|steveston|lonsdale|ambleside|portmoody|ladner|mapleridge|abbotsford|mission|chilliwack. +x east, +y south.
+Run: python3 tools/osm.py --area downtown|kits|hastings|eastvan|kerrisdale|pointgrey|northburnaby|southburnaby|richmond|eastrichmond|victoria|langley|harrison|brookswood|fortlangley|walnutgrove|surrey|cloverdale|whiterock|metrotown|newwest|steveston|lonsdale|ambleside|portmoody|ladner|mapleridge|abbotsford|mission|chilliwack. +x east, +y south.
 Downtown also writes vancouver.json for the existing city page.
 """
 import argparse, json, math, urllib.request, urllib.parse, pathlib
@@ -15,7 +15,12 @@ AREAS = {
     "eastvan": ((49.2260, -123.0660), (49.1980, -123.1050, 49.2550, -123.0230)),  # Victoria-Fraserview, Sunset, Killarney and Joyce, Main Street to Boundary Road
     "kerrisdale": ((49.2340, -123.1560), (49.1980, -123.2250, 49.2550, -123.1050)),  # Kerrisdale, Dunbar, Oakridge and Marpole, down to the Fraser
     "pointgrey": ((49.2640, -123.2100), (49.2350, -123.2650, 49.2830, -123.1650)),  # West Point Grey, Pacific Spirit Park and UBC
-    "victoria": ((48.4250, -123.3650), (48.4150, -123.3800, 48.4350, -123.3500)),
+    # Burnaby and Richmond, edge to edge with the City of Vancouver (tests/osm.py checks this too)
+    "northburnaby": ((49.2665, -123.0010), (49.2450, -123.0230, 49.2970, -122.8920)),  # Brentwood, the Heights, Burnaby Mountain and Lougheed, Boundary Road to North Road
+    "southburnaby": ((49.2122, -122.9592), (49.1800, -123.0230, 49.2450, -122.8920)),  # Metrotown, Edmonds and Big Bend, down to the Fraser
+    "richmond": ((49.1700, -123.1370), (49.0970, -123.2250, 49.1980, -123.0700)),  # Richmond Centre, Steveston and the airport
+    "eastrichmond": ((49.1700, -123.0460), (49.0970, -123.0700, 49.1980, -122.9450)),  # the farms and Hamilton, east to Queensborough
+    "victoria": ((48.4250, -123.3650),(48.4150, -123.3800, 48.4350, -123.3500)),
     "langley": ((49.1044, -122.6604), (49.0950, -122.6750, 49.1120, -122.6450)),
     "harrison": ((49.2972, -121.7850), (49.2935, -121.7990, 49.3085, -121.7690)),
     "brookswood": ((49.0757, -122.6688), (49.0580, -122.6870, 49.0920, -122.6400)),  # 200 St and 40 Ave; all of Brookswood, 32 to 48 Ave, 196 to 208 St
