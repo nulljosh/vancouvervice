@@ -335,8 +335,8 @@ func home_save() -> bool:
 				main.garage = {"area": main.area, "kind": c.get_meta("kind", "sedan"), "paint": c.get_meta("paint", ""), "engine_lvl": int(c.get_meta("engine_lvl", 0)),
 					"plate": int(c.get_meta("plate", 0)), "x": c.global_position.x, "z": c.global_position.z, "h": c.rotation.y}
 				_garage_done = true; c.set_meta("keep", true)
-	main.health = 100.0; main.save_game(); saves += 1
-	action._say("SAVED", "Home. Health topped up." + (" Car in the garage." if not main.garage.is_empty() and main.garage.get("area") == main.area else ""))
+	main.health = 100.0; var ok: bool = main.save_game(); saves += 1
+	action._say("SAVED" if ok else "NOT SAVED", "Home. Health topped up." +(" Car in the garage." if not main.garage.is_empty() and main.garage.get("area") == main.area else ""))
 	main.mark("home_save")
 	return true
 

@@ -293,7 +293,7 @@ func continue_game() -> void:
 	clock = float(s.get("clock", 13.0)); rain_to = float(s.get("rain", 0.0)); rain = rain_to; _wx_t = 3.0; armour = float(s.get("armour", 0.0)); garage = s.get("garage", {}); outfits = s.get("outfits", {}); hair = s.get("hair", {})
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
-	hero_areas.clear(); for h in HEROES: hero_areas[h] = fit_area(s.get("areas", {}).get(h, s.get("area", "downtown")))
+	hero_areas.clear(); for h in HEROES: hero_areas[h] = saved_town(s, h)
 	if hero_areas.get(who, area) != area: _reload_to({"area": hero_areas[who], "resume": true}, false); return
 	_start()
 
@@ -407,6 +407,17 @@ static func read_json(path: String) -> Dictionary:
 	var js := JSON.new(); if js.parse(FileAccess.get_file_as_string(path)) != OK: return {}  # (parse_string prints an engine error, and those fail the web build)
 	return js.data if js.data is Dictionary else {}
 
+## Writes a user:// file. False when it can't (a full or locked disk, browser storage blocked): writing to the
+## missing file would stop the script halfway.
+static func write_file(path: String, text: String) -> bool:
+	var f := FileAccess.open(path, FileAccess.WRITE)
+	return f != null and f.store_string(text)
+
+## The town a save has this hero in. One this version doesn't have (renamed or removed) is downtown.
+func saved_town(s: Dictionary, h: String) -> String:
+	var a: String = s.get("areas", {}).get(h, s.get("area", "downtown"))
+	return fit_area(a if areas.is_empty() or areas.has(a) else "downtown")
+
 ## A save or settings file from another version, or edited by hand, can hold a value of the wrong kind, which stops
 ## the script that reads it. Drop those: every reader has a default for a missing one.
 static func drop_wrong(d: Dictionary, like: Dictionary) -> Dictionary:
@@ -461,7 +472,7 @@ func slot_text(i: int) -> String:
 
 ## Save into slot i from Settings > Saves.
 func save_to(i: int) -> void:
-	use_slot(i); save_game(); ui.say("Saved to slot %d" % (i + 1))
+	use_slot(i); ui.say("Saved to slot %d" % (i + 1) if save_game() else "Could not save")
 
 ## New game into a chosen slot (when all three are used), replacing what was there.
 func new_in(i: int) -> void:
@@ -474,14 +485,14 @@ func load_from(i: int) -> void:
 	if slot_info(i).is_empty(): return
 	use_slot(i); ui.clear(); continue_game()
 
-func save_game() -> void:
-	if not player: return
+func save_game() -> bool:
+	if not player: return false
 	spots[who] = Vector2(player.global_position.x, player.global_position.z)
 	if shops and shops.inside != "": spots[who] = shops.door  # a save made in a store puts him back at its door
 	var out := {"area": area, "who": who, "played": played, "time": Time.get_unix_time_from_system(), "street": city.street(spots[who]), "spots": {}, "cash": cash, "done": action.done, "areas": hero_areas,
 		"guns": action.owned, "weapon": action.weapon, "clock": clock, "rain": rain_to, "armour": armour, "garage": garage, "outfits": outfits, "hair": hair}
 	for h in spots: out.spots[h] = [spots[h].x, spots[h].y]
-	var f := FileAccess.open(SAVE, FileAccess.WRITE); f.store_string(JSON.stringify(out))
+	return write_file(SAVE, JSON.stringify(out))
 
 func _save_summary() -> String:
 	var s := read_save(SAVE)
@@ -519,7 +530,7 @@ func set_setting(k: String, v, store := true) -> void:
 		"master": audio.set_volume("Master", v)
 		"music": audio.set_volume("Music", v)
 		"sfx": audio.set_volume("SFX", v)
-	if store: FileAccess.open(CFG, FileAccess.WRITE).store_string(JSON.stringify(settings))
+	if store: write_file(CFG, JSON.stringify(settings))
 
 ## Render scale: the 3D view draws at a fraction of the window and FSR sharpens it back up. Auto aims for about 1440
 ## lines, so a 5K iMac draws at under half its native size (the HUD stays sharp at full size).
@@ -849,6 +860,12 @@ func _qa(dt: float) -> void:
 		check.call(odd_set == {"fov": 80.0, "fs2": true}, "settings of the wrong kind fall back to the defaults (%s)" % str(odd_set))
 		DirAccess.remove_absolute(bad)
 		check.call(safe and read_json(bad) == {} and read_json(SAVE).get("who", "") == "Brian", "a damaged or missing save or settings file reads as empty, a good one still loads")
+		var good_save := SAVE; var good_handoff := HANDOFF; var nowhere := "user://no_such_folder/file.json"
+		SAVE = nowhere; var saved := save_game(); SAVE = good_save
+		HANDOFF = nowhere; _stash_handoff({"area": "downtown", "cash": 5}); HANDOFF = good_handoff
+		check.call(not saved and Engine.get_meta("vv_handoff", {}) == {"area": "downtown", "cash": 5.0}, "a file that can't be written doesn't stop the game, and the next town still gets its handoff")
+		if Engine.has_meta("vv_handoff"): Engine.remove_meta("vv_handoff")
+		check.call(saved_town({"areas": {"Ben": "atlantis"}}, "Ben") == "downtown" and saved_town({"area": "lonsdale"}, "Ben") == "lonsdale", "a saved town this version doesn't have loads downtown")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
@@ -1904,8 +1921,10 @@ func _pick_area() -> void:
 	if not Engine.has_meta("vv_booted"):  # a fresh launch never resumes a stale handoff (a crash mid-reload)
 		Engine.set_meta("vv_booted", true); DirAccess.remove_absolute(HANDOFF)
 	if qa == "": use_slot(slot())
-	if FileAccess.file_exists(HANDOFF):
-		handoff = read_json(HANDOFF); DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
+	if Engine.has_meta("vv_handoff") or FileAccess.file_exists(HANDOFF):
+		handoff = Engine.get_meta("vv_handoff") if Engine.has_meta("vv_handoff") else read_json(HANDOFF)
+		if Engine.has_meta("vv_handoff"): Engine.remove_meta("vv_handoff")
+		DirAccess.remove_absolute(HANDOFF); area = handoff.get("area", "downtown")
 	elif ai >= 0 and ai + 1 < args.size(): area = args[ai + 1]
 	elif qa == "" and FileAccess.file_exists(SAVE):
 		area = read_save(SAVE).get("area", "downtown")
@@ -1983,8 +2002,13 @@ func _handoff(to: String, ll: Vector2) -> void:
 	_carry(out); out.areas[who] = to
 	for k in get_meta_list(): if String(k).begins_with("x_"): out[k] = get_meta(k)  # QA state rides along
 	mark("handoff_" + to); print("area handoff ", area, " -> ", to, " at ", ll)
-	var f := FileAccess.open(HANDOFF, FileAccess.WRITE); f.store_string(JSON.stringify(out)); f = null
+	_stash_handoff(out)
 	set_process(false); get_tree().reload_current_scene.call_deferred()
+
+## Leaves the handoff for the reloaded scene: in its file, or held in memory when the file can't be written.
+func _stash_handoff(out: Dictionary) -> void:
+	var text := JSON.stringify(out)
+	if not write_file(HANDOFF, text): Engine.set_meta("vv_handoff", JSON.parse_string(text))  # parsed, so it reads like the file
 
 ## The crew's state rides along on every reload: spots and towns of all three heroes.
 func _carry(out: Dictionary, live := true) -> void:
@@ -2012,7 +2036,7 @@ func _reload_to(out: Dictionary, live := true) -> void:
 	_carry(out, live)
 	for k in get_meta_list(): if String(k).begins_with("x_"): out[k] = get_meta(k)  # QA state rides along
 	out["qa_failed"] = has_meta("failed")
-	var f := FileAccess.open(HANDOFF, FileAccess.WRITE); f.store_string(JSON.stringify(out)); f = null
+	_stash_handoff(out)
 	set_process(false); get_tree().reload_current_scene.call_deferred()
 
 ## Arriving from another map: same hero, money and stars, in the same kind of car, on the nearest road, same heading.
