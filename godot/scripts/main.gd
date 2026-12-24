@@ -859,9 +859,11 @@ func _qa(dt: float) -> void:
 		var jd := {"origin": [49.0, -123.0], "buildings": [], "parks": [], "pois": [], "water": [], "roads": [{"p": [[0.0, 90.0], [0.0, 110.0]]}]}
 		var south := {"origin": [49.0, -123.0], "roads": [{"p": [[0.0, 90.0], [0.0, 110.0]]}, {"p": [[0.1, 110.0], [0.0, 200.0]]}],
 			"pois": [[0.0, 50.0, "cafe", "in"], [0.0, 150.0, "cafe", "out"]], "water": [[[-10.0, 50.0], [10.0, 50.0], [10.0, 150.0], [-10.0, 150.0]]]}
+		for layer in ["lots", "woods", "fields"]: south[layer] = [[[0.0, 40.0], [20.0, 40.0], [20.0, 60.0]], [[0.0, 140.0], [20.0, 140.0], [20.0, 160.0]]]  # one downtown has already, one it doesn't
 		var west := {"origin": [49.0, -123.0], "roads": [{"p": [[-50.0, 250.0], [-150.0, 250.0]]}, {"p": [[-150.0, 250.0], [-200.0, 250.0]]}]}
 		_join(jd, south, [[-100.0, -100.0, 100.0, 100.0]], []); _join(jd, west, [[-100.0, -100.0, 100.0, 100.0], [-100.0, 0.0, 100.0, 300.0]], [])
 		check.call(jd.roads.size() == 3 and jd.roads[1].p[0] == [0.0, 110.0] and jd.pois.size() == 1 and jd.water.size() == 1 and jd.water[0].all(func(q): return q[1] > 99.9), "maps join on any side, one after another: nothing twice, road ends meet, water cut at the seam (%d roads, %d shops, %d water)" % [jd.roads.size(), jd.pois.size(), jd.water.size()])
+		check.call(["lots", "woods", "fields"].all(func(l): return jd[l].size() == 1 and jd[l][0][0] == [0.0, 140.0]), "a joined map brings its parking lots, woods and fields, once each")
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
 		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom
@@ -1855,7 +1857,8 @@ func _join(d: Dictionary, e: Dictionary, covered: Array, sea: Array) -> void:
 				var s = ends.get(Vector2i(roundi(p.x * 2.0) + ox, roundi(p.y * 2.0) + oz))
 				if s != null and p.distance_to(Vector2(s[0], s[1])) < 0.25: return s
 		return [p.x, p.y]
-	for layer in ["buildings", "roads", "parks"]:
+	for layer in ["buildings", "roads", "parks", "lots", "woods", "fields"]:
+		if not d.has(layer): d[layer] = []  # older exports have no lots, woods or fields
 		for it in e.get(layer, []):
 			var ring: Array = it.p if it is Dictionary else it
 			if ring.any(had): continue
