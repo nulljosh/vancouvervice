@@ -32,8 +32,15 @@ for i in range(95):  # every 0.001 degrees, about 100 m
         lat, lon = 49.200 + i / 1000, -123.264 + j / 1000
         if lon < -123.225 and lat < 49.235 or lon < -123.165 and lat > 49.283: continue  # the Fraser and English Bay
         assert mapped(lat, lon), f'no map covers {lat:.3f}, {lon:.3f}'
+# Burnaby and Richmond carry on from it with no gap: each block starts inside Vancouver's boxes.
+city += [osm.AREAS[a][1] for a in ('northburnaby', 'southburnaby', 'richmond', 'eastrichmond')]
+for s, w, n, e in [(49.200, -123.030, 49.294, -122.893), (49.098, -123.224, 49.205, -122.946)]:
+    for i in range(round((n - s) * 1000) + 1):
+        for j in range(round((e - w) * 1000) + 1):
+            lat, lon = s + i / 1000, w + j / 1000
+            assert mapped(lat, lon), f'no map covers {lat:.3f}, {lon:.3f}'
 for a, ((lat, lon), (s, w, n, e)) in osm.AREAS.items(): assert s < lat < n and w < lon < e, a + ' origin outside its box'
-print('PASS the whole city has an export area')
+print('PASS the whole city, Burnaby and Richmond have export areas')
 
 # Real exports: city centres stay dry, harbours stay wet.
 import json, math
