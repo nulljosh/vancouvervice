@@ -835,7 +835,7 @@ const beacons = JOBS.map(j => { const g = new THREE.Group(), fire = new THREE.Me
   const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 30; g.add(beam);
   g.position.set(j.at[0], 0, j.at[1]); g.visible = !jobDone(j.id); scene.add(g); return g; });
 function jobTick() { const now = performance.now();
-  if (!JOB) { JOBS.forEach((j, i) => { if (!beacons[i].visible || inRoom || Math.hypot(S.p.x - j.at[0], S.p.y - j.at[1]) > j.r) return; JOB = j; beacons[i].visible = false; P.stars = Math.max(P.stars, 2); P.starT = 30; toast(j.start); }); return; }
+  if (!JOB) { JOBS.forEach((j, i) => { if (!beacons[i].visible || inRoom || now - (P.bustedAt || 0) < 5000 || Math.hypot(S.p.x - j.at[0], S.p.y - j.at[1]) > j.r) return; JOB = j; beacons[i].visible = false; P.stars = Math.max(P.stars, 2); P.starT = 30; toast(j.start); }); return; }
   if (P.stars) return; const i = JOBS.indexOf(JOB);
   if (now - (P.bustedAt || 0) < 1500) { toast(JOB.lose); beacons[i].visible = true; } else { P.cash += JOB.pay; toast(JOB.win); try { localStorage.setItem("vv-job-" + JOB.id, "1"); } catch {} }
   JOB = null; }
