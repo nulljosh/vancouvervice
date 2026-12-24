@@ -503,7 +503,7 @@ func pause() -> void:
 	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 6); card.add_child(b)
 	b.add_child(_button("Resume", main.resume))
 	b.add_child(_button("Map", main.open_map))
-	b.add_child(_button("Save game", func(): main.save_game(); say("Saved to slot %d" % (main.slot() + 1))))
+	b.add_child(_button("Save game", func(): say("Saved to slot %d" % (main.slot() + 1) if main.save_game() else "Could not save")))
 	b.add_child(_button("Load game", func(): settings(pause, "SAVES")))
 	b.add_child(_button("Settings", func(): settings(pause)))
 	b.add_child(_button("Quit to title", main.to_title))

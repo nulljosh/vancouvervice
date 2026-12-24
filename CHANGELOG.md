@@ -5,6 +5,8 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## Unreleased
 New: aim from the car. Hold right-click or fire while you drive and the crosshair and your round count come up, and the camera stays where you point it instead of swinging back behind the car.
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
+Fix: when the game can't write a file (a full disk or blocked browser storage), changing towns or heroes still works, and the save buttons say the game was not saved.
+Fix: a saved game that names a town the game no longer has now loads that hero downtown.
 Fix: a damaged settings file no longer stops the game from loading. It starts with the default settings instead.
 Fix: a saved game or settings file with a value the game can't read no longer stops it. That value is skipped and the usual one is used.
 New: the old fort in Fort Langley looks like a fort inside its walls (browser game). The Big House is white with a hipped roof and a porch, the workshops are low timber buildings with doors on the yard, and the bastions stand above the palisade. They were drawn as ordinary suburban buildings, most of them 9 m tall.
