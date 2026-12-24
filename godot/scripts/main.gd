@@ -777,6 +777,7 @@ func _qa(dt: float) -> void:
 		var moved: float = player.global_position.distance_to(get_meta("p0"))
 		check.call(moved > 3.0, "Joshua walks (%.1f m in 3 s)" % moved)
 		if area == "corridor": check.call(props.hw_lights > 500 and props.hw_signs.size() > 20, "Highway 1 has light standards (%d) and green signs to the towns (%d)" % [props.hw_lights, props.hw_signs.size()])
+		if area == "corridor": check.call(city.pm_towers == 2, "the Port Mann stands on two towers with stay cables (%d)" % city.pm_towers)
 		if area == "brookswood":
 			var signed: int = city.named.filter(func(n): return not city.blocked(n[1])).size(); var east: int = city.named.filter(func(n): return n[1].x > 1000.0).size()
 			check.call(signed >= 15 and east >= 5, "Brookswood's landmarks wear their names (%d signs clear of the walls, %d out by 208 Street)" % [signed, east])

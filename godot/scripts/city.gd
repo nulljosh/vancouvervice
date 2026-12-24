@@ -72,6 +72,7 @@ func build(d: Dictionary) -> void:
 	_flats(d.get("parks", []), Color("#55804a"), Y_PARK)
 	_flats(d.get("lots", []), Color("#4b5056"), Y_LOT)
 	_roads(d.get("roads", []))
+	_port_mann(d.get("roads", []))
 	_buildings(d.get("buildings", []))
 	print("city ", stats)
 
@@ -236,6 +237,59 @@ func _roads(roads: Array) -> void:
 	_chunked(white, Color("#e4e6e8"))
 	if not deck.is_empty(): _chunked(deck, Color("#9a9c9a"))
 	stats.road_tris = (walk.size() + asphalt.size() + yellow.size() + white.size()) / 3
+
+var pm_towers := 0  # the Port Mann's towers built, for QA
+
+## The Port Mann's overhead steel, as in site/city.html: two concrete towers in the median and stay cables fanning
+## from each tower down to the deck. The deck here is still flat, so the cables meet the road, not a raised deck.
+func _port_mann(roads: Array) -> void:
+	pm_towers = 0
+	var spans: Array = []  # the Port Mann's carriageways, each a list of [x, z] points
+	for r in roads:
+		if String(r.get("n", "")).contains("Port Mann"): spans.append(r.p)
+	if spans.is_empty(): return
+	var longest: Array = spans[0]
+	for s in spans:
+		if s.size() > longest.size(): longest = s
+	if longest.size() < 2: return
+	var u: Vector2 = (_pt(longest[longest.size() - 1]) - _pt(longest[0])).normalized()
+	var conc := StandardMaterial3D.new(); conc.albedo_color = Color("#b9c0c7"); conc.roughness = 0.85
+	var cab_mat := StandardMaterial3D.new(); cab_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cab_mat.albedo_color = Color("#e4e8ec")
+	var cab := ImmediateMesh.new(); cab.surface_begin(Mesh.PRIMITIVE_LINES, cab_mat)
+	for t: float in [0.26, 0.74]:  # a tower either side of mid-span
+		var q: Vector2 = _along(longest, t); var o: Vector2 = q; var best := INF
+		for s in spans:  # the nearest point on the other carriageway: each tower sits halfway between the two
+			if is_same(s, longest): continue
+			for p in s:
+				var v: Vector2 = _pt(p)
+				if v.distance_to(q) < best: best = v.distance_to(q); o = v
+		var m: Vector2 = (q + o) * 0.5; var H := 110.0
+		var shaft := CylinderMesh.new(); shaft.top_radius = 1.6; shaft.bottom_radius = 3.2; shaft.height = H; shaft.radial_segments = 4; shaft.material = conc
+		var tower := MeshInstance3D.new(); tower.mesh = shaft; tower.position = Vector3(m.x, H * 0.5, m.y); add_child(tower)
+		for s2 in range(-110, 111, 11):
+			if absi(s2) < 8: continue
+			var k: float = absf(float(s2)) / 110.0
+			for sd: float in [1.0, -1.0]:
+				var d: Vector2 = m + u * float(s2) + Vector2(-u.y, u.x) * 14.0 * sd
+				cab.surface_add_vertex(Vector3(m.x, H * (0.62 + 0.35 * (1.0 - k)), m.y))
+				cab.surface_add_vertex(Vector3(d.x, Y_ROAD + 1.0, d.y))
+		pm_towers += 1
+	cab.surface_end()
+	var cabs := MeshInstance3D.new(); cabs.mesh = cab; cabs.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(cabs)
+
+static func _pt(p: Array) -> Vector2:
+	return Vector2(float(p[0]), float(p[1]))
+
+## The point a fraction t of the way along a line of [x, z] points.
+static func _along(p: Array, t: float) -> Vector2:
+	var total := 0.0
+	for i in range(1, p.size()): total += _pt(p[i]).distance_to(_pt(p[i - 1]))
+	var want := total * t; var acc := 0.0
+	for i in range(1, p.size()):
+		var a: Vector2 = _pt(p[i - 1]); var b: Vector2 = _pt(p[i]); var l := a.distance_to(b)
+		if l > 0.0 and acc + l >= want: return a.lerp(b, (want - acc) / l)
+		acc += l
+	return _pt(p[p.size() - 1])
 
 ## A walk-in landmark: the footprint becomes a shell with two doorways on its street side (the edge facing the most
 ## south, toward Cordova for Waterfront Station), a marble floor, a coffered ceiling with a skylight, columns in rows,
