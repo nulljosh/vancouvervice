@@ -49,7 +49,7 @@ Main (Node3D, main.gd)
    - `_streets`: named segments in the same grid, for `street(p)`;
    - `_road_pts`: midpoints of named primary to residential roads longer than 20 m, for spawns.
    Road layers are merged into 500 m chunks so the camera can cull them.
-4. `_buildings()`. Footprints under 4 m² are dropped. Low buildings (under 40 m) with more than 12 m of drivable road inside them are dropped too (canopies and bridges mis-tagged as buildings). Each one is extruded to its height `h` (minimum 3 m) with a flat roof. Colour comes from `HOUSE` (under 12 m), `PALETTE` (12 to 40 m) or `TOWER` (over 40 m), picked by a seeded RNG (seed 604) so the city looks the same every run. UV carries `(seed, height)` for the facade shader. Geometry is merged per 250 m chunk (`CHUNK`) into one ArrayMesh with `building.gdshader`, plus one `ConcavePolygonShape3D` per chunk for collision (walls only).
+4. `_buildings()`. Footprints under 4 m² are dropped. Low buildings (under 40 m) with more than 12 m of drivable road inside them are dropped too (canopies and bridges mis-tagged as buildings). Each one is extruded to its height `h` (minimum 3 m) with a flat roof. Colour comes from `HOUSE` (under 12 m), `PALETTE` (12 to 40 m) or `TOWER` (over 40 m), picked by a seeded RNG (seed 604) so the city looks the same every run. UV carries `(seed, height)` for the facade shader. Geometry is merged per 250 m chunk (`CHUNK`) into one ArrayMesh with `building.gdshader`, plus one `ConcavePolygonShape3D` per chunk for collision. `_buildings()` only files the footprints; `stream()` makes each chunk as it comes into view and frees it once it is well past.
 
 ### Spatial queries
 All are 2D on `Vector2(x, z)`:

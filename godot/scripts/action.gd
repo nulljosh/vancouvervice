@@ -553,7 +553,7 @@ func booked() -> void:
 var lives := 0
 func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
 	if car: use()
-	var h := hero(); var spot: Vector2 = city.open_spot(where)
+	var h := hero(); var spot: Vector2 = city.open_spot(where); city.near(spot)
 	h.global_position = Vector3(spot.x, 0.5, spot.y); h.velocity = Vector3.ZERO; h.stop_fling()
 	main.health = 100.0; main.armour = 0.0; main.cash = maxi(0, main.cash - fee); wanted = 0
 	for c in cops: c.node.queue_free()
