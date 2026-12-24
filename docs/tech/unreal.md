@@ -40,6 +40,13 @@ The GTA 4+ version. Real Vancouver, real engine, Claude building it through Unre
 - Switch to Ben: chilling or driving around Kitsilano.
 - Switch to Alexandre: delivery jobs, and working in an office in downtown Victoria on Vancouver Island.
 - The template arena still floats about 69 m above Granville & Georgia. Delete it once the character can walk on the tiles.
+
+## Ben and Alexandre: switching with stand-ins (issue 19)
+Build order. Stand-ins come first; face scans replace them later.
+1. Stand-ins: duplicate the JoshuaHero_m skeletal mesh and its animation set for Ben and Alexandre under /Game/Characters/Joshua2. Tint each one with the web game's colours (Ben blue 2a5fb8, Alexandre near-black 1c1c1f, from `site/js/data.js` HERO_LOOK). Same anim class, so all three walk the same way.
+2. Switch: add a Custom event on BP_ThirdPersonPlayerController, wired to a new input action the same way IA_EnterCar is wired (see `unreal/fasttravel.dsl` for the pattern). Tab is already fast travel there, so pick another key. Each press moves the index 0 to 1 to 2 and back. It sets the Mesh's skeletal mesh and material to that hero, and keeps the pawn where it is. Joshua stays the default.
+3. Face scans (later): Ben and Alexandre come from a Live Link Face take on an iPhone, imported with `unreal/face_scan.py <zip> <Name>` into /Game/VancouverVice/Faces/<Name>. The Epic login route is not used. Replace each stand-in with its scanned MetaHuman once it exists. Run `build_meta_human` alone, per CLAUDE.md.
+Not done yet: steps 1 and 2 need the Unreal editor open (the Content Browser and Blueprint graph), so they are not in the repo.
 - Tile detail: maximumScreenSpaceError 8 (sharp). Lumen and virtual shadows are off in Config/DefaultEngine.ini for frame rate.
 
 ## Next, Joshua's order (2026-09-22)
