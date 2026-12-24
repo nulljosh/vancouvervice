@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: aim from the car. Hold right-click or fire while you drive and the crosshair and your round count come up, and the camera stays where you point it instead of swinging back behind the car.
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
 Fix: a damaged settings file no longer stops the game from loading. It starts with the default settings instead.
 New: the old fort in Fort Langley looks like a fort inside its walls (browser game). The Big House is white with a hipped roof and a porch, the workshops are low timber buildings with doors on the yard, and the bastions stand above the palisade. They were drawn as ordinary suburban buildings, most of them 9 m tall.

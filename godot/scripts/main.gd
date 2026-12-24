@@ -621,12 +621,12 @@ func _process(dt: float) -> void:
 		if st != "": last_street = st
 		ui.hud.text = "%s  ·  %s" % [("Dad" if who == "Brian" else who).to_upper(), last_street]
 		ui.money.text = ui.dollars(cash)
-		ui.ammo.text = "" if action.car else ("%s  RELOADING" % action.WEAPONS[action.weapon].name.to_upper() if action.reload_t > 0.0 else "%s  %d / %d" % [action.WEAPONS[action.weapon].name.to_upper(), action.ammo, action.mag()]); ui.set_health(health / 100.0); ui.set_armour(armour / 100.0)
+		ui.ammo.text = "" if action.car and not player.driveby else ("%s  RELOADING" % action.WEAPONS[action.weapon].name.to_upper() if action.reload_t > 0.0 else "%s  %d / %d" % [action.WEAPONS[action.weapon].name.to_upper(), action.ammo, action.mag()]); ui.set_health(health / 100.0); ui.set_armour(armour / 100.0)
 		if action.car: ui.set_car(action.D.hp(action.car) / 100.0, action.D.engine(action.car) / 100.0)
 		else: ui.set_stamina(player.stamina / 100.0, player.winded)
 		if ui.fps.visible: ui.fps.text = "%d FPS" % Engine.get_frames_per_second()
 		ui.street_hud(action.wanted, action.objective(), action.banner if action.banner_t > 0.0 else "", "")  # controls live in Settings > Controls only
-		ui.cross.visible = player.aiming and not action.car
+		ui.cross.visible = player.driveby if action.car else player.aiming
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 		_edge(dt)
 	if qa != "" and not (demo and lapse_n > 0): (_demo(dt) if demo else _qa(dt))
@@ -1502,6 +1502,18 @@ func _qa_damage(check: Callable) -> void:
 	player.yaw = a.rotation.y + 1.0; for k in 30: player._process(1.0 / 60.0)
 	var off: float = absf(angle_difference(player.yaw, a.rotation.y)); player.driving = was_driving; player.drive_car = null
 	check.call(smooth_ok and off < 0.6, "driving is smooth: hero, cars and cruisers are drawn between physics ticks, the camera moves per frame and swings in behind the car (%.2f rad off after 0.5 s)" % off)
+	# a drive-by: with the gun up the view holds its angle to the car, and a round from the seat hits the car ahead, not your own
+	var touch0: bool = Engine.has_meta("touch"); Engine.set_meta("touch", true)  # QA never captures the mouse; touch stands in for it
+	player.driving = true; player.drive_car = a; player.look_t = 2.0; player.aim_t = 2.0; player.yaw = a.rotation.y + 1.2
+	for k in 60: player._process(1.0 / 60.0)
+	var held: float = absf(angle_difference(player.yaw, a.rotation.y)); var up: bool = player.driveby and not player.aiming
+	A.car = a; var hp_b: float = D.hp(b); var hp_own: float = D.hp(a); var cam_at: Vector3 = player.cam.position
+	player.cam.global_position = a.global_position + Vector3(0, 2.6, 0); A.auto.aim = b.global_position + Vector3(0, 0.8, 0)
+	A.ammo = A.mag(); A.cool = 0.0; A.reload_t = 0.0; A.shoot()
+	check.call(up and held > 1.1 and D.hp(b) < hp_b and D.hp(a) == hp_own, "a drive-by: the view stays out the side (%.2f rad), and the round hits the other car (hp %.0f -> %.0f)" % [held, hp_b, D.hp(b)])
+	A.auto.erase("aim"); A.car = null; player.cam.position = cam_at; b.set_meta("hp", hp_b)
+	if not touch0: Engine.remove_meta("touch")
+	player.driving = was_driving; player.drive_car = null; player.aim_t = 0.0; player._process(0.0)
 	# 5. keep hurting it: smoke, fire, then it blows up and stays a wreck nobody can drive
 	D.hit(b, b.global_position + Vector3(0, 0.8, 0), Vector3.DOWN, 90.0)
 	var lit: bool = b in D.burning and b.has_meta("fire")
