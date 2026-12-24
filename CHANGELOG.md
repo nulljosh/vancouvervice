@@ -14,6 +14,7 @@ New: stores you walk into. Press E (CAR on a phone) in the doorway of the gun st
 New: the car radio plays on the real-streets map (city.html) too, with the same four stations as the main game. Drive and press R to change station, or turn it off.
 New, in the browser game: the Mac mini heist opens on a short scene. Joshua walks in through the sliding doors, then you see the Macs and the staff; any key skips it. What he takes goes in a duffel bag on his shoulder, and the staff grab at the bag and slow him down on the way out.
 New: more of Kitsilano. The downtown map now runs west past Macdonald and Balaclava, with no loading screen on the way.
+New: buildings load around you as you move instead of all at once, which makes room for the rest of Vancouver on one map.
 
 New: the rain is real. The game asks for the weather in downtown Vancouver and rains when it's raining there, harder when it's pouring. Settings > Game turns it off; offline, the old forecast runs.
 

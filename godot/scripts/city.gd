@@ -49,6 +49,7 @@ var stats := {}
 
 func clear() -> void:
 	for c in get_children(): c.queue_free()
+	_blds.clear(); _live.clear(); _todo.clear(); _at = Vector2i.MAX
 	_blocks.clear(); _wet.clear(); _forest.clear(); _streets.clear(); _road_pts.clear(); _open_grid.clear(); named.clear(); kerb_pts = PackedVector2Array(); _drive.clear(); stats.clear()
 
 func build(d: Dictionary) -> void:
@@ -572,8 +573,8 @@ func _street_sign(nm: String, poly: PackedVector2Array, area: float, c: Vector2,
 		if score > best: best = score; out = [nm, (a + b) * 0.5 + o * 0.3, o, h, l]
 	return out
 
+## Reads every footprint into the look-ups (blocked, named) and files it by chunk in _blds. stream() makes the meshes.
 func _buildings(list: Array) -> void:
-	var chunks := {}  # Vector2i -> [verts, normals, colors, uvs, collision]
 	var rng := RandomNumberGenerator.new(); rng.seed = 604
 	var seen := {}  # footprint key -> true, to skip duplicate footprints
 	var fronts := []  # [a, c, out, h, seed] walls of low and mid-rise blocks, for awnings and balconies
@@ -604,12 +605,6 @@ func _buildings(list: Array) -> void:
 		var cx := Vector2.ZERO
 		for p in poly: cx += p
 		cx /= poly.size()
-		var k := _key(cx.x, cx.y, CHUNK)
-		if not chunks.has(k): chunks[k] = [PackedVector3Array(), PackedVector3Array(), PackedColorArray(), PackedVector2Array(), PackedVector3Array(), PackedVector2Array()]
-		var ch: Array = chunks[k]
-		var col: Color = (TOWER[pick % TOWER.size()] if h > 40.0 else (HOUSE[pick % HOUSE.size()] if h < 12.0 else PALETTE[pick % PALETTE.size()]))
-		var verts: PackedVector3Array = ch[0]; var norms: PackedVector3Array = ch[1]; var cols: PackedColorArray = ch[2]; var uvs: PackedVector2Array = ch[3]; var coll: PackedVector3Array = ch[4]; var edges: PackedVector2Array = ch[5]
-		var n0 := verts.size()
 		var nm: String = String(b.get("n", "")).split(" - ")[0].strip_edges()
 		if nm != "" and h >= 18.0:  # its name goes on the longest wall
 			var bi := 0; var bl := 0.0
@@ -620,6 +615,74 @@ func _buildings(list: Array) -> void:
 			var o2 := Vector2(ee.y, -ee.x).normalized() * (-1.0 if area > 0.0 else 1.0)
 			named.append([nm, (ea + ec) * 0.5 + o2 * 0.3, o2, h, bl])
 		elif nm != "" and brookswood and b.get("k", "") != "house": named.append(_street_sign(nm, poly, area, cx, h))
+		for i in poly.size():
+			var a := poly[i]; var c := poly[(i + 1) % poly.size()]
+			var e := (c - a)
+			if e.length() < 0.05: continue
+			var out := Vector3(e.y, 0, -e.x).normalized() * (-1.0 if area > 0.0 else 1.0)
+			if h < 40.0 and e.length() > 4.0: fronts.append([a, c, out, h, seed])
+		var fa: float = absf(area) * 0.5; var rf := []
+		if h < 12.0 and fa > 30.0 and fa < 450.0 and nm == "":  # houses wear a hipped roof, not a flat box (5.1: Brookswood read as boxes)
+			rf = _hip(poly, fa, h, seed)
+			if rf.size() > 0: stats.roofs = int(stats.get("roofs", 0)) + 1
+		var k := _key(cx.x, cx.y, CHUNK)
+		if not _blds.has(k): _blds[k] = []
+		_blds[k].append([poly, area, h, seed, pick, rf])
+		var r := 0.0
+		for p in poly: r = max(r, p.distance_to(cx))
+		for gx in range(floori((cx.x - r) / GRID), floori((cx.x + r) / GRID) + 1):
+			for gz in range(floori((cx.y - r) / GRID), floori((cx.y + r) / GRID) + 1):
+				var g := Vector2i(gx, gz)
+				if not _blocks.has(g): _blocks[g] = []
+				_blocks[g].append(poly)
+	_dressing(fronts)
+
+## Streaming: building meshes and their collision exist only within the view distance, so a bigger city costs no more to
+## draw or to collide with. The look-ups above always cover the whole map.
+const NEAR := 2          # chunks each way round the hero that are never missing, so he can't walk through a wall
+const STREAM_MS := 4     # the rest arrive nearest first, about this long a frame
+var _blds := {}          # Vector2i -> [[footprint, signed area, height, seed, pick, hipped roof]]
+var _live := {}          # Vector2i -> [mesh, collision body], the chunks that are up
+var _todo: Array[Vector2i] = []  # chunks to put up, nearest last
+var _at := Vector2i.MAX  # the camera's chunk when _todo was made
+var _view := 1800.0
+
+func _mid(k: Vector2i) -> Vector2: return (Vector2(k) + Vector2(0.5, 0.5)) * CHUNK
+
+## Every frame, from main.gd: puts up the chunks coming into view and frees those well past it. The first call after a
+## build (or a new view distance) fills the whole view at once, while the loading card is still up.
+func stream(eye: Vector2, hero: Vector2) -> void:
+	var first := _at == Vector2i.MAX; var t0 := Time.get_ticks_msec()
+	near(hero)
+	var c := _key(eye.x, eye.y, CHUNK)
+	if c != _at:
+		_at = c; _todo.clear()
+		var o := _mid(c); var h := _key(hero.x, hero.y, CHUNK); var reach := _view + CHUNK * 2.0  # two chunks over: one for where the camera is in its own, one for how far a chunk's middle can be off
+		for k: Vector2i in _blds:
+			if not _live.has(k) and _mid(k).distance_to(o) < reach: _todo.append(k)
+		_todo.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return _mid(a).distance_squared_to(o) > _mid(b).distance_squared_to(o))
+		for k: Vector2i in _live.keys():
+			if _mid(k).distance_to(o) < reach + CHUNK or maxi(absi(k.x - h.x), absi(k.y - h.y)) <= NEAR: continue
+			for n in _live[k]: n.queue_free()
+			_live.erase(k)
+	while not _todo.is_empty():
+		_raise(_todo.pop_back())
+		if not first and Time.get_ticks_msec() - t0 >= STREAM_MS: break
+
+## The chunks round p, right now: for anywhere the hero is put down.
+func near(p: Vector2) -> void:
+	var c := _key(p.x, p.y, CHUNK)
+	for dx in range(-NEAR, NEAR + 1):
+		for dz in range(-NEAR, NEAR + 1): _raise(c + Vector2i(dx, dz))
+
+## One chunk's buildings as a mesh and a collision body.
+func _raise(k: Vector2i) -> void:
+	if _live.has(k) or not _blds.has(k): return
+	var verts := PackedVector3Array(); var norms := PackedVector3Array(); var cols := PackedColorArray(); var uvs := PackedVector2Array(); var edges := PackedVector2Array()
+	for b in _blds[k]:
+		var poly: PackedVector2Array = b[0]; var area: float = b[1]; var h: float = b[2]; var seed: float = b[3]; var pick: int = b[4]; var rf: Array = b[5]
+		var col: Color = (TOWER[pick % TOWER.size()] if h > 40.0 else (HOUSE[pick % HOUSE.size()] if h < 12.0 else PALETTE[pick % PALETTE.size()]))
+		var n0 := verts.size()
 		for i in poly.size():
 			var a := poly[i]; var c := poly[(i + 1) % poly.size()]
 			var e := (c - a)
@@ -636,39 +699,23 @@ func _buildings(list: Array) -> void:
 			var ce := 1.0 if e.cross(pn - c) * area < 0.0 else 0.0
 			var el := minf(e.length(), 999.0); var ed := e / e.length()
 			for j in range(m, verts.size()): edges.append(Vector2(Vector2(verts[j].x - a.x, verts[j].z - a.y).dot(ed), el + 1000.0 * cs + 2000.0 * ce))
-			for j in range(m, verts.size()): coll.append(verts[j])
-			if h < 40.0 and e.length() > 4.0: fronts.append([a, c, out, h, seed])
 		var t := _tris(poly); var pp: PackedVector2Array = t[0]; var idx: PackedInt32Array = t[1]
 		var m2 := verts.size()
 		for i in range(0, idx.size(), 3):
 			_tri(verts, Vector3(pp[idx[i]].x, h, pp[idx[i]].y), Vector3(pp[idx[i + 1]].x, h, pp[idx[i + 1]].y), Vector3(pp[idx[i + 2]].x, h, pp[idx[i + 2]].y), Vector3.UP)
 		for j in verts.size() - m2: norms.append(Vector3.UP); edges.append(Vector2(-1.0, 0.0))
-		for j in range(m2, verts.size()): coll.append(verts[j])  # roofs collide too: the camera arm can't drop through one into the rooms
 		for j in verts.size() - n0: cols.append(col); uvs.append(Vector2(seed, h))
-		var fa: float = absf(area) * 0.5
-		if h < 12.0 and fa > 30.0 and fa < 450.0 and nm == "":  # houses wear a hipped roof, not a flat box (5.1: Brookswood read as boxes)
-			var rf := _hip(poly, fa, h, seed)
-			var m3 := verts.size()
-			for j in range(0, rf.size(), 4):
-				_tri(verts, rf[j], rf[j + 1], rf[j + 2], rf[j + 3])
-				for q in 3: norms.append(rf[j + 3]); edges.append(Vector2(-1.0, 0.0))
-			for j in range(m3, verts.size()): coll.append(verts[j]); cols.append(ROOF[pick % ROOF.size()]); uvs.append(Vector2(seed, h))
-			if rf.size() > 0: stats.roofs = int(stats.get("roofs", 0)) + 1
-		var r := 0.0
-		for p in poly: r = max(r, p.distance_to(cx))
-		for gx in range(floori((cx.x - r) / GRID), floori((cx.x + r) / GRID) + 1):
-			for gz in range(floori((cx.y - r) / GRID), floori((cx.y + r) / GRID) + 1):
-				var g := Vector2i(gx, gz)
-				if not _blocks.has(g): _blocks[g] = []
-				_blocks[g].append(poly)
-	for k in chunks:
-		var ch: Array = chunks[k]
-		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = ch[0]; arr[Mesh.ARRAY_NORMAL] = ch[1]; arr[Mesh.ARRAY_COLOR] = ch[2]; arr[Mesh.ARRAY_TEX_UV] = ch[3]; arr[Mesh.ARRAY_TEX_UV2] = ch[5]
-		var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, _wall_mat)
-		var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.visibility_range_end = 1800.0; add_child(mi)
-		var body := StaticBody3D.new(); var cs := CollisionShape3D.new(); var shape := ConcavePolygonShape3D.new()
-		shape.backface_collision = true; shape.set_faces(ch[4]); cs.shape = shape; body.add_child(cs); add_child(body)
-	_dressing(fronts)
+		var m3 := verts.size()
+		for j in range(0, rf.size(), 4):
+			_tri(verts, rf[j], rf[j + 1], rf[j + 2], rf[j + 3])
+			for q in 3: norms.append(rf[j + 3]); edges.append(Vector2(-1.0, 0.0))
+		for j in range(m3, verts.size()): cols.append(ROOF[pick % ROOF.size()]); uvs.append(Vector2(seed, h))
+	var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = verts; arr[Mesh.ARRAY_NORMAL] = norms; arr[Mesh.ARRAY_COLOR] = cols; arr[Mesh.ARRAY_TEX_UV] = uvs; arr[Mesh.ARRAY_TEX_UV2] = edges
+	var mesh := ArrayMesh.new(); mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr); mesh.surface_set_material(0, _wall_mat)
+	var mi := MeshInstance3D.new(); mi.mesh = mesh; mi.visibility_range_end = _view; add_child(mi)
+	var body := StaticBody3D.new(); var shell := CollisionShape3D.new(); var shape := ConcavePolygonShape3D.new()
+	shape.backface_collision = true; shape.set_faces(verts); shell.shape = shape; body.add_child(shell); add_child(body)  # roofs collide too: the camera arm can't drop through one into the rooms
+	_live[k] = [mi, body]
 
 ## Awnings over shopfronts and balconies on apartments (3.0). Placed on building.gdshader's own grid, so an awning
 ## sits over a shop bay and a balcony under a window: the shader's hash h1 is ported as _h1 and fed the same seed.
@@ -731,6 +778,7 @@ func _dressing(fronts: Array) -> void:
 	print("city ", awnings, " awnings, ", balconies, " balconies")
 
 func set_view(d: float) -> void:
+	_view = d; _at = Vector2i.MAX  # stream() works out again what is in reach
 	for c in get_children():
 		if c is MeshInstance3D and c.visibility_range_end > 0.0: c.visibility_range_end = d
 

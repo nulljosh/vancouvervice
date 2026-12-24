@@ -394,7 +394,7 @@ func _become(name: String, keep := true) -> void:
 	player.wear(load(h.scene), h.anims)
 	if outfits.has(name): player.set_hat(str(outfits[name]))
 	if hair.has(name): player.set_hair(str(hair[name]))
-	var p: Vector2 = spots[name]
+	var p: Vector2 = spots[name]; city.near(p)
 	player.global_position = Vector3(p.x, 0.2, p.y); player.velocity = Vector3.ZERO; player.stop_fling(); player.face_open(city)
 	player.cam_pivot.global_position = player.global_position + Vector3(0, 1.6, 0)
 	player.arm.get_child(0).current = true
@@ -660,6 +660,10 @@ func _process(dt: float) -> void:
 		if int(played) % 60 == 0 and int(played - dt) % 60 != 0: save_game()
 		_edge(dt)
 	if qa != "" and not (demo and lapse_n > 0): (_demo(dt) if demo else _qa(dt))
+	if city and state != "boot":  # last, once everything above has moved him
+		var cam := get_viewport().get_camera_3d(); var eye: Vector3 = cam.global_position if cam else Vector3.ZERO
+		var hero: Vector3 = player.global_position if player else eye
+		city.stream(Vector2(eye.x, eye.z), Vector2(hero.x, hero.z))
 
 ## QA: distance from the nearest drivable centreline.
 func _off_road(p: Vector2) -> float:
@@ -855,6 +859,13 @@ func _qa(dt: float) -> void:
 		if area == "downtown":  # west Kits comes from the kits map: Balaclava Street at 2nd, by road to the Burrard Bridge
 			var wk := Vector2(-3999.5, 1454.0); var wr: PackedVector2Array = map.astar.get_point_path(map.nearest(wk), map.nearest(Vector2(-1646, 1022)))
 			check.call(city.street(wk) == "Balaclava Street" and _inside(wk, area, 80.0) and wr.size() > 3 and wr[0].distance_to(wk) < 120.0, "all of Kitsilano is on the downtown map, joined by road (%s, %d points)" % [city.street(wk), wr.size()])
+			# buildings stream: the far corner of the map isn't up until someone goes there, and comes down once he leaves
+			var here2: Vector2 = action.here(); var fk := Vector2i.ZERO
+			for k: Vector2i in city._blds: if city._mid(k).distance_to(here2) > city._mid(fk).distance_to(here2): fk = k
+			var up: int = city._live.size(); var was_up: bool = city._live.has(fk)
+			city.near(city._mid(fk)); var came: bool = city._live.has(fk)
+			city._at = Vector2i.MAX; city.stream(here2, here2)
+			check.call(up > 0 and up < city._blds.size() and not was_up and came and not city._live.has(fk) and city._live.has(city._key(here2.x, here2.y, city.CHUNK)), "buildings load round the player, not all at once (%d of %d pieces up)" % [up, city._blds.size()])
 		# two small maps joined to a 200 m square, one south of it, one west of that: how East Van and the rest will join
 		var jd := {"origin": [49.0, -123.0], "buildings": [], "parks": [], "pois": [], "water": [], "roads": [{"p": [[0.0, 90.0], [0.0, 110.0]]}]}
 		var south := {"origin": [49.0, -123.0], "roads": [{"p": [[0.0, 90.0], [0.0, 110.0]]}, {"p": [[0.1, 110.0], [0.0, 200.0]]}],
