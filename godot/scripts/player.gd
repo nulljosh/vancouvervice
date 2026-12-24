@@ -33,6 +33,8 @@ var aiming := false         # right mouse, Q, or any shot: over the shoulder, ti
 var aim_lock := false       # Q toggles aiming (a Magic Mouse can't hold right and click left at once)
 var aim_t := 0.0            # a shot keeps the gun up this long
 var driving := false
+var driveby := false        # right mouse or any shot in a car: the crosshair is up and the view holds its angle to the car
+var _car_yaw := NAN         # the car's heading last frame, NAN on foot
 var fling_t := 0.0   # thrown (through a windshield, by a blast): no control until he lands and gets up
 
 ## Throw him: he tumbles through the air on `v`, lands, lies a moment, gets up.
@@ -428,17 +430,23 @@ func _process(dt: float) -> void:
 	aim_t = maxf(0.0, aim_t - dt)
 	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)): aim_t = 2.0  # shooting raises the gun on its own
 	if driving: aim_lock = false
-	aiming = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and not driving and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false))
+	var gun_up: bool = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false))
+	aiming = gun_up and not driving; driveby = gun_up and driving
 	var back := PI if Input.is_action_pressed("look_back") else 0.0
 	var want_len := 1.9 if aiming else (6.6 + speed_kick * 0.14 if driving else arm_len)  # pulls back as the car speeds up
 	arm.spring_length = lerpf(arm.spring_length, want_len, minf(1.0, 8.0 * dt))
 	arm.position.x = lerpf(arm.position.x, 0.6 if aiming else 0.0, minf(1.0, 10.0 * dt))  # over the right shoulder
 	var kick := speed_kick if driving else (5.0 if Vector2(velocity.x, velocity.z).length() > WALK + 0.5 else 0.0)
 	cam.fov = lerpf(cam.fov, base_fov + kick - (16.0 if aiming else 0.0), minf(1.0, 6.0 * dt))
-	if driving and is_instance_valid(drive_car) and look_t > 1.5 and cine_t <= 0.0 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car, leans into turns and drops lower with speed
+	if driving and is_instance_valid(drive_car):
 		var bz := drive_car.get_global_transform_interpolated().basis.z; var ch := atan2(bz.x, bz.z)
-		var fast := clampf(absf(drive_v) / 26.0, 0.0, 1.0)
-		yaw = lerp_angle(yaw, ch + drive_st * 0.2 * clampf(drive_v / 12.0, -1.0, 1.0), minf(1.0, (2.0 + fast * 1.5) * dt)); pitch = lerpf(pitch, -0.22 + fast * 0.08, minf(1.0, 1.5 * dt))
+		if driveby:  # shooting from the car: the view turns with the car, so an aim out the side stays out the side
+			if not is_nan(_car_yaw): yaw += angle_difference(_car_yaw, ch)
+		elif look_t > 1.5 and cine_t <= 0.0 and not Input.is_action_pressed("look_back"):  # the camera settles in behind the car, leans into turns and drops lower with speed
+			var fast := clampf(absf(drive_v) / 26.0, 0.0, 1.0)
+			yaw = lerp_angle(yaw, ch + drive_st * 0.2 * clampf(drive_v / 12.0, -1.0, 1.0), minf(1.0, (2.0 + fast * 1.5) * dt)); pitch = lerpf(pitch, -0.22 + fast * 0.08, minf(1.0, 1.5 * dt))
+		_car_yaw = ch
+	else: _car_yaw = NAN
 	if cine_t > 0.0: cine_t -= dt; yaw += dt * 0.55; pitch = lerpf(pitch, -0.32, minf(1.0, 2.0 * dt))
 	cam_pivot.rotation = Vector3(pitch, yaw + back, 0)
 	shake = move_toward(shake, 0.0, 1.6 * dt)
