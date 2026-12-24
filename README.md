@@ -13,7 +13,7 @@
 
 Rent is four grand and it rains nine months a year. Steal a car on Granville, rob the 7-Eleven, lose the cops on the Burrard Bridge. The more trouble you cause, the more stars you get.
 
-The map is the real city from OpenStreetMap: downtown, Kits, Victoria and 20-odd more areas. In the desktop game you can drive the whole Lower Mainland, out Highway 1 to Langley, Abbotsford and Chilliwack. Play as Joshua, Ben or Alexandre and switch any time.
+The map is the real city from OpenStreetMap, with downtown, Kits, Victoria and 20-odd more areas. The desktop game covers the whole Lower Mainland, out Highway 1 to Langley, Abbotsford and Chilliwack. Play as Joshua, Ben or Alexandre and switch any time.
 
 <p align="center">
 <img src="docs/img/game-street.jpg" width="49%" alt="Ben on a Gastown street, a van parked at the curb">

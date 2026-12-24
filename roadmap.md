@@ -101,7 +101,7 @@ One version about every five weeks, ten a year. Each era starts once the one bef
 The Unreal build (`docs/tech/unreal.md`). Build in the editor without Play; QA on the packaged app at each milestone.
 - Build the first five minutes in the editor, with the editor open only for building. Don't use Play for QA.
 - Package with `sh unreal/package.sh` with the editor closed. Done when it prints `packaged:` and the `.app` exists.
-- QA the packaged `.app` launched with `-autoplay`. Done when `Saved/Autoplay/result.txt` has a `PASS` line with a timestamp. Not runnable yet: `unreal/autoplay.dsl` is still a draft and must be applied to `BP_ThirdPersonCharacter` in the editor first (see `docs/tech/unreal.md`).
+- QA the packaged `.app` with `sh unreal/qa_app.sh`, which launches it with `-autoplay`. Done when `Saved/Autoplay/result.txt` has a `PASS` line with a timestamp. It can't pass yet: `unreal/autoplay.dsl` is still a draft and must be applied to `BP_ThirdPersonCharacter` in the editor first (see `docs/tech/unreal.md`).
 
 ## Next, in order (the loop takes the top item)
 Now (2026-12-12): a trailer at A+ from fresh CI takes; the stability pass (stuck spots the demo bot snaps out of, the last headless engine error). Then 6.0, in this order: walker reaction states (flee, cower, film, call), witnesses (stars land on a finished call or a cop's sight), the street director, talk radio with news about you, a phone feed. The older list below stays for reference; items it shares with the GTA VI table move up with it.
@@ -146,7 +146,7 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] (Note) "Game glitches and keeps falling through floor."
 - [ ] (Note) Wheels don't turn. They need a turning animation.
 - [ ] (Note) Ben's hat is still wrong: it sits over his eyes.
-- [x] (Note) You can drive on water. You shouldn't be able to.
+- [x] (Note) You can drive on water. You shouldn't be able to. The shore stops your car now (`city.open_water`, checked by `_qa_shore`).
 - [ ] (Note) Flying through the windshield happens too easily. Only above about 50 mph.
 - [ ] (Note) M opens the map and it still doesn't show the Lower Mainland. The whole Lower Mainland should be mapped and drivable, out to Brookswood and beyond.
 - [ ] (Note) A little more traffic on the road.

@@ -39,10 +39,12 @@ def _step(dt):
         QA["hits"] += 1; QA["i"] += 1; QA["leg"] = 0.0
         if QA["i"] == len(ROUTE):
             QA["i"] -= 1  # hold at the target until the game ticks the mission over
+            swing = max(QA["gap"], default=0) - min(QA["gap"], default=0)
+            if swing < SWING:
+                return _finish(f"FAIL Joshua slides: his feet only swing {swing:.0f} cm")
+            if not MISSIONS.get_editor_property("Started"):  # missions never tick over on the title screen
+                return _finish(f"FAIL still on the title screen, so mission one cannot finish (feet swing {swing:.0f} cm, no slide). Start a new game in an empty slot while the city streams in")
             if MISSIONS.get_editor_property("Index") >= 1:
-                swing = max(QA["gap"], default=0) - min(QA["gap"], default=0)
-                if swing < SWING:
-                    return _finish(f"FAIL Joshua slides: his feet only swing {swing:.0f} cm")
                 return _finish(f"PASS mission one complete in {QA['t']:.0f}s, lowest z {QA['min_z']:.0f}, feet swing {swing:.0f} cm")
         return
     if QA["leg"] > 20:
