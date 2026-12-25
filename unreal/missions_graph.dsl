@@ -5,6 +5,8 @@
 ; the player went. 10 s more than 150 m from the cop loses them (Calm goes to -1, which also completes mission two).
 ; The cop within 4.5 m while the player is slower than 4 m/s is BUSTED: 3 s on the HUD, then back to the Apple Store
 ; on foot, mission two again.
+; Drive-by: left click in the car fires where the camera points (PunchT is the wait between shots). Six hits on the cop
+; (CopHits, an integer variable headless.py adds) stop it, which ends the chase the same way as losing it.
 ; Front end (drawn by BP_VVHud): Started false = startup art; Enter opens the three save slots (BP_VVSave in Slot1..3,
 ; Index + Pos, autosaved on every MISSION PASSED). A new game starts mission one with the tutorial: Tut walks the player
 ; through moving, punching, following the marker, stealing a car, driving and losing the cops, one GTA V-style help box
@@ -107,6 +109,7 @@
   (bind incar (== _returnvalue car))
   (if (and (and (== (Variables|Default|GetStars) 0) (>= (Variables|Default|GetCalm) 0.0)) incar)
     (Variables|Default|SetStars 1)
+    (Variables|Default|SetCopHits 0)
     (Utilities|Array|Clear (Variables|Default|GetTrail))
     (Class|BPCopCar|SetIndex :self cop :Index 0)
     (Transformation|SetActorLocation cop (Math|Vector|MakeVector (- (.x _returnvalue_1) (* 4000.0 (.x (Transformation|GetActorForwardVector _returnvalue)))) (- (.y _returnvalue_1) (* 4000.0 (.y (Transformation|GetActorForwardVector _returnvalue)))) -6840.0))
@@ -146,6 +149,23 @@
     ; through the AnimBP's DefaultSlot: the AnimBP keeps running, so no freeze (PlayAnimation swapped it out)
     (Animation|Montage|PlaySlotAnimationasDynamicMontage :self (Components|SkeletalMesh|GetAnimInstance :self wmesh) :Asset "/Game/Characters/Joshua2/JoshuaHero_m/SkeletalMeshes/JoshuaHero_mRight_Jab_from_Guard.JoshuaHero_mRight_Jab_from_Guard" :SlotNodeName "DefaultSlot" :BlendInTime 0.08 :BlendOutTime 0.15)
     (Game|Damage|ApplyRadialDamage :BaseDamage 50.0 :Origin (+ _returnvalue_1 (* (Transformation|GetActorForwardVector _returnvalue) 90.0)) :DamageRadius 110.0 :DamageCauser _returnvalue))
+  ; drive-by: aim is the camera's heading only (the car camera looks down a little), a hit is within 3 m of that line, up to 80 m
+  (if (and (and (and incar (not (Variables|Default|GetMenu))) (and (Variables|Default|GetStarted) (<= (Variables|Default|GetPunchT) 0.0))) (and (and (<= (Variables|Default|GetWasted) 0.0) (<= (Variables|Default|GetBusted) 0.0)) (Game|Player|WasInputKeyJustPressed :self pc :Key "LeftMouseButton")))
+    (Variables|Default|SetPunchT 0.25)
+    (bind aim (Transformation|GetActorForwardVector (Game|GetPlayerCameraManager 0)))
+    (bind camloc (Transformation|GetActorLocation (Game|GetPlayerCameraManager 0)))
+    (bind coploc (Transformation|GetActorLocation cop))
+    (bind along (+ (* (- (.x coploc) (.x camloc)) (.x aim)) (* (- (.y coploc) (.y camloc)) (.y aim))))
+    (bind side (- (* (- (.x coploc) (.x camloc)) (.y aim)) (* (- (.y coploc) (.y camloc)) (.x aim))))
+    (if (and (> (Variables|Default|GetStars) 0) (and (and (> along 0.0) (< along 8000.0)) (and (> side -300.0) (< side 300.0))))
+      (Variables|Default|SetCopHits (+ (Variables|Default|GetCopHits) 1))
+      (Variables|Default|SetMsg "You hit the cop car. Keep shooting.")
+      (Variables|Default|SetMsgT 2.0)
+      (if (>= (Variables|Default|GetCopHits) 6)
+        (Variables|Default|SetStars 0)
+        (Variables|Default|SetCalm -1.0)
+        (Variables|Default|SetMsg "You shot out the cop car. You lost them.")
+        (Variables|Default|SetMsgT 4.0))))
   (if (and (<= (Variables|Default|GetHealth) 0.0) (<= (Variables|Default|GetWasted) 0.0))
     (Variables|Default|SetWasted 5.0)
     (Variables|Default|SetStars 0)
@@ -188,7 +208,7 @@
     (select (== tut 2) "Run. Follow the yellow marker on the map, bottom left."
     (select (== tut 3) "Steal a car: walk up to the yellow marker and press E."
     (select (== tut 4) "W to drive, S to brake and reverse, A and D to steer."
-    (select (== tut 5) "The stars top right are your wanted level. Get far from the cop to lose him."
+    (select (== tut 5) "Stars are your wanted level. Get far away, or look back and left click to shoot the cop."
     (select (== tut 6) "Free roam: the whole Lower Mainland is open. Esc for the map and pause menu." ""))))))))
   (if (and (== tut 0) (> (Math|Vector|Distance2D(Vector) _returnvalue_1 (Variables|Default|GetTutPos)) 300.0)) (Variables|Default|SetTut 1))
   (if (and (== tut 1) (> (Variables|Default|GetPunchT) 0.0)) (Variables|Default|SetTut 2))
