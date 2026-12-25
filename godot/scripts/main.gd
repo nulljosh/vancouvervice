@@ -1863,7 +1863,12 @@ func _qa_police(check: Callable) -> void:
 	for c in A.cops: c.node.queue_free()
 	for b in A.blocks: A.cars.erase(b.node); b.node.queue_free()
 	A.cops.clear(); A.blocks.clear()
-	var th: Dictionary = A.add_ped(me + dir * 8.0, "thief"); var s1: int = A.shots_at_hero
+	var stand: Vector2 = A.here() + dir * 8.0; var from_h: Vector3 = player.global_position + Vector3(0, 1.1, 0)
+	for k in 16:  # they don't shoot through walls, and where the hero stands varies run to run: put the target where the two can see each other
+		var q: Vector2 = A.here() + dir.rotated(TAU * k / 16.0) * 8.0
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, 1.35, q.y), from_h); ray.exclude = [player.get_rid()]; ray.collision_mask = 1; ray.hit_from_inside = true
+		if not city.blocked(q) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): stand = q; break
+	var th: Dictionary = A.add_ped(stand, "thief"); var s1: int = A.shots_at_hero
 	for k in 40: A._walk(0.1)
 	check.call(A.shots_at_hero > s1, "mission targets shoot back (%d shots in 4 s)" % (A.shots_at_hero - s1))
 	A.peds.erase(th); th.node.queue_free()
