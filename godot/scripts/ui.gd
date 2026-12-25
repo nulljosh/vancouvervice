@@ -44,7 +44,7 @@ const TIPS := [
 	"Parking downtown takes cash, cards and a small piece of your soul.",
 	"The SkyTrain has no driver. The chase cars have three each.",
 	"Every new tower downtown is glass. Check your reflection before the heist.",
-	"A Canucks playoff run doubles the chaos in the city. Plan accordingly.",
+	"A hockey playoff run doubles the chaos in the city. Plan accordingly.",
 	"Raccoons in Stanley Park have seen more crime than you ever will.",
 	"Your landlord just raised the rent while you read this tip.",
 	"Tab switches between Joshua and Dad. Dad still has the garage door opener.",

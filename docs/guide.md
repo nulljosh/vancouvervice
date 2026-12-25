@@ -7,22 +7,22 @@ The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_
 
 WASD move or drive, mouse look, E get in or out, left click shoot, right click aim, Shift run, Space jump or handbrake, Tab switch hero, M map, Esc pause. Phones get a stick and buttons.
 
-## 1. GENIUS BAR
+## 1. BRAINIAC BAR
 
-**Joshua**, from Apple Store. Pays $1,200.
+**Joshua**, from Orchard Store. Pays $1,200.
 
-Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.
+Your laptop's ready. A guy in a vest picked it up an hour ago. He knew your name.
 
 1. Get in: Steal a car (E)
 2. Drive: Drive to Pierce's app studio by the Steam Clock
 3. Fight: Take out Pierce's vests (red tags)
-4. Chase: Pierce has your MacBook. Wreck his car (red marker)
+4. Chase: Pierce has your laptop. Wreck his car (red marker)
 5. Fight: Pierce is out and shooting. Drop him
-6. Grab: Grab your MacBook
+6. Grab: Grab your laptop
 7. Get in: Get back in the car (E)
-8. Drive: Back to the Apple Store
+8. Drive: Back to the Orchard Store
 9. Walk: Walk in for the free Wi-Fi
-10. Hold: Uploading to App Review. Stay in the store
+10. Hold: Uploading to Orchard Review. Stay in the store
 
 Passed: Approved overnight. First week of sales: half the rent.
 
@@ -279,7 +279,7 @@ Dad keeps the backup USB in his fish and chips hand at Kits Beach. A seagull tak
 5. Get in: Back in the van (E)
 6. Drive: Back to the garage
 
-Passed: The Tesla owner offers to pay in exposure. Dad invoices him anyway.
+Passed: The Wattson owner offers to pay in exposure. Dad invoices him anyway.
 
 ## 19. RAINY DAY
 

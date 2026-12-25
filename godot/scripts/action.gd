@@ -1156,21 +1156,21 @@ func _cruiser(q: Vector2) -> Dictionary:
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
 	"genius_bar": {
-		"hero": "Joshua", "giver": "APPLE STORE", "title": "GENIUS BAR", "sub": "Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.",
-		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # Apple Store on Robson, FastFollow by the Steam Clock
+		"hero": "Joshua", "giver": "ORCHARD STORE", "title": "BRAINIAC BAR", "sub": "Your laptop's ready. A guy in a vest picked it up an hour ago. He knew your name.",
+		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # the Orchard Store on Robson, FastFollow by the Steam Clock
 		"car": ["store", "clock"], "reward": 1200, "passed": "Approved overnight. First week of sales: half the rent.",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
 			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to Pierce's app studio by the Steam Clock"},
 			{"type": "kill", "at": "loft", "n": 2, "text": "Take out Pierce's vests (red tags)", "say": ["FASTFOLLOW", "Pierce's app studio. Two vests are reading your code."]},
-			{"type": "chase", "at": "loft", "text": "Pierce has your MacBook. Wreck his car (red marker)", "say": ["HE'S RUNNING", "Pierce, in the car, with your MacBook. Ram him."]},
+			{"type": "chase", "at": "loft", "text": "Pierce has your laptop. Wreck his car (red marker)", "say": ["HE'S RUNNING", "Pierce, in the car, with your laptop. Ram him."]},
 			{"type": "kill", "at": "drop", "n": 1, "text": "Pierce is out and shooting. Drop him", "say": ["HE'S OUT", "\"It's a fork, not a copy!\""]},
-			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your MacBook", "say": ["GOT HIM", "Grab the MacBook."]},
+			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your laptop", "say": ["GOT HIM", "Grab the laptop."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Pierce ships his copy Friday. Ship yours first."]},
-			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Apple Store", "call": ["MOM", "Did you eat today? Your father says you're stealing cars now."]},
+			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Orchard Store", "call": ["MOM", "Did you eat today? Your father says you're stealing cars now."]},
 			{"type": "walk_to", "at": "store", "r": 3.0, "text": "Walk in for the free Wi-Fi"},
-			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to App Review. Stay in the store", "say": ["APPLE STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
+			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to Orchard Review. Stay in the store", "say": ["ORCHARD STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
 		],
 	},
 	"burrard_bridge": {
@@ -1205,7 +1205,7 @@ const MISSIONS := {
 		],
 	},
 	"demo_day": {
-		"giver": "BEN", "hero": "Joshua", "title": "DEMO DAY", "sub": "FastFollow is pitching investors at the convention centre. Slide 3 says \"We're Uber for apps that already exist.\"",
+		"giver": "BEN", "hero": "Joshua", "title": "DEMO DAY", "sub": "FastFollow is pitching investors at the convention centre. Slide 3 says \"We're a taxi app for apps that already exist.\"",
 		"places": {"start": "home", "hall": [552, -612, "curb"]},  # Canada Place and the convention centre
 		"car": ["start", "hall"], "reward": 1500, "film": 600.0, "limit": 1200.0,
 		"passed": "The investors fund your app instead. Pierce says it's \"a pivot\".",
@@ -1214,7 +1214,7 @@ const MISSIONS := {
 			{"type": "steal", "text": "Get in a car (E)"},
 			{"type": "drive_to", "at": "hall", "r": 18.0, "slow": 4.0, "time": 240.0, "text": "Get to the convention centre before the pitch", "call": ["MOM", "Are you wearing the nice shirt? Wear the nice shirt."]},
 			{"type": "walk_to", "at": "hall", "r": 3.0, "text": "Walk in like you're on the guest list"},
-			{"type": "hold", "at": "hall", "r": 6.0, "s": 8.0, "text": "Swap their pitch deck for your changelog", "say": ["DEMO DAY", "Slide 3: \"We're Uber for apps that already exist.\""]},
+			{"type": "hold", "at": "hall", "r": 6.0, "s": 8.0, "text": "Swap their pitch deck for your changelog", "say": ["DEMO DAY", "Slide 3: \"We're a taxi app for apps that already exist.\""]},
 			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SECURITY", "Pierce's head of security is also his roommate. He called it in."]},
 			{"type": "lose_stars", "at": "hall", "text": "Lose the cops"},
 		],
@@ -1366,10 +1366,10 @@ const MISSIONS := {
 		],
 	},
 	"spring_tension": {
-		"giver": "MOM", "hero": "Brian", "title": "SPRING TENSION", "sub": "A torsion spring snapped on West 4th. There's a Tesla trapped behind the door and its owner is \"working from the car\".",
+		"giver": "MOM", "hero": "Brian", "title": "SPRING TENSION", "sub": "A torsion spring snapped on West 4th. There's a Wattson trapped behind the door and its owner is \"working from the car\".",
 		"places": {"garage": "home", "client": [-2400, 1532, "curb"]},  # a house on West 4th in Kits
 		"car": ["garage", "client"], "body": "van", "reward": 250, "film": 420.0, "limit": 900.0,
-		"passed": "The Tesla owner offers to pay in exposure. Dad invoices him anyway.",
+		"passed": "The Wattson owner offers to pay in exposure. Dad invoices him anyway.",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},

@@ -5,7 +5,7 @@ root = pathlib.Path(__file__).resolve().parent.parent
 src = (root / "godot/scripts/action.gd").read_text()
 body = src[src.index("const MISSIONS := {"):]; body = body[: body.index("\n}\n")]
 b = re.split(r'\n\t"([a-z_]+)": \{', body)[1:]
-LANES = [("Joshua", "Joshua", "Get his MacBook back from Pierce and FastFollow"),
+LANES = [("Joshua", "Joshua", "Get his laptop back from Pierce and FastFollow"),
          ("Ben", "Ben", "Keep the garage door business alive"),
          ("Sarah", "Sarah", "Hack the people who took it all"),
          ("Brian", "Dad", "Save the family business; ends on the finale")]

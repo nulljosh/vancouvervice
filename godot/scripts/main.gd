@@ -433,6 +433,7 @@ static func read_map(text: String) -> Dictionary:
 	var js := JSON.new(); if js.parse(text) != OK or not js.data is Dictionary: return {}
 	for k in ["origin", "buildings", "roads", "water", "parks"]:
 		if not js.data.get(k) is Array: return {}
+	preload("res://scripts/parody.gd").rename(js.data)  # no real chain on a sign
 	return js.data
 
 ## Writes a user:// file. False when it can't (a full or locked disk, browser storage blocked): writing to the
@@ -952,6 +953,12 @@ func _qa(dt: float) -> void:
 		_join(jd, south, [[-100.0, -100.0, 100.0, 100.0]], []); _join(jd, west, [[-100.0, -100.0, 100.0, 100.0], [-100.0, 0.0, 100.0, 300.0]], [])
 		check.call(jd.roads.size() == 3 and jd.roads[1].p[0] == [0.0, 110.0] and jd.pois.size() == 1 and jd.water.size() == 1 and jd.water[0].all(func(q): return q[1] > 99.9), "maps join on any side, one after another: nothing twice, road ends meet, water cut at the seam (%d roads, %d shops, %d water)" % [jd.roads.size(), jd.pois.size(), jd.water.size()])
 		check.call(["lots", "woods", "fields"].all(func(l): return jd[l].size() == 1 and jd[l][0][0] == [0.0, 140.0]), "a joined map brings its parking lots, woods and fields, once each")
+		# No real chain on a sign: jokes instead, the same after a second pass, and local shops, streets and stations left alone
+		var Pj := preload("res://scripts/parody.gd"); var real := ["Starbucks Reserve", "Tim Hortons", "TD Canada Trust", "TD", "McDonald’s", "RBC Royal Bank", "Apple Store"]
+		check.call(real.all(func(n): return Pj.shop(n) != n and Pj.shop(Pj.shop(n)) == Pj.shop(n)) and ["Bell Street Cafe", "Lee's Donuts", "Vancity Barber Shop", "Fairmont Medical Building"].all(func(n): return Pj.shop(n) == n), "chains get joke names, local shops keep theirs (%s)" % ", ".join(real.map(func(n): return Pj.shop(n))))
+		check.call(Pj.tower("Royal Bank Tower") == "Royal Bunk Tower" and Pj.tower("Marine Building") == "Marine Building" and Pj.tower("Waterfront Station") == "Waterfront Station", "bank towers too, landmarks not")
+		var left: Array = props.pois.filter(func(q): return Pj.shop(str(q[3])) != str(q[3])).map(func(q): return q[3])
+		check.call(props.pois.size() > 100 and left.is_empty(), "no real chain left on this map's %d shops %s" % [props.pois.size(), str(left.slice(0, 5))])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
 		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom

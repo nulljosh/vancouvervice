@@ -396,7 +396,7 @@ func _gas(kp: Vector2, out: Vector2) -> void:
 	sign.position = Vector3(0, 6.0, 4.0); sign.visibility_range_end = 260.0; root.add_child(sign)
 	var door3: Vector3 = root.to_global(Vector3(0, 0, 8.3)); var door := Vector2(door3.x, door3.z)
 	var st := {"at": door, "cool": 0.0, "take": 400 + absi(hash(Vector2i(door.round()))) % 600, "gas": true}
-	stores.append(st); _store(door, "GAS 24/7")
+	stores.append(st); _store(door, "OPEN LATE")
 	gas.append({"at": kp, "out": out, "store": st, "pumps": pumps})
 
 ## A round, a ram or a blast at `at`: blows the pump it hits (true), and the one beside it goes too.
@@ -420,7 +420,7 @@ func blast(at: Vector3) -> void:
 		for p in g.pumps:
 			if p.back <= 0.0 and p.at.distance_to(at) < 6.0: _blow(p)
 
-func _store(at: Vector2, word := "24/7", col := Color("#5fd35a")) -> void:
+func _store(at: Vector2, word := "OPEN LATE", col := Color("#5fd35a")) -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.15
 	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 1, 1, 0.8); tm.material = rm
 	ring.mesh = tm; ring.position = Vector3(at.x, 0.12, at.y); ring.visibility_range_end = 160.0; add_child(ring)
@@ -434,7 +434,7 @@ func try_rob() -> bool:
 	var me: Vector2 = action.here()
 	for st in stores:
 		if me.distance_to(st.at) > 1.6: continue
-		if st.cool > action.clock: action._say("GASTOWN GAS" if st.get("gas", false) else "24/7", "Cleaned out. Come back later."); return true
+		if st.cool > action.clock: action._say("GASTOWN GAS" if st.get("gas", false) else "CORNER STORE", "Cleaned out. Come back later."); return true
 		robbing = st; rob_t = 0.0; rob_cash = 0.0; st.cool = action.clock + 600.0
 		if action.wanted < 1: action.crime(1)
 		action.react(Vector3(st.at.x, 1, st.at.y), 25.0, 0.7)
