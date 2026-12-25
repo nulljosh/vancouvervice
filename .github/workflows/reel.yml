@@ -71,7 +71,7 @@ jobs:
               - { name: lp-mission, args: "--demo --as Joshua --hour 16.5", res: "1920x1080", crf: 16 }  # from here down: the let's play's takes, HUD on, 1080p (tools/guide cuts them to the voice)
               - { name: lp-shops, args: "--demo --shops --hour 17", res: "1920x1080", crf: 16 }
               - { name: lp-tab, args: "--demo --as Joshua --cross --hour 18.5", res: "1920x1080", crf: 16 }
-              - { name: lp-crash, args: "--demo --crash --hour 17.5", res: "1920x1080", crf: 16 }
+              - { name: lp-crash, args: "--demo --as Joshua --crash --hour 17.5", res: "1920x1080", crf: 16 }
               - { name: lp-police, args: "--demo --as Joshua --police --hour 19", res: "1920x1080", crf: 16 }
               - { name: lp-sarah, args: "--demo --as Sarah --mission guest_wifi --hour 14", res: "1920x1080", crf: 16 }
               - { name: lp-highway, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 20.5", engine: "--quit-after 3600", res: "1920x1080", crf: 16 }
@@ -167,6 +167,8 @@ jobs:
         working-directory: godot
         run: |
           mkdir -p ../out; python3 ../tools/godot_data.py > /dev/null
+          # A film is as big as the project says, whatever --resolution asks for: a clip with its own size says so here.
+          RES="${{ matrix.res }}"; if [ -n "$RES" ]; then python3 -c "import sys; p='project.godot'; s=open(p).read(); k='window/size/viewport_height=720'; w,h=sys.argv[1].split('x'); assert k in s; open(p,'w').write(s.replace(k, k+'\nwindow/size/window_width_override='+w+'\nwindow/size/window_height_override='+h, 1))" "$RES"; fi
           $IMPORT --headless --import . > /dev/null 2>&1 || true
           date; $FILM ${{ matrix.engine }} --path . --resolution ${{ matrix.res || '1280x720' }} --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
           date; cd ../out
