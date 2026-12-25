@@ -4,7 +4,7 @@ import { chromium, webkit, devices } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const out = process.argv[2] || 'out-web';
-const url = process.argv[3] || 'https://vancouvervice.jaybulb.com/native/';
+const url = process.argv[3] || 'https://crimecouver.jaybulb.com/native/';
 mkdirSync(out, { recursive: true });
 // WEB_ENGINE=webkit plays it as an iPhone (Safari's engine); the default is desktop Chromium.
 const wk = process.env.WEB_ENGINE === 'webkit';

@@ -4,7 +4,7 @@ extends Node3D
 ## everyone else in the city walks or drives past you with their name overhead. You can't bump, shoot or rob each other yet.
 ## Positions travel in downtown's metres whatever map you're on, so two players meet only when they're in the same place.
 
-const URL := "wss://vancouvervice.jaybulb.com/ws"
+const URL := "wss://crimecouver.jaybulb.com/ws"
 const NEAR := 400.0        # a player's body is only built this close
 const MAX_BODIES := 16
 const GONE := 10.0         # seconds without a word before a player is dropped

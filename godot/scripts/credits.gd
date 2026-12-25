@@ -2,7 +2,7 @@ extends RefCounted
 ## What the Credits screen says. Every asset that ships from someone else is named here with its licence.
 const LINES := [
 	["CRIMECOUVER", "A Scold game by Joshua Trommel"],
-	["THE CITY", "Map data from OpenStreetMap contributors, under the Open Database License (ODbL) 1.0. openstreetmap.org/copyright\n\nSome building footprints from the Overture Maps Foundation (OpenStreetMap, Microsoft and Google footprints), ODbL 1.0. overturemaps.org\n\nThe game's own map files are made from that data and are free to anyone under the same licence, at github.com/nulljosh/vancouvervice"],
+	["THE CITY", "Map data from OpenStreetMap contributors, under the Open Database License (ODbL) 1.0. openstreetmap.org/copyright\n\nSome building footprints from the Overture Maps Foundation (OpenStreetMap, Microsoft and Google footprints), ODbL 1.0. overturemaps.org\n\nThe game's own map files are made from that data and are free to anyone under the same licence, at github.com/nulljosh/crimecouver"],
 	["WEATHER", "Data Source: Environment and Climate Change Canada"],
 	["PEOPLE, CARS AND PICTURES", "Some of the people, vehicles, animations and painted pictures were made with AI image and 3D tools (Higgsfield, Meshy and Hyper3D Rodin) for this game. Nothing is made by AI while you play."],
 	["MUSIC AND SOUND", "Every song and sound is made from scratch by the game's own tools. No samples, no recordings."],
