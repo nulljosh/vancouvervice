@@ -2,6 +2,8 @@ extends Control
 ## The radar and the big map. The whole city is drawn once into one texture (roads, buildings, parks, water from the
 ## map data); the radar is a round window onto it that turns with the camera, the big map (M, or Map in the pause menu)
 ## is the same texture flat, north up, with wheel zoom and drag. Overlays: you, the objective, cops and targets.
+## That one texture is 2.5 m a pixel, a blur close up. So a second, small one (`fine`) draws the same shapes again for just
+## the part you are looking at, a map pixel to a screen pixel, whenever you zoom or leave the part it covers (_sharpen).
 
 const Slice := preload("res://scripts/slice.gd")
 const MPP := 2.5                       # metres per map pixel (more on big maps, so the texture stays under 8192 px)
@@ -21,6 +23,8 @@ uniform vec2 center;      // map uv under the middle of the rect
 uniform float rot;        // radians, turns the map so camera-forward is up
 uniform vec2 view_m;      // metres across the rect (x, y)
 uniform vec2 map_m;       // metres across the whole texture
+uniform sampler2D fine : filter_linear;
+uniform vec4 fine_uv = vec4(0.0);  // the part of the map `fine` covers: corner and size, in map uv (no size: not drawn yet)
 uniform bool round_rect = true;
 uniform vec4 sea : source_color = vec4(0.235, 0.435, 0.588, 1.0);
 void fragment() {
@@ -30,12 +34,25 @@ void fragment() {
 	vec2 m = vec2(cos(rot) * d.x - sin(rot) * d.y, sin(rot) * d.x + cos(rot) * d.y) * view_m;
 	vec2 uv = center + m / map_m;
 	vec4 c = (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) ? sea : texture(map, uv);
+	vec2 f = (uv - fine_uv.xy) / max(fine_uv.zw, vec2(1e-6));
+	if (fine_uv.z > 0.0 && f.x > 0.0 && f.y > 0.0 && f.x < 1.0 && f.y < 1.0 && uv.x > 0.0 && uv.y > 0.0 && uv.x < 1.0 && uv.y < 1.0) c = texture(fine, f);
 	if (round_rect) c.rgb = mix(c.rgb, vec3(0.02), smoothstep(0.455, 0.5, r));
 	COLOR = vec4(c.rgb, 0.94);
 }
 """
 
+## Streets: one mesh, with uv.y running from -1 to 1 across each. The edge is softened over one pixel at any zoom.
+const STREET := """
+shader_type canvas_item;
+void fragment() { COLOR.a *= clamp((1.0 - abs(UV.y)) / max(fwidth(UV.y), 1e-5), 0.0, 1.0); }
+"""
+const FINE := 3072                     # px across the sharp picture, at most (1280 in a browser or on a phone)
+
 var main: Node
+var fine: SubViewport
+var fine_at := Rect2()                 # what it covers, in metres
+var fine_mpp := 0.0                    # and how fine it is (0: not in use)
+var _asked := 0.0                      # how fine the screen was when it was drawn
 var land: Node   # the city this map is of, while it is still being built behind the one you are in (web.gd)
 var origin := Vector2.ZERO             # world x, z of map pixel (0, 0)
 var size_px := Vector2i.ONE
@@ -69,16 +86,16 @@ func build(data: Dictionary, host: Node) -> void:
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
 	var bg := ColorRect.new(); bg.color = LAND; bg.size = Vector2(size_px); vp.add_child(bg)
 	var tri := MeshInstance2D.new(); tri.mesh = await _fills(data); vp.add_child(tri)
-	var roads: Array = data.get("roads", []); var some := roads.size() if Slice.share == 0 else 1500
-	for major in [false, true]:
-		for i in range(0, roads.size(), maxi(some, 1)):  # sliced, a batch of streets is drawn each frame
-			var lines := Node2D.new(); vp.add_child(lines); lines.draw.connect(_roads.bind(lines, roads.slice(i, i + some), major))
-			if Slice.share > 0: await Slice.rest()
+	var roads: Array = data.get("roads", [])
+	var st := MeshInstance2D.new(); st.mesh = await _streets(roads); st.material = ShaderMaterial.new(); st.material.shader = Shader.new(); st.material.shader.code = STREET; vp.add_child(st)
 	vp.render_target_update_mode = SubViewport.UPDATE_ONCE  # drawn once, when every street is in
 	tex = vp.get_texture()
+	fine = SubViewport.new(); fine.disable_3d = true; fine.size = Vector2i(2, 2); fine.world_2d = vp.world_2d; fine.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	if RenderingServer.get_current_rendering_method() != "gl_compatibility": fine.msaa_2d = Viewport.MSAA_4X  # building corners
+	add_child(fine)
 	await _graph(roads)
 	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = SHADER
-	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("map_m", Vector2(size_px) * mpp)
+	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("fine", fine.get_texture()); mat.set_shader_parameter("map_m", Vector2(size_px) * mpp)
 	disc = ColorRect.new(); disc.material = mat; disc.show_behind_parent = true; disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	disc.set_anchors_preset(Control.PRESET_FULL_RECT); add_child(disc)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -104,14 +121,59 @@ func _fills(data: Dictionary) -> ArrayMesh:
 	if v.size() > 0: m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	return m
 
-## Streets drawn at their real width; the wide arterials and highways in yellow, like a road atlas.
-func _roads(n: Node2D, roads: Array, major: bool) -> void:
-	for r in roads:
-		var w: float = r.get("w", 8.0)
-		if (w >= 15.0) != major: continue
-		var pts := PackedVector2Array()
-		for q in r.p: pts.append(_px(q[0], q[1]))
-		if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / mpp, 1.6), true)
+## Streets at their real width as one mesh; the wide arterials and highways go last, in yellow, like a road atlas. Corners
+## are mitred, and each end runs on a little so that streets meet without a notch.
+func _streets(roads: Array) -> ArrayMesh:
+	var v := PackedVector2Array(); var c := PackedColorArray(); var uv := PackedVector2Array(); var ix := PackedInt32Array()
+	for major in [false, true]:
+		for r in roads:
+			if Slice.due(): await Slice.rest()
+			var w: float = r.get("w", 8.0)
+			if (w >= 15.0) != major: continue
+			var pts := PackedVector2Array()
+			for q in r.p:
+				var at := _px(q[0], q[1])
+				if pts.is_empty() or at.distance_squared_to(pts[-1]) > 0.0001: pts.append(at)
+			var n := pts.size()
+			if n < 2: continue
+			var half := maxf(w / mpp, 1.6) * 0.5; var col := MAJOR if major else ROAD
+			for i in n:
+				var a := (pts[i] - pts[i - 1]).normalized() if i > 0 else (pts[1] - pts[0]).normalized()
+				var b := (pts[i + 1] - pts[i]).normalized() if i < n - 1 else a
+				var side := (a + b).orthogonal()
+				side = a.orthogonal() if side.length_squared() < 0.01 else side.normalized() / maxf(side.normalized().dot(a.orthogonal()), 0.5)
+				var p := pts[i] + (-a * half * 0.7 if i == 0 else (a * half * 0.7 if i == n - 1 else Vector2.ZERO))
+				var k := v.size(); v.append(p + side * half); v.append(p - side * half); uv.append(Vector2(0, 1)); uv.append(Vector2(0, -1)); c.append(col); c.append(col)
+				if i > 0: ix.append_array(PackedInt32Array([k - 2, k - 1, k, k, k - 1, k + 1]))
+	var m := ArrayMesh.new()
+	if v.size() > 0:
+		var arr := []; arr.resize(Mesh.ARRAY_MAX); arr[Mesh.ARRAY_VERTEX] = v; arr[Mesh.ARRAY_COLOR] = c; arr[Mesh.ARRAY_TEX_UV] = uv; arr[Mesh.ARRAY_INDEX] = ix
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+## Draws the part in view again, sharp. `c`: the middle, `view`: metres across. Nothing to do while the last one still
+## covers the view and is about as fine as the screen, or when the whole-map texture is fine enough already.
+func _sharpen(c: Vector2, view: Vector2) -> void:
+	var px := size.x * maxf(get_viewport().get_final_transform().get_scale().x, 1.0)  # real pixels: the UI is laid out in 1280x720
+	var want := view.x / maxf(px, 1.0)
+	if want > mpp * 0.8: _coarse(); return
+	var need := Rect2(c - view * 0.5, view) if full else Rect2(c - view * 0.71, view * 1.42)  # the radar turns
+	if fine_mpp > 0.0 and fine_at.encloses(need) and want > _asked * 0.7 and want < _asked * 1.5: return
+	var most := 1280 if OS.has_feature("web") or OS.has_feature("mobile") else FINE
+	var over := need.grow(maxf(need.size.x, need.size.y) * (0.15 if full else 0.5))
+	fine_mpp = maxf(want, maxf(over.size.x, over.size.y) / most)
+	if fine_mpp > mpp * 0.8: _coarse(); return
+	_asked = want; fine_at = over; var at := Vector2i((over.size / fine_mpp).ceil()).max(Vector2i(2, 2))
+	if fine.size != at: fine.size = at
+	var k := mpp / fine_mpp  # the shapes are in the big texture's pixels
+	fine.canvas_transform = Transform2D(0.0, Vector2(k, k), 0.0, -_px(over.position.x, over.position.y) * k)
+	fine.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var all := Vector2(size_px) * mpp; var o := (over.position - origin) / all; var sz := Vector2(at) * fine_mpp / all
+	mat.set_shader_parameter("fine_uv", Vector4(o.x, o.y, sz.x, sz.y))
+
+func _coarse() -> void:
+	if fine_mpp > 0.0 and fine_at.has_area(): fine.size = Vector2i(2, 2)  # its memory goes back
+	fine_mpp = 0.0; fine_at = Rect2(); mat.set_shader_parameter("fine_uv", Vector4.ZERO)
 
 ## Streets as a graph: OSM roads share their junction points, so equal coordinates join up. Pieces through buildings are left out.
 func _graph(roads: Array) -> void:
@@ -248,10 +310,10 @@ func _process(dt: float) -> void:
 	mat.set_shader_parameter("center", (c - origin) / (Vector2(size_px) * mpp))
 	mat.set_shader_parameter("round_rect", not full)
 	if full:
-		mat.set_shader_parameter("rot", 0.0); mat.set_shader_parameter("view_m", Vector2(zoom, zoom * size.y / size.x))
+		mat.set_shader_parameter("rot", 0.0); mat.set_shader_parameter("view_m", Vector2(zoom, zoom * size.y / size.x)); _sharpen(c, Vector2(zoom, zoom * size.y / size.x))
 	else:
 		var span := 260.0 + (minf(absf(A.car_v), 30.0) * 8.0 if A and A.car else 0.0)  # pull out at speed
-		mat.set_shader_parameter("rot", -main.player.yaw); mat.set_shader_parameter("view_m", Vector2(span, span))
+		mat.set_shader_parameter("rot", -main.player.yaw); mat.set_shader_parameter("view_m", Vector2(span, span)); _sharpen(c, Vector2(span, span))
 	queue_redraw()
 
 ## World point to a spot on this control. The radar turns with the camera and pins far points to its rim.

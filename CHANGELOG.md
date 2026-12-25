@@ -9,12 +9,13 @@ Fix: in the browser you can switch to anyone with Tab as soon as you're in the s
 Fix: on a very slow computer the rest of the city now finishes building in the browser. It could take more than 15 minutes.
 Fix: the browser game no longer lags while the rest of the city builds behind you, and it gives back a graphics step that a computer can't keep up with.
 Fix: the game goes easy on your computer when you're not playing. The desktop app draws 10 frames a second behind another window, and the landing page draws half as many until you click.
+New: the big map is sharp. Zoom in and streets and buildings stay crisp instead of turning to a blur, and so does the radar.
 New: no real brands. The chains and bank towers have joke names now, so it's Fourbucks, Tim Shortons and the Royal Bunk Tower. Joshua's first mission is at the Orchard Store. Local shops and streets keep their real names.
 New: Joshua looks like Joshua. Brown eyes, round tortoiseshell glasses, and real ginger hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.
 New: play as Sarah. Joshua's sister is the fourth hero on Tab, with her own face, long hair and a three-mission story: Guest Wi-Fi, Two-Factor and Exit Interview.
 New: the landing page is the game. It plays at the top of the page with no button to press first; downloads, the crew, the trailer and the missions are below it.
 New mission: The Favour. Joshua's sister Sarah is in the game. Pick her up by the Steam Clock and get her to a job interview on Burrard in five minutes. She won't get in with cops around, and two stars on the way loses her.
-Fix: Ben's cap. It had slid down over his eyes. It's a new cap now, deeper, with a half-moon opening and a curved strap, and it sits at his hairline. It's a normal size too, and his hair lies flat under it.
+Fix: Ben's cap. It had slid down over his eyes. It's a new cap now, deeper, with a half-moon opening and a curved strap, and it sits at his hairline. It's a normal size too, and his hair lies flat under it. It says 604 now.
 Fix: the browser game no longer gives up on big screens. It draws at up to 2560x1440 however large the display is, starts light and adds detail once it runs smoothly. If the browser still stops the graphics, Try again comes back lighter and the message says what happened.
 Fix: the browser game fits a phone. The title and buttons stay on the screen either way up, and New game starts the game instead of loading the page again.
 Fix: the title screen's pictures fill their panels in the browser instead of leaving white gaps.

@@ -961,6 +961,11 @@ func _qa(dt: float) -> void:
 		var left: Array = props.pois.filter(func(q): return Pj.shop(str(q[3])) != str(q[3])).map(func(q): return q[3])
 		check.call(props.pois.size() > 100 and left.is_empty(), "no real chain left on this map's %d shops %s" % [props.pois.size(), str(left.slice(0, 5))])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
+		# (With no window the screen is 64 px, so the check sets a real size.) Close up, the part you look at is drawn again at the screen's own sharpness; zoomed right out it isn't needed
+		var zm: float = map.zoom; var was_size: Vector2 = map.size; map.size = Vector2(1280, 720); map.zoom = 400.0; map._process(0.0); var close: float = map.fine_mpp; var over: Rect2 = map.fine_at
+		map.pan = Vector2(900, 0); map._process(0.0); var moved_on: bool = map.fine_at != over and map.fine_at.has_point(action.here() + map.pan)
+		map.zoom = 9000.0; map._process(0.0); var far_out: float = map.fine_mpp; map.pan = Vector2.ZERO; map.zoom = zm; map.size = was_size; map._process(0.0)
+		check.call(close > 0.0 and close < 0.5 and over.has_point(action.here()) and moved_on and far_out == 0.0 and map.fine.size.x <= map.FINE, "the big map is sharp close up (%.2f m a pixel, was %.1f)" % [close, map.mpp])
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
 		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom
 		var minus := InputEventKey.new(); minus.keycode = KEY_MINUS; minus.pressed = true; map._input(minus)
