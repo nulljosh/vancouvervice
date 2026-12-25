@@ -4,13 +4,16 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 
 ## 6.0.0: Sarah
 New name: Vancouver Vice is now Crimecouver. Your saved games come with you.
+New: play with a controller. Xbox, PlayStation and Switch Pro pads and the Steam Deck work everywhere: walking, driving, shooting, the menus, the map and shop counters. The prompts name the buttons on the pad in your hands, and it rumbles when you shoot, crash or get hit.
+New: Credits, in Settings. It names the map data, the weather service, the tools the art was made with, the font and the engine.
+Fix: live weather comes from Environment and Climate Change Canada now, read at Vancouver itself.
 New: the browser game starts on the streets round you in seconds, and the rest of the city builds behind you while you play.
 Fix: in the browser you can switch to anyone with Tab as soon as you're in the street. It used to wait for the whole city to finish building.
 Fix: on a very slow computer the rest of the city now finishes building in the browser. It could take more than 15 minutes.
 Fix: the browser game no longer lags while the rest of the city builds behind you, and it gives back a graphics step that a computer can't keep up with.
 Fix: the game goes easy on your computer when you're not playing. The desktop app draws 10 frames a second behind another window, and the landing page draws half as many until you click.
 New: the big map is sharp. Zoom in and streets and buildings stay crisp instead of turning to a blur, and so does the radar.
-New: no real brands. The chains and bank towers have joke names now, so it's Fourbucks, Tim Shortons and the Royal Bunk Tower. Joshua's first mission is at the Orchard Store. Local shops and streets keep their real names.
+New: no real brands. The chains and bank towers have joke names now, so it's Fourbucks, Tim Shortons and the Royal Bunk Tower. The fashion labels, car dealers and hotels have them too, and the menu paintings show no real logo. Joshua's first mission is at the Orchard Store. Local shops and streets keep their real names.
 New: Joshua looks like Joshua. Brown eyes, round tortoiseshell glasses, and real ginger hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.
 New: play as Sarah. Joshua's sister is the fourth hero on Tab, with her own face, long hair and a three-mission story: Guest Wi-Fi, Two-Factor and Exit Interview.
 New: the landing page is the game. It plays at the top of the page with no button to press first; downloads, the crew, the trailer and the missions are below it.

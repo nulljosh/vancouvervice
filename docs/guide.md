@@ -5,7 +5,7 @@ The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_
 
 ## Controls
 
-WASD move or drive, mouse look, E get in or out, left click shoot, right click aim, Shift run, Space jump or handbrake, Tab switch hero, M map, Esc pause. Phones get a stick and buttons.
+WASD move or drive, mouse look, E get in or out, left click shoot, right click aim, Shift run, Space jump or handbrake, Tab switch hero, M map, Esc pause. Phones get a stick and buttons. A controller works everywhere: left stick moves, right stick looks, the triggers aim and shoot (brake and gas in a car), Y gets in or out; the full list is in Settings > Controls.
 
 ## 1. BRAINIAC BAR
 
