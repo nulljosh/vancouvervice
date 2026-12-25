@@ -2,7 +2,7 @@
 #   ~/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup --python tools/snapback.py -- godot/assets/snapback.glb
 # Units are metres. Origin is the centre of the band (where the cap meets the head); the brim points
 # forward (-Y in Blender, +Z in glTF and Godot). Six panels with sunken seams, an eyelet on each, a top
-# button, a flat brim with a dark underside, and the back arch with its snap strap.
+# button, a flat brim with a dark underside, and the half-moon opening with its piping and snap strap.
 # Materials: "Cloth" (player.gd tints it), "Under", "Strap", "Eyelet".
 import bpy, bmesh, math, os, sys
 from mathutils import Vector
@@ -25,13 +25,16 @@ CLOTH = mat("Cloth", srgb("#005a9c")); UNDER = mat("Under", srgb("#2c3434")); ST
 EYE = mat("Eyelet", srgb("#2a3f52"))
 
 RX, RY = 0.112, 0.128         # half width, half depth of the band
-H_FRONT, H_BACK = 0.1, 0.078  # crown height at the front and back
-SEG, RINGS = 72, 18
+H_FRONT, H_BACK = 0.135, 0.12  # crown height at the front and back: deep enough to hold a full head of hair
+BOXY = 0.6                    # 1 = a round dome (hair pokes through it), lower = steep sides like a real snapback
+SEG, RINGS = 96, 24
+ARCH_W, ARCH_H = 0.037, 0.05   # the half-moon opening above the strap: half width, height
 
 def crown_point(az, el):
     # az: 0 = front (-Y), el: 0 = band .. pi/2 = top
-    x = math.sin(az) * math.cos(el) * RX
-    y = -math.cos(az) * math.cos(el) * RY
+    r = math.cos(el) ** BOXY
+    x = math.sin(az) * r * RX
+    y = -math.cos(az) * r * RY
     front = (1.0 - math.cos(az)) * 0.5          # 0 front .. 1 back
     h = H_FRONT + (H_BACK - H_FRONT) * front
     h += ((H_FRONT + H_BACK) * 0.5 - h) * math.sin(el) ** 4   # every panel meets the button at one height
@@ -56,9 +59,6 @@ for r in range(RINGS):
     for s in range(SEG):
         a, b = grid[r][s], grid[r][(s + 1) % SEG]
         c, d = grid[r + 1][(s + 1) % SEG], grid[r + 1][s]
-        az = (s + 0.5) / SEG * math.tau
-        # back arch opening: the bottom of the back panels, about 7 cm wide and 4.5 cm tall
-        if math.cos(az) < -0.93 and r < 7: continue
         bm.faces.new((a, b, c, d))
 for s in range(SEG):
     bm.faces.new((grid[RINGS][s], grid[RINGS][(s + 1) % SEG], top))
@@ -66,6 +66,26 @@ me = bpy.data.meshes.new("Crown"); bm.to_mesh(me); bm.free()
 crown = bpy.data.objects.new("Crown", me); bpy.context.collection.objects.link(crown)
 crown.data.materials.append(CLOTH); crown.data.materials.append(UNDER)
 sol = crown.modifiers.new("thick", "SOLIDIFY"); sol.thickness = 0.0035; sol.offset = -1.0; sol.material_offset = 1
+# The half-moon opening at the back, cut clean through the solid cap.
+bpy.ops.mesh.primitive_cylinder_add(vertices=64, radius=1.0, depth=0.12, location=(0, RY, 0.0), rotation=(math.pi / 2, 0, 0))
+cutter = bpy.context.active_object; cutter.scale = (ARCH_W, ARCH_H, 1.0); cutter.data.materials.append(CLOTH)
+cut = crown.modifiers.new("arch", "BOOLEAN"); cut.operation = "DIFFERENCE"; cut.object = cutter; cut.solver = "EXACT"
+bpy.context.view_layer.objects.active = crown
+for md in ("thick", "arch"): bpy.ops.object.modifier_apply(modifier=md)
+bpy.data.objects.remove(cutter)
+crown_bvh = BVHTree.FromObject(crown, bpy.context.evaluated_depsgraph_get())
+def tube(name, pts, r, material):   # a round cord through pts (piping round the opening)
+    cu = bpy.data.curves.new(name, "CURVE"); cu.dimensions = "3D"; cu.bevel_depth = r; cu.bevel_resolution = 2
+    sp = cu.splines.new("POLY"); sp.points.add(len(pts) - 1)
+    for q, v in zip(sp.points, pts): q.co = (*v, 1.0)
+    o = bpy.data.objects.new(name, cu); bpy.context.collection.objects.link(o); cu.materials.append(material)
+    bpy.ops.object.select_all(action="DESELECT"); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.convert(target="MESH"); return o
+edge = []
+for i in range(41):
+    t = math.pi * i / 40; x, z = math.cos(t) * (ARCH_W + 0.0012), max(math.sin(t) * (ARCH_H + 0.0012), 0.001)
+    hit = crown_bvh.ray_cast(Vector((x, 0.4, z)), Vector((0, -1, 0)))[0]
+    if hit: edge.append(hit)
+tube("Piping", edge, 0.0016, CLOTH)
 
 # Brim: a flat D in front of the band, deepest at the centre, with a gentle camber at the sides.
 bm = bmesh.new(); inner, outer = [], []
@@ -99,12 +119,21 @@ for k in range(6):  # one eyelet per panel, high on the crown
     p = crown_point(az, math.radians(52)); n = p.normalized()
     e = add("Eyelet%d" % k, bpy.ops.mesh.primitive_cylinder_add, EYE, tuple(p + n * 0.0005), radius=0.0045, depth=0.0015, vertices=12)
     e.rotation_euler = n.to_track_quat("Z", "Y").to_euler()
-# snap strap across the arch, with two rows of studs
-sy = RY * 0.965
-add("Strap", bpy.ops.mesh.primitive_cube_add, STRAP, (0, sy, 0.009), size=1)
-bpy.context.active_object.scale = (0.085, 0.004, 0.016)
-for i in range(5):
-    add("Stud%d" % i, bpy.ops.mesh.primitive_cylinder_add, STRAP, (-0.028 + i * 0.014, sy + 0.003, 0.009), (math.pi / 2, 0, 0), radius=0.0032, depth=0.003, vertices=10)
+# snap strap across the arch: a band that follows the head, two rows of studs
+def band(az, z, out_): r = 1.0 + out_ / RY; return Vector((math.sin(az) * RX * r, -math.cos(az) * RY * r, z))
+bm = bmesh.new(); W_ = math.radians(24); K = 24; rows = []
+for i in range(K + 1):
+    az = math.pi - W_ + 2 * W_ * i / K
+    rows.append([bm.verts.new(band(az, z, o)) for z, o in ((0.001, 0.0008), (0.001, 0.0032), (0.017, 0.0032), (0.017, 0.0008))])
+for i in range(K):
+    for j in range(4): bm.faces.new((rows[i][j], rows[i + 1][j], rows[i + 1][(j + 1) % 4], rows[i][(j + 1) % 4]))
+bm.faces.new(rows[0]); bm.faces.new(rows[-1][::-1]); bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+me = bpy.data.meshes.new("Strap"); bm.to_mesh(me); bm.free(); me.materials.append(STRAP)
+bpy.context.collection.objects.link(bpy.data.objects.new("Strap", me))
+for i in range(7):
+    az = math.pi + math.radians(-15 + 5 * i); p = band(az, 0.009, 0.0036); n = Vector((p.x, p.y, 0)).normalized()
+    e = add("Stud%d" % i, bpy.ops.mesh.primitive_cylinder_add, STRAP, tuple(p), radius=0.0026, depth=0.0022, vertices=12)
+    e.rotation_euler = n.to_track_quat("Z", "Y").to_euler()
 
 # Logo: an interlocked white "LA", Dodgers-cap style (Joshua asked for the real cap), stitched on the front panels.
 # Each letter is filled, triangulated, subdivided so it can bend, then every vertex is shot onto the crown and
