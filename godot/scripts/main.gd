@@ -1422,7 +1422,7 @@ func _qa_shops(check: Callable) -> void:
 	S._btns[1].pressed.emit()
 	check.call(cash == 0 and A.owned.has("shotgun"), "the counter's rows are buttons: a tap buys the shotgun")
 	# safehouses: a save at the door, the garage car kept, refused with stars
-	check.call(S.homes.size() == (3 if area == "downtown" else 1) and not city.blocked(S.homes[0].at), "a HOME door for each hero (%d)" % S.homes.size())
+	check.call(S.homes.size() == (HEROES.size() if area == "downtown" else 1) and not city.blocked(S.homes[0].at), "a HOME door for each hero (%d)" % S.homes.size())
 	var hm: Dictionary = S.homes[0]; var hat: Vector2 = hm.at
 	var gc: Node3D = A.add_car(hm.pad, hm.dir); gc.global_position = Vector3(hm.pad.x, 0, hm.pad.y); A.paint(gc, Color("#0f3d8c")); gc.set_meta("paint", "0f3d8c"); gc.set_meta("engine_lvl", 1)
 	A.wanted = 1; player.global_position = Vector3(hat.x, p0.y, hat.y); S._home_in = false; S._process(0.05)
