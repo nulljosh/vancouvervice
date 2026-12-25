@@ -92,7 +92,8 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
     await page.evaluate(() => { const g = document.querySelector('canvas').getContext('webgl2'); g.getExtension('WEBGL_lose_context').loseContext(); });
     await page.waitForSelector('text=Try again', { timeout: 60000 }).catch(() => {}); await shot('5_lost');
     if (check(await page.locator('text=Try again').count(), 'a lost context gets a clear message')) {
-      await page.click('text=Try again'); s = await until((s) => s.vv.lite && ['intro', 'title'].includes(s.p.state), PLAYABLE_S);
+      await page.click('text=Try again'); await page.waitForFunction(() => window.vv && !vv.lost, null, { timeout: 60000 }).catch(() => {});  // the new page, not the one with the message on it
+      s = await until((s) => s.vv.lite && ['intro', 'title'].includes(s.p.state), PLAYABLE_S);
       check(s && s.gl[0] * s.gl[1] <= 1600 * 900, `Try again comes back lighter (canvas ${s?.gl.join('x')})`); await shot('6_again');
     }
   }
