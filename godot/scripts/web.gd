@@ -356,7 +356,7 @@ func _from_page(args: Array) -> void:
 	match str(args[0]):
 		"wake":
 			if not asleep: return
-			asleep = false; AudioServer.set_bus_mute(0, false)
+			asleep = false; AudioServer.set_bus_mute(0, false); main.idle(0)
 			if main.state == "play": main._grab()
 			_job()
 		"unlock":  # Esc gave the mouse back
@@ -374,7 +374,7 @@ func _rest() -> void:
 
 func _process(dt: float) -> void:
 	var st: String = main.state
-	if st != _state and st in ["intro", "title", "play"]: _state = st; stage(st)
+	if st != _state and st in ["intro", "title", "play"]: _state = st; stage(st); if asleep and st == "play": main.idle(30)
 	if st != "boot" and (part or not _late) and not growing and _wait(dt): late(); grow()
 	var now := Time.get_ticks_usec()
 	if growing: rough = maxf(rough, (now - _last) / 1000000.0); _pace(now - _last)
@@ -383,7 +383,7 @@ func _process(dt: float) -> void:
 		_pack_t -= dt; if _pack_t <= 0.0: _pack_t = 0.3; _packs()
 	if part and not rush and main.player and Vector2(main.player.global_position.x, main.player.global_position.z).distance_to(mid) > reach - 200.0: hurry()  # driving off the start streets
 	if OS.has_feature("web"): _rest()
-	if main.qa == "": step(dt)
+	if main.qa == "" and not asleep: step(dt)
 	if _probe: _report(dt)
 
 ## A second of play (or of the opening) before the rest starts, so the first steps are smooth.
@@ -434,7 +434,7 @@ func _report(dt: float) -> void:
 		if b.is_visible_in_tree(): var at := b.get_global_rect().get_center() / room; btn.append([b.text, at.x, at.y])
 	var mb := func(what: int) -> float: return snappedf(RenderingServer.get_rendering_info(what) / 1048576.0, 0.1)
 	js("window.vvProbe=" + JSON.stringify({"state": main.state, "x": P.global_position.x if P else 0.0, "y": P.global_position.y if P else 0.0, "z": P.global_position.z if P else 0.0, "fps": Engine.get_frames_per_second(), "lvl": lvl, "scale": get_viewport().scaling_3d_scale, "who": main.who,
-		"part": part, "share": Slice.share, "asleep": asleep, "paused": get_tree().paused, "muted": AudioServer.is_bus_mute(0), "mouse": Input.mouse_mode, "packs": have.keys(), "job": main.action.mission.get("id", "") if main.action else "",
+		"part": part, "share": Slice.share, "cap": Engine.max_fps, "asleep": asleep, "paused": get_tree().paused, "muted": AudioServer.is_bus_mute(0), "mouse": Input.mouse_mode, "packs": have.keys(), "job": main.action.mission.get("id", "") if main.action else "",
 		"textures": mb.call(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), "buffers": mb.call(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED), "total": mb.call(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED), "heap": int(OS.get_static_memory_usage() / 1048576), "buttons": btn}))
 
 ## Headless QA with --weblight, from main._qa.

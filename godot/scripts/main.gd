@@ -549,7 +549,7 @@ func set_setting(k: String, v, store := true) -> void:
 			var vp := get_viewport(); var a := clampi(int(v), 0, 3)
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][a]
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if a == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
-		"fps": if qa == "": Engine.max_fps = int(v)  # (QA runs as fast as it can)
+		"fps": if qa == "": idle(idling)  # (QA runs as fast as it can)
 		"vsync": if qa == "": DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v else DisplayServer.VSYNC_DISABLED)
 		"showfps": if ui: ui.fps.visible = v
 		"shake": if player: player.shake_scale = v
@@ -573,7 +573,7 @@ var dyn_s := 0.0            # the scale right now
 var dyn_t := 0.0; var dyn_frames := 0
 func _dyn_top() -> float: return clampf((720.0 if web and web.lvl == 0 else 1440.0) / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.4, 1.0)
 func _dyn_res(dt: float) -> void:
-	if float(settings.get("scale", 0.0)) > 0.0 or (qa != "" and not "--dyn" in OS.get_cmdline_user_args()): return  # a fixed scale, or QA (its shots stay comparable; --dyn tests it)
+	if idling > 0 or float(settings.get("scale", 0.0)) > 0.0 or (qa != "" and not "--dyn" in OS.get_cmdline_user_args()): return  # a fixed scale, or QA (its shots stay comparable; --dyn tests it)
 	dyn_t += dt; dyn_frames += 1
 	if dyn_t < 1.0: return
 	var fps := dyn_frames / dyn_t; dyn_t = 0.0; dyn_frames = 0
@@ -599,7 +599,17 @@ func _render_scale() -> void:
 	vp.scaling_3d_scale = s
 	if sharpen: sharpen.visible = s < 0.99 or settings.get("aa", 2) == 1  # the pass is only worth it after an upscale or FXAA
 
+## Nobody is playing (the Mac app is behind another window, the landing page hasn't been clicked): draw a few frames a
+## second and leave the graphics card alone. An app left open in the back held most of it for 13 hours (2026-12-25).
+var idling := 0
+func idle(fps: int) -> void:
+	idling = fps; var most := int(settings.get("fps", 0)); Engine.max_fps = most if fps == 0 else mini(fps, most) if most > 0 else fps
+	dyn_t = 0.0; dyn_frames = 0
+
 func _notification(what: int) -> void:
+	if qa == "" and not (OS.has_feature("web") or OS.has_feature("mobile")):
+		if what == NOTIFICATION_APPLICATION_FOCUS_OUT: idle(10)
+		elif what == NOTIFICATION_APPLICATION_FOCUS_IN: idle(0)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and settings.get("mute_bg", true) and qa == "": AudioServer.set_bus_mute(0, true)
 	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and qa == "" and not (web and web.asleep): AudioServer.set_bus_mute(0, false)
 
@@ -801,6 +811,10 @@ func _qa(dt: float) -> void:
 		check.call((lying or (byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20)) and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
 		var tb: Control = ui._tip_bar(64.0, true); var tl: Label = tb.get_meta("tip"); var kk: float = ui._k()
 		check.call(tl.get_theme_font_size("font_size") == (13 if touch != null and ui._size().x < 700.0 else int(17 * kk)) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
+	if at.call(6.9):
+		var had := [Engine.max_fps, settings.get("fps", 0)]; var caps := []
+		for f in [0, 60, 5]: settings["fps"] = f; idle(10); caps.append(Engine.max_fps); idle(0); caps.append(Engine.max_fps)
+		settings["fps"] = had[1]; Engine.max_fps = had[0]; check.call(caps == [10, 0, 10, 60, 5, 5], "in the background it draws 10 frames a second, and goes back to yours (%s)" % str(caps))
 	if web and at.call(7.0): web.qa(check)
 	if touch and at.call(7.2):
 		var menu: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()); var room := Rect2(Vector2.ZERO, ui._size() - Vector2(0, 52.0 * ui._k()))

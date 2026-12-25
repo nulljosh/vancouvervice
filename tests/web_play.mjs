@@ -24,13 +24,13 @@ SCREENS['laptop+page'] = SCREENS.laptop; SCREENS['upright+page'] = SCREENS.uprig
 const HOST = `<!doctype html><meta name=viewport content="width=device-width"><body style="margin:0;height:4000px;background:#223"><input id=box><iframe id=game src="/native/?play=1&probe" allow="fullscreen; gamepad; autoplay" style="display:block;border:0;width:100%;height:70vh"></iframe><script>window.got=[];addEventListener('message',e=>got.push([Math.round(performance.now()),e.data]));document.getElementById('box').focus({preventScroll:true})</script>`;
 const PLAYABLE_S = Number(process.env.PLAYABLE_S || (mac ? 60 : 420));  // page open to walkable; Linux runners draw in software
 
-let site = from;
+let site = from, playing = false;
 if (!/^https?:/.test(from)) {
   const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.wasm': 'application/wasm', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
-  let stumbles = 2;  // the first tries at a late pack fail, as they do on a bad connection
+  let stumbles = 2;  // the last pack fails until he is in the street and twice more, as on a bad connection
   const srv = createServer((req, res) => {
     const u = new URL(req.url, 'http://x'), p = normalize(decodeURIComponent(u.pathname));
-    if (/street\.pck/.test(p) && stumbles-- > 0) { res.writeHead(503).end(); return; }
+    if (/music\.pck/.test(p) && stumbles > 0) { if (playing) stumbles--; res.writeHead(503).end(); return; }
     if (p === '/host') { res.writeHead(200, { 'content-type': 'text/html' }).end(HOST); return; }
     let f = p.startsWith('/native/') ? join(from, p.slice(8) || 'index.html') : join('site', p);
     if (!existsSync(f) || !statSync(f).isFile()) { res.writeHead(404).end(); return; }
@@ -83,7 +83,7 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
       if (how === 'page') { await page.waitForSelector('#game'); inside = await (await page.$('#game')).contentFrame(); }
       await page.waitForTimeout(1500); await shot('1_loading');
       if (!check(s = await until(straight, PLAYABLE_S), 'straight into the street, no title')) break play;
-      check(s.p.who === 'Joshua' && s.p.asleep && s.p.muted && s.p.mouse === 0, `asleep until a click: no sound, no mouse (${s.p.who})`);
+      check(s.p.who === 'Joshua' && s.p.asleep && s.p.muted && s.p.mouse === 0 && s.p.cap === 30, `asleep until a click: no sound, no mouse, half the frames (${s.p.who}, ${s.p.cap})`);
       if (how === 'page') {
         await page.waitForTimeout(1000); const got = await page.evaluate(() => got.map((g) => g[1]));
         check(got.some((g) => g.vv === 'progress') && got.filter((g) => g.vv === 'progress').every((g, i, a) => !i || g.value >= a[i - 1].value) && got.at(-1).vv === 'ready' && !got.some((g) => g.vv === 'error'), `the page hears progress, then ready (${got.length} messages)`);
@@ -93,9 +93,10 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
         await page.evaluate(() => scrollTo(0, 0)); check(await until((s) => !s.p.paused, 30), 'back in view, it carries on');
       }
       await shot('2_street'); await tap(vp.width / 2, vp.height * 0.4);
-      check(s = await until((s) => !s.p.asleep && !s.p.muted, 30), 'a click wakes it');
+      check(s = await until((s) => !s.p.asleep && !s.p.muted && s.p.cap === 0, 30), 'a click wakes it');
       s ||= await look();
     }
+    playing = true;
     // Tab works off the jump, long before the whole city is up: round all four heroes and back to Joshua.
     if (name === 'laptop+play') {
       for (const next of ['Brian', 'Ben', 'Sarah', 'Joshua']) {
@@ -121,7 +122,7 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
     s = await until((s) => { if (s.p.part) rate.push(s.p.fps); return !s.p.part && s.p.packs?.length === 4; }, mac ? 180 : 900);  // no graphics card on the Linux runners: at 2560x1440 the city took 562 s there
     check(s, 'the whole city and the late packs arrive while he plays');
     rate.sort((a, b) => a - b); console.log(`fps while the city is built: middle ${rate[rate.length >> 1]}, lowest ${rate[0]}, ${rate.length} looks`);
-    if (log.some((l) => /street\.pck failed/.test(l))) check(s && log.some((l) => /told the player/.test(l)), 'a pack that failed to download: the game says so and fetches it again');
+    if (log.some((l) => /music\.pck failed/.test(l))) check(s && log.some((l) => /told the player/.test(l)), 'a pack that failed to download: the game says so and fetches it again');
     if (s && !touch) check(await until((s) => s.p.job === 'genius_bar' || s.p.state !== 'play', 30), 'his first job starts');
     await page.waitForTimeout(2000); await shot('4b_whole_city');
     s = await look();
