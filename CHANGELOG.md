@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: a taxi mission on the real-streets map (city.html). After you deliver the car, pick up a fare at the next beacon and drop them off at the one after for $300. It's done once per browser.
 Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: the first mission from the main game on the real-streets map (city.html). Downtown Vancouver: a beacon shows up a few blocks away. Get in a car and drive it there to deliver it for $250. It's done once per browser.
 Fix: less stutter on the street. Walkers and cars now arrive one at a time instead of several in the same frame, and the desktop and phone apps load their models before play starts.
