@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## 6.0.0: Sarah
 New: the browser game starts on the streets round you in seconds, and the rest of the city builds behind you while you play.
 Fix: in the browser you can switch to anyone with Tab as soon as you're in the street. It used to wait for the whole city to finish building.
+Fix: on a very slow computer the rest of the city now finishes building in the browser. It could take more than 15 minutes.
 Fix: the browser game no longer lags while the rest of the city builds behind you, and it gives back a graphics step that a computer can't keep up with.
 Fix: the game goes easy on your computer when you're not playing. The desktop app draws 10 frames a second behind another window, and the landing page draws half as many until you click.
 New: Joshua looks like Joshua. Brown eyes, round tortoiseshell glasses, and real ginger hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.

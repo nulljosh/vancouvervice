@@ -88,7 +88,7 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
         await page.waitForTimeout(1000); const got = await page.evaluate(() => got.map((g) => g[1]));
         check(got.some((g) => g.vv === 'progress') && got.filter((g) => g.vv === 'progress').every((g, i, a) => !i || g.value >= a[i - 1].value) && got.at(-1).vv === 'ready' && !got.some((g) => g.vv === 'error'), `the page hears progress, then ready (${got.length} messages)`);
         check(await page.evaluate(() => document.activeElement.id === 'box'), 'the game leaves the keyboard where it was');
-        if (!wk || !touch) { await page.mouse.move(vp.width / 2, 200); await page.mouse.wheel(0, 300); await page.waitForTimeout(1500); check(await page.evaluate(() => scrollY) > 0, 'scrolling over the game scrolls the page'); }
+        if (!wk || !touch) { await page.mouse.move(vp.width / 2, 200); await page.mouse.wheel(0, 300); check(await page.waitForFunction(() => scrollY > 0, null, { timeout: 20000 }).catch(() => null), 'scrolling over the game scrolls the page'); }
         await page.evaluate(() => scrollTo(0, 3000)); check(await until((s) => s.p.paused, 30), 'scrolled out of view, it stops drawing');
         await page.evaluate(() => scrollTo(0, 0)); check(await until((s) => !s.p.paused, 30), 'back in view, it carries on');
       }
@@ -119,7 +119,7 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
     check(w, `he walks (${w ? far(w.p).toFixed(1) : 0} m)`);
     // The rest arrives behind him: the whole city, the late packs, and his first job.
     const rate = [];  // frames a second while it is built
-    s = await until((s) => { if (s.p.part) rate.push(s.p.fps); return !s.p.part && s.p.packs?.length === 4; }, mac ? 180 : 900);  // no graphics card on the Linux runners: at 2560x1440 the city took 562 s there
+    s = await until((s) => { if (s.p.part) rate.push(s.p.fps); return !s.p.part && s.p.packs?.length === 4; }, 900);  // no graphics card on GitHub's machines, the Macs included: at 2560x1440 the city took 562 s there
     check(s, 'the whole city and the late packs arrive while he plays');
     rate.sort((a, b) => a - b); console.log(`fps while the city is built: middle ${rate[rate.length >> 1]}, lowest ${rate[0]}, ${rate.length} looks`);
     if (log.some((l) => /music\.pck failed/.test(l))) check(s && log.some((l) => /told the player/.test(l)), 'a pack that failed to download: the game says so and fetches it again');

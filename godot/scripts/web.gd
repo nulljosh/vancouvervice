@@ -375,8 +375,8 @@ func _rest() -> void:
 func _process(dt: float) -> void:
 	var st: String = main.state
 	if st != _state and st in ["intro", "title", "play"]: _state = st; stage(st); if asleep and st == "play": main.idle(30)
-	if st != "boot" and (part or not _late) and not growing and _wait(dt): late(); grow()
 	var now := Time.get_ticks_usec()
+	if st != "boot" and (part or not _late) and not growing and _wait((now - _last) / 1000000.0): late(); grow()
 	if growing: rough = maxf(rough, (now - _last) / 1000000.0); _pace(now - _last)
 	_last = now
 	if _late and have.size() < PACKS.size():
@@ -386,11 +386,13 @@ func _process(dt: float) -> void:
 	if main.qa == "" and not asleep: step(dt)
 	if _probe: _report(dt)
 
-## A second of play (or of the opening) before the rest starts, so the first steps are smooth.
+## A second of play (or of the opening) before the rest starts, so the first steps are smooth. `took` is by the real clock:
+## Godot never hands _process more than about 0.13 s, so by `dt` one frame a second looked like seven and _top's rule for
+## slow machines never came in (no city after 15 minutes in Chrome on the test machines, 2026-12-25).
 var _wait_t := 0.0; var _wait_n := 0
-func _wait(dt: float) -> bool:
+func _wait(took: float) -> bool:
 	if _wait_n == 0: _wait_n = 1; return false  # the long frame after loading
-	_wait_t += dt; _wait_n += 1; _calm = _wait_t * 1000000.0 / (_wait_n - 1); return _wait_t > 1.0 and (_wait_n > 20 or _wait_t > 5.0)
+	_wait_t += took; _wait_n += 1; _calm = _wait_t * 1000000.0 / (_wait_n - 1); return _wait_t > 1.0 and (_wait_n > 20 or _wait_t > 5.0)
 
 ## How much of a frame the building gets: a little more for as long as frames keep their time, less once one runs long. A
 ## machine that draws slowly gives an eighth of its frame, or the city would take minutes there.
@@ -454,7 +456,11 @@ func qa(check: Callable) -> void:
 	check.call(m.spots.Brian.distance_to(mid) < 300.0 and not far(m.spots.Brian) and moved.has("Brian"), "a hero whose street isn't up yet comes to the start streets (%d m off)" % int(m.spots.Brian.distance_to(mid)))
 	m.state = "play"; m.qa = ""; var tops := []
 	for r in [false, true]: for c in [16667.0, 66000.0]: rush = r; _calm = c; tops.append(_top())
+	var w := [_wait_t, _wait_n]; _wait_t = 0.0; _wait_n = 0; rush = false
+	for i in 6: _wait(1.0)
+	var slow_top := _top(); _wait_t = w[0]; _wait_n = w[1]
 	part = was[0]; mid = was[1]; reach = was[2]; m.spots = was[3]; m.state = was[4]; m.qa = was[5]; rush = was[6]; _calm = was[7]; met = {}; moved = {}
 	check.call(tops == [PLAY, PLAY, EDGE, EDGE], "building the rest never takes more than %d ms of a frame you play, on a slow machine too" % (EDGE / 1000))
+	check.call(slow_top >= 400000, "at one frame a second it takes half of each, so the city still comes (%d ms)" % (slow_top / 1000))
 	lvl = 4; Engine.set_meta("vv_web_lvl", 4); hold = false; _low = 0; _new = false; for k in LIGHT: use(k, s[k])
 	m.city.eager = true
