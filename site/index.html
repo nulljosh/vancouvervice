@@ -105,10 +105,10 @@ nav{position:static;height:60px;padding:0 24px;background:var(--bg);backdrop-fil
 <section id="crew">
   <header class="reveal"><h2>The crew</h2></header>
   <div class="crew-row reveal">
-    <article class="member"><img src="img/crew-joshua.jpg?v=20261224" alt="Joshua with messy brown hair and round tortoiseshell glasses" width="600" height="750" loading="lazy"><div class="bio"><h3>Joshua</h3><p class="where">Gastown</p><p>Six Mac minis, no receipt. Owes Dmitri forty grand and his dad a hard drive.</p></div></article>
-    <article class="member"><img src="img/crew-dad.jpg?v=20261224" alt="Dad, grey hair and a charcoal tee, smiling" width="600" height="750" loading="lazy"><div class="bio"><h3>Dad</h3><p class="where">Brookswood</p><p>Runs a garage door business. Drives the work van like a getaway car.</p></div></article>
-    <article class="member"><img src="img/crew-ben.jpg?v=20261224" alt="Ben in a grey hoodie and a backwards blue cap" width="600" height="750" loading="lazy"><div class="bio"><h3>Ben</h3><p class="where">Kitsilano</p><p>Fixes garage doors, collects unpaid bills the hard way. Backwards blue cap, always.</p></div></article>
-    <article class="member"><img src="img/crew-sarah.jpg?v=20261224" alt="Sarah with long brown hair and a cream sweater" width="600" height="750" loading="lazy"><div class="bio"><h3>Sarah</h3><p class="where">Joshua's sister</p><p>The best hacker he knows. She'll help, but he owes her a ride first. Coming in the next update.</p></div></article>
+    <article class="member"><img src="img/crew-joshua.jpg?v=20261224b" alt="Joshua with messy brown hair and round tortoiseshell glasses" width="600" height="750" loading="lazy"><div class="bio"><h3>Joshua</h3><p class="where">Gastown</p><p>Six Mac minis, no receipt. Owes Dmitri forty grand and his dad a hard drive.</p></div></article>
+    <article class="member"><img src="img/crew-dad.jpg?v=20261224b" alt="Dad, grey hair and a charcoal tee, smiling" width="600" height="750" loading="lazy"><div class="bio"><h3>Dad</h3><p class="where">Brookswood</p><p>Runs a garage door business. Drives the work van like a getaway car.</p></div></article>
+    <article class="member"><img src="img/crew-ben.jpg?v=20261224b" alt="Ben in a grey hoodie and a backwards blue cap" width="600" height="750" loading="lazy"><div class="bio"><h3>Ben</h3><p class="where">Kitsilano</p><p>Fixes garage doors, collects unpaid bills the hard way. Backwards blue cap, always.</p></div></article>
+    <article class="member"><img src="img/crew-sarah.jpg?v=20261224b" alt="Sarah with long brown hair and a cream sweater" width="600" height="750" loading="lazy"><div class="bio"><h3>Sarah</h3><p class="where">Joshua's sister</p><p>The best hacker he knows. She'll help, but he owes her a ride first.</p></div></article>
   </div>
 </section>
 <section id="trailer" class="reveal">
@@ -169,6 +169,8 @@ function fail(why) { clearTimeout(quiet); box.classList.remove("on", "live"); bo
 function start() {
   box.classList.remove("failed", "on", "live"); $("bar").style.width = "0"; say.textContent = "Starting the game";
   frame = document.createElement("iframe"); frame.src = "/native/?play=1"; frame.allow = "fullscreen; gamepad; autoplay"; frame.title = "Vancouver Vice"; box.insertBefore(frame, $("shield"));
+  // a build that sends no progress still gets shown: five seconds after its page loads, the picture gives way to the game
+  frame.addEventListener("load", () => setTimeout(() => { if (frame && !box.classList.contains("on") && !box.classList.contains("failed")) { box.classList.add("on"); say.textContent = matchMedia("(pointer: coarse)").matches ? "Tap to play" : "Click to play"; } }, 5000));
   clearTimeout(quiet); quiet = setTimeout(() => { if (!box.classList.contains("on")) say.textContent = "Still loading. The first visit takes the longest."; }, 20000);
 }
 addEventListener("message", e => { if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || !e.data) return;
