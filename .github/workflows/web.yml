@@ -79,7 +79,13 @@ jobs:
         with: { name: web-build, path: web }
       - run: node tests/web_boot.mjs && npm install --no-save playwright@1.63.0
       - name: Install the browser (its package mirror hangs now and then)
-        run: for i in 1 2 3; do timeout 240 npx playwright install --with-deps ${{ matrix.engine }} && exit 0; done; exit 1
+        # A slow package mirror used to fail this three times over: the stopped try's apt-get kept the lock, so the next two died at once.
+        run: |
+          for i in 1 2 3; do
+            timeout 300 npx playwright install --with-deps ${{ matrix.engine }} && exit 0
+            for w in $(seq 60); do pgrep -x apt-get > /dev/null || pgrep -x dpkg > /dev/null || break; sleep 5; done  # let the stopped try's install finish
+            sudo pkill -x apt-get || true; sudo dpkg --configure -a || true
+          done; exit 1
       - run: WEB_ENGINE=${{ matrix.engine }} node tests/web_play.mjs out web ${{ matrix.screens }}
       - id: tag
         if: always()
