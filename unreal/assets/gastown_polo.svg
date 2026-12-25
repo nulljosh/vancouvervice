@@ -1,28 +1,28 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Gastown Polo: a bear in a blue and green toque holding a coffee">
   <!-- Chest logo for the grey hoodie, top left. Original parody art, no real brand marks. -->
   <!-- body and ears -->
-  <path d="M136 424 C136 330 180 292 256 292 C332 292 376 330 376 424 Z" fill="#6b4426"/>
-  <circle cx="168" cy="158" r="30" fill="#6b4426"/>
-  <circle cx="344" cy="158" r="30" fill="#6b4426"/>
-  <circle cx="168" cy="158" r="15" fill="#c79a6b"/>
-  <circle cx="344" cy="158" r="15" fill="#c79a6b"/>
+  <path d="M136 424 C136 330 180 292 256 292 C332 292 376 330 376 424 Z" fill="#38404c"/>
+  <circle cx="168" cy="158" r="30" fill="#38404c"/>
+  <circle cx="344" cy="158" r="30" fill="#38404c"/>
+  <circle cx="168" cy="158" r="15" fill="#aeb7c2"/>
+  <circle cx="344" cy="158" r="15" fill="#aeb7c2"/>
   <!-- head -->
-  <ellipse cx="256" cy="220" rx="104" ry="94" fill="#7d5230"/>
-  <ellipse cx="256" cy="254" rx="46" ry="36" fill="#c79a6b"/>
-  <circle cx="214" cy="212" r="9" fill="#1b1310"/>
-  <circle cx="298" cy="212" r="9" fill="#1b1310"/>
-  <ellipse cx="256" cy="238" rx="16" ry="11" fill="#1b1310"/>
-  <path d="M256 249 V262 M238 266 Q256 280 274 266" fill="none" stroke="#1b1310" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="256" cy="220" rx="104" ry="94" fill="#4a5361"/>
+  <ellipse cx="256" cy="254" rx="46" ry="36" fill="#c5ccd4"/>
+  <circle cx="214" cy="212" r="9" fill="#0f1216"/>
+  <circle cx="298" cy="212" r="9" fill="#0f1216"/>
+  <ellipse cx="256" cy="238" rx="16" ry="11" fill="#0f1216"/>
+  <path d="M256 249 V262 M238 266 Q256 280 274 266" fill="none" stroke="#0f1216" stroke-width="5" stroke-linecap="round"/>
   <!-- toque: blue crown, green stripe, blue cuff, green pom-pom -->
   <path d="M164 164 C164 84 206 54 256 54 C306 54 348 84 348 164 Z" fill="#1d4f91"/>
   <path d="M171 124 C175 112 180 102 187 94 H325 C332 102 337 112 341 124 Z" fill="#2e8b57"/>
   <rect x="154" y="148" width="204" height="36" rx="16" fill="#163d70"/>
   <circle cx="256" cy="46" r="24" fill="#2e8b57"/>
   <!-- coffee, held in both paws -->
-  <path d="M222 324 H290 L282 408 H230 Z" fill="#f4efe6"/>
+  <path d="M222 324 H290 L282 408 H230 Z" fill="#f4f6f8"/>
   <path d="M225 350 H287 L284 382 H228 Z" fill="#2e8b57"/>
-  <rect x="216" y="312" width="80" height="14" rx="5" fill="#3a2a20"/>
-  <ellipse cx="218" cy="368" rx="26" ry="20" fill="#7d5230"/>
-  <ellipse cx="294" cy="368" rx="26" ry="20" fill="#7d5230"/>
+  <rect x="216" y="312" width="80" height="14" rx="5" fill="#1f242b"/>
+  <ellipse cx="218" cy="368" rx="26" ry="20" fill="#4a5361"/>
+  <ellipse cx="294" cy="368" rx="26" ry="20" fill="#4a5361"/>
   <text x="256" y="480" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="46" textLength="400" lengthAdjust="spacingAndGlyphs" fill="#163d70">GASTOWN POLO</text>
 </svg>
