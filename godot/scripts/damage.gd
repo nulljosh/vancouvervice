@@ -282,8 +282,8 @@ func tick(dt: float) -> void:
 		var f: float = float(n.get_meta("fuse", FUSE)) - dt; n.set_meta("fuse", f)
 		if f <= 0.0: explode(n)
 	for l in loose.duplicate():
+		if not is_instance_valid(l.node) or l.node == action.car: loose.erase(l); continue  # checked first: putting a freed car in a typed var stops the script
 		var n: Node3D = l.node
-		if not is_instance_valid(n) or n == action.car: loose.erase(l); continue
 		var p := Vector2(n.global_position.x, n.global_position.z); var nxt: Vector2 = p + l.v * dt
 		if action.city.blocked(nxt + l.v.normalized() * 2.2):
 			if l.v.length() > 6.0: crunch(n.global_position + Vector3(l.v.normalized().x * 2.2, 0.8, l.v.normalized().y * 2.2), l.v.length()); hit(n, n.global_position + Vector3(0, 0.8, 0), Vector3(-l.v.x, 0, -l.v.y), l.v.length() * 2.0)

@@ -421,6 +421,13 @@ static func read_map(text: String) -> Dictionary:
 		if not js.data.get(k) is Array: return {}
 	return js.data
 
+## The list of towns from its JSON text, {} when it's missing or damaged: the game then plays on the one map it loads.
+static func read_areas(text: String) -> Dictionary:
+	var js := JSON.new(); if js.parse(text) != OK or not js.data is Dictionary or not js.data.has("downtown"): return {}
+	for a in js.data.values():
+		if not (a is Dictionary and a.get("name") is String and a.get("origin") is Array and a.origin.size() == 2 and a.get("bounds") is Array and a.bounds.size() == 4): return {}
+	return js.data
+
 ## Writes a user:// file. False when it can't (a full or locked disk, browser storage blocked): writing to the
 ## missing file would stop the script halfway.
 static func write_file(path: String, text: String) -> bool:
@@ -882,6 +889,13 @@ func _qa(dt: float) -> void:
 		check.call(saved_town({"areas": {"Ben": "atlantis"}}, "Ben") == "downtown" and saved_town({"area": "lonsdale"}, "Ben") == "lonsdale", "a saved town this version doesn't have loads downtown")
 		var whole := "{\"origin\": [49.0, -123.0], \"buildings\": [], \"roads\": [], \"water\": [], \"parks\": []}"
 		check.call(["", "{\"origin\": [49.0", "<html></html>", "null", "{}"].all(func(t): return read_map(t).is_empty()) and not read_map(whole).is_empty(), "a missing or damaged town map is turned away, a whole one is read")
+		var towns := "{\"downtown\": {\"origin\": [49.0, -123.0], \"bounds\": [-1, -1, 1, 1], \"name\": \"Downtown\"}}"
+		check.call(["", "{\"downtown\": {", "<html></html>", "null", "{}", "{\"downtown\": {\"name\": \"Downtown\"}}"].all(func(t): return read_areas(t).is_empty()) and read_areas(towns).has("downtown"), "a missing or damaged list of towns reads as empty, a whole one is read")
+		var all_towns := areas; areas = {}; action.banner = ""; next_town()
+		check.call(action.banner == "GPS OFF" and town_name() == area.to_upper(), "with no list of towns the GPS and the town's name still work")
+		areas = all_towns
+		var gone := Node3D.new(); add_child(gone); action.D.shove(gone, Vector2(1, 0)); gone.free(); action.D.tick(0.0)
+		check.call(action.D.loose.all(func(l): return is_instance_valid(l.node)), "a sliding car that leaves the map doesn't stop the damage script")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
@@ -1864,6 +1878,7 @@ var areas := {}
 var gps_town := ""
 var _gps_t := 0.0
 func next_town() -> void:
+	if areas.is_empty(): action._say("GPS OFF", ""); return  # no list of towns: nowhere to send you
 	var me := to_latlon(action.here())
 	var ks: Array = areas.keys().filter(func(k): return k != "corridor" and k != area)
 	ks.sort_custom(func(a, b): return _km(me, a) < _km(me, b))
@@ -1967,8 +1982,7 @@ func _pick_area() -> void:
 	var af := "res://data/areas.json"
 	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("data/areas.json")
 	if not FileAccess.file_exists(af): af = ProjectSettings.globalize_path("res://").path_join("../site/data/areas.json")  # a fresh checkout (CI, the Reel): data/ is gitignored, the maps load from site/data too
-	if FileAccess.file_exists(af): areas = JSON.parse_string(FileAccess.get_file_as_string(af))
-	elif _web_areas != "": areas = JSON.parse_string(_web_areas)
+	areas = read_areas(FileAccess.get_file_as_string(af) if FileAccess.file_exists(af) else _web_areas)
 	var args := OS.get_cmdline_user_args(); var ai := args.find("--area")
 	if not Engine.has_meta("vv_booted"):  # a fresh launch never resumes a stale handoff (a crash mid-reload)
 		Engine.set_meta("vv_booted", true); DirAccess.remove_absolute(HANDOFF)
@@ -2002,6 +2016,8 @@ static func phone_web() -> bool:
 static func ipad_web() -> bool: return OS.has_feature("web") and bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)", true))
 static func home_area() -> String: return "lonsdale" if phone_web() else "downtown"
 static func fit_area(a: String) -> String: return home_area() if phone_web() and a in PHONE_HEAVY else a
+
+func town_name() -> String: return String(areas.get(area, {}).get("name", area)).to_upper()
 
 func _proj(name: String) -> Array:  # [origin lat, lon, metres per degree east, per degree south, scale]
 	var a: Dictionary = areas[name]; var o: Array = a.origin; var sc: float = a.get("scale", 1.0)
@@ -2099,13 +2115,13 @@ func _from_handoff() -> void:
 	for k in handoff: if String(k).begins_with("x_"): set_meta(k, handoff[k])
 	if handoff.get("qa_failed", false): set_meta("failed", true)
 	if handoff.get("fresh", false): new_game(); return
-	if handoff.has("switch") or handoff.get("resume", false):
+	if handoff.has("switch") or handoff.get("resume", false) or areas.is_empty():  # (no list of towns: nothing to place the car by, so he starts on foot)
 		who = handoff.get("switch", handoff.who); cash = int(handoff.cash); played = handoff.played; health = handoff.health; armour = float(handoff.get("armour", 0.0)); action.done = handoff.done
-		_uncarry(); _start()
+		_uncarry(); hero_areas[who] = area; _start()  # his own town may not have loaded: he's in this one now
 		if handoff.has("switch"):  # the second half of the switch: high over the new town, dropping down behind him
 			var p := player.global_position; var behind: Camera3D = player.arm.get_child(0)
 			drone.global_transform = Transform3D(Basis.from_euler(Vector3(-PI / 2 + 0.05, player.yaw, 0)), Vector3(p.x, 160.0, p.z)); drone.current = true; _freeze(true); switching = true
-			action._say(areas[area].name.to_upper(), "")
+			action._say(town_name(), "")
 			await get_tree().process_frame
 			var tw := create_tween(); tw.tween_property(drone, "global_transform", behind.global_transform, 0.9).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
 			await tw.finished
@@ -2126,7 +2142,7 @@ func _from_handoff() -> void:
 	c.global_position = Vector3(q.x, 0, q.y); c.rotation.y = hd
 	action.drive_now(c, float(handoff.speed)); action.wanted = int(handoff.wanted)
 	player.yaw = hd; player.cam_pivot.global_position = c.global_position + Vector3(0, 1.6, 0)
-	action._say(areas[area].name.to_upper(), "")
+	action._say(town_name(), "")
 	demo_t = 0.0
 	if handoff.get("qa_failed", false): set_meta("failed", true)
 

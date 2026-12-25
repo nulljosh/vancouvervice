@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: when the list of towns is missing, damaged or fails to download, the game carries on in the one town it can load. Switching to a hero in another town no longer freezes, and arriving from the highway no longer sticks on the loading screen.
+Fix: a car removed from the street while it was still sliding from a crash no longer stops burning and sliding cars from working.
 Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: the first mission from the main game on the real-streets map (city.html). Downtown Vancouver: a beacon shows up a few blocks away. Get in a car and drive it there to deliver it for $250. It's done once per browser.
 Fix: less stutter on the street. Walkers and cars now arrive one at a time instead of several in the same frame, and the desktop and phone apps load their models before play starts.
