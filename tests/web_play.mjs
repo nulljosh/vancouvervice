@@ -108,7 +108,7 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
     if (touch) await finger('touchend', sx, sy); else { await page.keyboard.up('w'); await page.keyboard.up('s'); }
     check(w, `he walks (${w ? far(w.p).toFixed(1) : 0} m)`);
     // The rest arrives behind him: the whole city, the late packs, and his first job.
-    s = await until((s) => !s.p.part && s.p.packs?.length === 4, mac ? 120 : 420);
+    s = await until((s) => !s.p.part && s.p.packs?.length === 4, mac ? 120 : 900);  // no graphics card on the Linux runners: at 2560x1440 the city took 562 s there
     check(s, 'the whole city and the late packs arrive while he plays');
     if (log.some((l) => /street\.pck failed/.test(l))) check(s && log.some((l) => /told the player/.test(l)), 'a pack that failed to download: the game says so and fetches it again');
     if (s && !touch) check(await until((s) => s.p.job === 'genius_bar' || s.p.state !== 'play', 30), 'his first job starts');

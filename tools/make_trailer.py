@@ -41,14 +41,13 @@ ACT2 = [("card-Joshua", "card", 0, 2.5, 3, "full", [(0, "JOSHUA", "big", .5, .79
         ("Boat", "step_drive_to", 1, 5.4, 4, "full", [(0, "or take", "small", .5, .12), (1, "THE BOAT", "big", .5, .24)]),
         ("Brookswood", "start_Brian", 0, 56.3, 4, "full", [(0, "all the way to", "small", .5, .13), (1, "BROOKSWOOD", "big", .5, .25)]),
         ("Brookswood", "start_Brian", 0, 79.0, 2, "full", [])]
-ACT3 = [(None, "", 0, 0, 2, "", [(0, "until", "small", .5, .5)]),
-        ("police", "police", 0, 2.0, 3, "doors", [(1, "THE COPS", "big", .5, .5)]),
-        ("police", "shot_at", 0, -0.5, 2, "full", []), ("police", "roadblock", 0, 1.0, 2, "full", []),
-        ("Joshua", "step_chase", 0, 1.0, 2, "full", []), ("Sarah", "step_chase", 0, 2.0, 2, "full", []), ("Brian", "ram", 0, -0.8, 2, "full", []),
-        ("police", "crash", 0, -0.6, 1, "full", []), ("Sarah", "step_kill", 0, 1.5, 1, "full", []), ("Joshua", "kill_thief", 0, -1.0, 1, "full", []),
-        ("crash", "boom", 1, -0.4, 1, "full", []), ("Brian", "step_chase", 0, 2.0, 1, "full", []),
-        ("police", "shot_at", 3, -0.5, 1, "full", []), ("Joshua", "ram", 0, -0.6, 1, "full", []),
-        ("police", "canucked", 0, -0.6, 3, "full", [])]
+ACT3 = [(None, "", 0, 0, 1, "", [(0, "until", "small", .5, .5)]),
+        ("police", "start_Joshua", 0, 109.8, 4, "doors", [(1, "THE COPS", "big", .5, .3)]),   # the roadblock at dusk
+        ("police", "start_Joshua", 0, 70.0, 2, "full", []), ("Joshua", "ram", 0, -0.6, 1, "full", []),
+        ("police", "start_Joshua", 0, 112.0, 3, "full", []), ("crash", "crash", 1, -0.6, 1, "full", []),
+        ("Brian", "ram", 0, -0.6, 1, "full", []), ("police", "start_Joshua", 0, 114.8, 2, "full", []),
+        ("Joshua", "kill_thief", 0, -1.0, 1, "full", []), ("crash", "boom", 1, -0.4, 2, "full", []),
+        ("police", "canucked", 0, -0.7, 5, "full", [])]
 END = [(None, "", 0, 0, 2, "", [(0, "Mom says", "small", .5, .5)]),
        (None, "", 0, 0, 3, "", [(0, "DINNER'S", "big", .5, .36), (1, "AT SIX.", "red", .5, .62)]),
        ("flyover", "title", 0, 14.0, 7, "doors", [(1, "VANCOUVER VICE", "big", .5, .44), (3, "Free. Mac, Windows, Linux or your browser.", "small", .5, .62),

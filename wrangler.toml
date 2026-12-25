@@ -7,7 +7,7 @@ routes = [{ pattern = "vancouvervice.jaybulb.com", custom_domain = true }, { pat
 # The browser game (site/native/) isn't in git. A deploy without it takes Play down (white page, Dec 23), so refuse one:
 # deploy with `sh tools/web_deploy.sh`, which downloads it first.
 [build]
-command = "test -s site/native/index.wasm.part0 && test -s site/native/index.pck.part0 && mkdir -p site/img/story && cp docs/img/render-*.jpg site/img/story/"
+command = "test -s site/native/index.wasm.part0 && { test -s site/native/index.pck || test -s site/native/index.pck.part0; } && mkdir -p site/img/story && cp docs/img/render-*.jpg site/img/story/"
 
 [assets]
 directory = "./site"
