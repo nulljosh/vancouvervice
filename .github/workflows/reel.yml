@@ -78,7 +78,8 @@ jobs:
               - { name: lp-ben, args: "--demo --as Ben --portrait --closeup --hour 17.5", res: "1920x1080", crf: 16 }
               - { name: lp-me, args: "--demo --as Sarah --portrait --closeup --hour 17.5", res: "1920x1080", crf: 16 }
               - { name: lp-fly, args: "--demo --flyover", res: "1920x1080", crf: 16 }
-              - { name: lp-highway, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 20.5", engine: "--quit-after 3600", res: "1920x1080", crf: 16 }
+              - { name: lp-highway, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 16", engine: "--quit-after 2400", res: "1920x1080", crf: 16 }  # by day: at night it is a dark road
+              - { name: lp-valley, args: "--area brookswood --demo --as Brian --drive-to langley --hour 16", engine: "--quit-after 1500", res: "1920x1080", crf: 16 }
           CLIPS
           python3 - <<'PY'
           import json, os, re
