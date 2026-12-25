@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Cut the trailer from recorded gameplay: one or two words at a time, hard cuts on the beat, black gaps (docs/design/trailer.md).
 
-  python3 tools/make_trailer.py <footage dir> [out.mp4] [anton.ttf]
+  python3 tools/make_trailer.py <footage dir> [out.mp4] [anton.ttf] [--have]
 
 The footage dir holds <name>.mp4 (or .avi) and <name>.log for the takes in .github/workflows/reel.yml (flyover to Brookswood in its clip list). The logs carry
 "MARK <event> <frame>" lines, so each shot is placed on an event, not by hand. The font is the landing page's own Anton
@@ -11,6 +11,7 @@ import os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 AUD = os.path.join(ROOT, "godot/assets/audio")
+HAVE = "--have" in sys.argv; sys.argv = [x for x in sys.argv if x != "--have"]
 F = sys.argv[1]
 OUT = sys.argv[2] if len(sys.argv) > 2 else os.path.join(ROOT, "site/trailer.mp4")
 FONT = sys.argv[3] if len(sys.argv) > 3 else os.path.join(F, "anton.ttf")
@@ -66,6 +67,9 @@ def marks(src):
     if os.path.exists(p):
         for m in re.finditer(r"^MARK (\S+) (\d+)", open(p).read(), re.M): out.setdefault(m.group(1), []).append(int(m.group(2)) / FPS)
     return out
+
+if HAVE:  # a first cut from the takes that are in: shots with no footage are dropped, not left black
+    for act in (ACT1, ACT2, ACT3, END): act[:] = [(("Joshua", "step_drive_to", 0, 12.0) + s[4:]) if s[0] == "flyover" and not take("flyover") else s for s in act if not s[0] or s[0] == "flyover" or take(s[0])]
 
 def length(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)
