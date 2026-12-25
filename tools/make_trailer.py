@@ -24,34 +24,35 @@ SLOW, FAST = 60 / 90, 60 / 120   # one beat of the cruise cue and of the chase c
 # A word: (beat it lands on, text, style, x, y): big = Anton, red = Anton in red, small = Helvetica. x, y are the centre, 0 to 1.
 ACT1 = [(None, "", 0, 0, 1, "", [(0, "This is", "small", .5, .5)]),
         ("flyover", "title", 0, 3.0, 4, "doors", [(1, "VANCOUVER", "big", .5, .5)]),
-        ("Ben", "step_drive_to", 1, -14.2, 2, "full", [(0, "where", "small", .3, .36), (1, "RENT", "big", .5, .36)]),
+        ("Ben", "step_drive_to", 1, 8.0, 2, "full", [(0, "where", "small", .3, .36), (1, "RENT", "big", .5, .36)]),
         (None, "", 0, 0, 1, "", [(0, "costs more than", "small", .5, .5)]),
-        ("crash", "boom", 0, -0.3, 3, "full", [(0, "CRIME.", "red", .5, .82)]),
+        ("Brian", "boom", 0, -0.2, 3, "full", [(0, "CRIME.", "red", .5, .82)]),
         (None, "", 0, 0, 2, "", [(0, "So one family", "small", .5, .44), (1, "went into business.", "small", .5, .54)])]
-ACT2 = [("card-Joshua", "card", 0, 2.5, 3, "full", [(0, "JOSHUA", "big", .5, .79)]),
-        ("card-Ben", "card", 0, 2.5, 3, "full", [(0, "BEN", "big", .5, .79)]),
-        ("card-Dad", "card", 0, 2.5, 3, "full", [(0, "DAD", "big", .5, .79)]),
-        ("card-Sarah", "card", 0, 2.5, 3, "full", [(0, "SARAH", "big", .5, .79)]),
+ACT2 = [("card-Joshua", "card", 0, 2.5, 3, "full", [(0, "JOSHUA", "big", .27, .74)]),
+        ("card-Ben", "card", 0, 2.5, 3, "full", [(0, "BEN", "big", .27, .74)]),
+        ("card-Dad", "card", 0, 2.5, 3, "full", [(0, "DAD", "big", .27, .74)]),
+        ("card-Sarah", "card", 0, 2.5, 3, "full", [(0, "SARAH", "big", .27, .74)]),
         (None, "", 0, 0, 1, "", [(0, "You can", "small", .5, .5)]),
-        ("Joshua", "step_drive_to", 0, 25.0, 2, "full", [(0, "DRIVE", "big", .5, .82)]),
-        ("Joshua", "kill_thief", 0, -0.9, 2, "full", [(0, "FIGHT", "big", .5, .84)]),
-        ("Expo", "step_foot_chase", 0, 3.2, 3, "full", [(0, "RUN", "big", .5, .84)]),
-        ("crash", "crash", 0, -0.8, 2, "full", [(0, "CRASH", "red", .5, .82)]),
-        ("Expo", "train", 0, 19.8, 4, "full", [(0, "race", "small", .5, .70), (1, "THE SKYTRAIN", "big", .5, .84)]),
-        ("Boat", "step_drive_to", 1, 5.4, 4, "full", [(0, "or take", "small", .5, .12), (1, "THE BOAT", "big", .5, .24)]),
-        ("Brookswood", "start_Brian", 0, 56.3, 4, "full", [(0, "all the way to", "small", .5, .13), (1, "BROOKSWOOD", "big", .5, .25)]),
+        ("police", "start_Joshua", 0, 4.2, 2, "full", [(0, "DRIVE", "big", .5, .82)]),
+        ("Brian", "boom", 0, -2.6, 3, "full", [(0, "FIGHT", "big", .5, .84)]),
+        ("Brian", "step_kill", 0, 1.5, 3, "full", [(0, "RUN", "big", .5, .84)]),
+        ("Sarah", "step_chase", 0, 0.7, 2, "full", [(0, "STEAL", "big", .5, .84)]),
+        ("Boat", "step_drive_to", 1, 5.4, 4, "full", [(0, "or take", "small", .5, .08), (1, "THE BOAT", "big", .5, .26)]),
+        ("Brookswood", "start_Brian", 0, 56.3, 4, "full", [(0, "all the way to", "small", .5, .08), (1, "BROOKSWOOD", "big", .5, .26)]),
         ("Brookswood", "start_Brian", 0, 79.0, 2, "full", [])]
 ACT3 = [(None, "", 0, 0, 1, "", [(0, "until", "small", .5, .5)]),
         ("police", "start_Joshua", 0, 109.8, 4, "doors", [(1, "THE COPS", "big", .5, .3)]),   # the roadblock at dusk
-        ("police", "start_Joshua", 0, 70.0, 2, "full", []), ("Joshua", "ram", 0, -0.6, 1, "full", []),
-        ("police", "start_Joshua", 0, 112.0, 3, "full", []), ("crash", "crash", 1, -0.6, 1, "full", []),
-        ("Brian", "ram", 0, -0.6, 1, "full", []), ("police", "start_Joshua", 0, 114.8, 2, "full", []),
-        ("Joshua", "kill_thief", 0, -1.0, 1, "full", []), ("crash", "boom", 1, -0.4, 2, "full", []),
+        ("police", "start_Joshua", 0, 70.0, 2, "full", []), ("Sarah", "step_kill", 1, -0.1, 1, "full", []),
+        ("police", "start_Joshua", 0, 112.0, 3, "full", []), ("Sarah", "boom", 0, -0.2, 1, "full", []),
+        ("Joshua", "boom", 0, 3.2, 1, "full", []), ("police", "start_Joshua", 0, 114.8, 2, "full", []),
+        ("Joshua", "boom", 0, -0.7, 2, "full", []),
         ("police", "canucked", 0, -0.7, 5, "full", [])]
 END = [(None, "", 0, 0, 2, "", [(0, "Mom says", "small", .5, .5)]),
        (None, "", 0, 0, 3, "", [(0, "DINNER'S", "big", .5, .36), (1, "AT SIX.", "red", .5, .62)]),
        ("flyover", "title", 0, 14.0, 7, "doors", [(1, "VANCOUVER VICE", "big", .5, .44), (3, "Free. Mac, Windows, Linux or your browser.", "small", .5, .62),
                                                   (4, "vancouvervice.jaybulb.com", "small", .5, .70)])]
+
+LIFT = {"card-Joshua": 1.35, "card-Ben": 1.15, "police": 1.22, "crash": 1.15}  # shaded and dusk takes, opened up a little
 
 def sh(*a):
     r = subprocess.run(a, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
@@ -68,7 +69,7 @@ def marks(src):
     return out
 
 if HAVE:  # a first cut from the takes that are in: a line whose take is missing borrows another shot, the rest are dropped
-    SPARE = {("Ben", "step_drive_to"): ("Joshua", "start_Joshua", 0, 7.0), ("crash", "boom"): ("Joshua", "boom", 0, -0.7)}
+    SPARE = {("Ben", "step_drive_to"): ("Joshua", "start_Joshua", 0, 7.0), ("Brian", "boom"): ("Joshua", "boom", 0, -0.7)}
     for act in (ACT1, ACT2, ACT3, END):
         act[:] = [SPARE[s[:2]] + s[4:] if s[0] and not take(s[0]) and s[:2] in SPARE and s[6] else s for s in act if not s[0] or take(s[0]) or (s[:2] in SPARE and s[6])]
     if not take("police"): ACT3.pop(0)  # "until" leads into the cops
@@ -119,7 +120,8 @@ def shot(i, s, beat):
         sh("ffmpeg", "-y", "-f", "lavfi", "-i", black, "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=44100:cl=stereo", "-vf", "null" + words(ws, beat), *enc); clips.append(out); return
     ts = M[src].get(ev, []); t0, sc = pick(path, src, (ts[min(nth, len(ts) - 1)] if ts else 20.0) + off, dur)
     print(f"shot {i:02d} {src} {ev}{'' if ts else ' (no mark)'} at {t0:.1f}s, look {sc:.2f}")
-    base = "scale=1280:720,setsar=1,fps=30" + (",eq=brightness=-0.03" if ws and look != "inset" else "")  # words over a picture need it a shade darker
+    near = "crop=iw*0.76:ih*0.76:0:ih*0.10," if src.startswith("card") else ""  # the crew: closer on the face, the name beside it
+    base = near + f"scale=1280:720:flags=lanczos,setsar=1,fps=30,eq=gamma={LIFT.get(src, 1.0)}" + (",eq=brightness=-0.03" if ws and look != "inset" else "")  # words over a picture need it a shade darker
     if look == "inset": g = f"[0:v]scale=880:496,setsar=1,fps=30[v];[1:v][v]overlay=(W-w)/2:64:shortest=1{words(ws, beat)}[o]"
     elif look == "doors": g = (f"[0:v]{base}[v];[1:v]crop=640:720:0:0,split[l][r];[v][l]overlay=x='-640*min(1,(t/{beat:.3f})*(t/{beat:.3f}))':y=0[a];"
                                f"[a][r]overlay=x='640+640*min(1,(t/{beat:.3f})*(t/{beat:.3f}))':y=0{words(ws, beat)}[o]")
