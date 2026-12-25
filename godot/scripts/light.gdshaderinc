@@ -6,8 +6,8 @@
 // the tone mapping or ambient light in main.gd changes, fit them again. The browser also skips every sRGB conversion
 // Godot promises (source_color defaults, vertex colours), so our shaders take plain vec3 sRGB and convert with lin().
 #if CURRENT_RENDERER == RENDERER_COMPATIBILITY
-const float BOUNCE = 0.64;
-const float DUSK = 0.90;    // how much of the bounce night takes away
+const float BOUNCE = 1.0;
+const float DUSK = 0.45;    // how much of the bounce night takes away
 vec3 toned(vec3 c) { return 0.64 * pow(max(c, vec3(0.0)), vec3(0.6)); }
 #else
 const float BOUNCE = 0.12;

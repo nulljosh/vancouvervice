@@ -140,7 +140,9 @@ func _sky() -> void:
 	sky.sky_material = mat; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.background_mode = Environment.BG_SKY; env.sky = sky
 	# The Mobile renderer only keeps light up to 2.0, so white has to sit at or under 2 or the image goes flat.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 2.0; env.tonemap_exposure = 0.78
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.12
+	env.adjustment_enabled = true
+	# Contrast takes a fixed bite out of the darks. The browser's shade is dim already, and the full amount turned it pure black.
+	env.adjustment_contrast = 1.04 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.12; env.adjustment_saturation = 1.12
 	env.glow_enabled = true; env.glow_hdr_threshold = 0.9; env.glow_intensity = 0.35; env.glow_bloom = 0.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	# Neutral fill so shaded streets read as daylight, not blue murk; the sky still tints it a little.
 	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
