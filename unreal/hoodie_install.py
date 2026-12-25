@@ -10,7 +10,7 @@ for h in sds.k2_gather_subobject_data_for_blueprint(bp):
 at=unreal.AssetToolsHelpers.get_asset_tools(); mel=unreal.MaterialEditingLibrary
 P="/Game/VancouverVice/Joshua/Hoodie/"
 mesh=unreal.load_asset(P+"SKM_Hoodie"); assert mesh, "hoodie.fbx is not imported, run reimport_clothes.py first"
-t=unreal.AssetImportTask(); t.filename="/Users/joshua/Documents/Code/vancouvervice/unreal/assets/gastown_polo.png"
+t=unreal.AssetImportTask(); t.filename=REPO+"/unreal/assets/gastown_polo.png"  # REPO comes from qa.py
 t.destination_path=P[:-1]; t.destination_name="T_GastownPolo"; t.automated=True; t.replace_existing=True; t.save=True
 at.import_asset_tasks([t])
 tex=unreal.load_asset(P+"T_GastownPolo"); assert tex, "gastown_polo.png did not import, run node unreal/logo_png.mjs"
