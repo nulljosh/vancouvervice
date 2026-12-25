@@ -450,7 +450,7 @@ func qa(check: Callable) -> void:
 	check.call(kept and lvl == 2 and not m.sun.shadow_enabled, "40 frames a second for a while gives up one more")
 	# Tab before the whole city is up
 	var was := [part, mid, reach, m.spots.duplicate(), m.state, m.qa, rush, _calm]
-	part = true; mid = Vector2(m.player.global_position.x, m.player.global_position.z); reach = NEAR; m.spots["Brian"] = mid + Vector2(2600, 0); place("Brian")
+	part = true; mid = m.HEROES.Joshua.at; reach = NEAR; m.spots["Brian"] = mid + Vector2(2600, 0); place("Brian")
 	check.call(m.spots.Brian.distance_to(mid) < 300.0 and not far(m.spots.Brian) and moved.has("Brian"), "a hero whose street isn't up yet comes to the start streets (%d m off)" % int(m.spots.Brian.distance_to(mid)))
 	m.state = "play"; m.qa = ""; var tops := []
 	for r in [false, true]: for c in [16667.0, 66000.0]: rush = r; _calm = c; tops.append(_top())
