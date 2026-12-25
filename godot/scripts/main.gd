@@ -10,7 +10,10 @@ const HEROES := {
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
 	# Joshua's brother: Yaletown, grey hoodie, blue snapback (player._hat). Same rig, so Joshua's clips again.
 	"Ben": {"scene": "res://assets/ben.glb", "at": Vector2(-203, 978),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true, "hat_fit": 1.08, "hat_drop": 0.06}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true, "hat_fit": Vector3(0.885, 0.9, 0.955), "hat_tilt": 0.24, "hat_ahead": -0.012, "hair_fit": 1.08}},
+	# Joshua's sister: the West End, long brown hair. Same rig again.
+	"Sarah": {"scene": "res://assets/sarah.glb", "at": Vector2(-959, 579),
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "arms_down": true, "arms_wide": 0.3}},
 }
 # QA only (`--demo --as Ben`): Ben has no missions yet, so the demo drives him around on the step runner.
 var SAVE := "user://save.json"  # the current slot's file; QA runs use their own file so they never touch a real save
@@ -26,6 +29,7 @@ var city: Node3D
 var player: CharacterBody3D
 var touch: Control  # on-screen controls, only on touch devices
 var ui: CanvasLayer
+var web: Node      # web.gd, in the browser build only: light start, streets first and the rest of the city behind, the page around it
 var audio: Node
 var action: Node3D
 var sun: DirectionalLight3D
@@ -39,6 +43,7 @@ var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": fal
 	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false, "live_weather": true, "online": false}
 ## Graphics presets: render scale (0 = auto), anti-aliasing, shadows, view distance.
 const QUALITY := [{"scale": 0.67, "aa": 1, "shadows": false, "view": 1000.0}, {"scale": 0.0, "aa": 2, "shadows": true, "view": 1800.0}, {"scale": 1.0, "aa": 3, "shadows": true, "view": 2800.0}]
+var view_now := 1800.0  # the view distance in use: settings.view, or less while a browser build is still stepping up (web.gd)
 var map: Control   # radar + big map (minimap.gd)
 var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
 var cash := 0      # dollars: mission rewards, saved with the game
@@ -59,6 +64,7 @@ var demo_t := -1.0
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (physics interpolation is on: the hero, the cars and the cruisers opt in, action.smooth(); everything moved per frame stays as it is)
 	DisplayServer.window_set_title("Vancouver Vice")
+	if OS.has_feature("web") or "--weblight" in OS.get_cmdline_user_args(): web = preload("res://scripts/web.gd").new(); web.main = self; add_child(web)
 	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "" and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)  # recording QA: keep the window out of sight
 	if not "--qa" in OS.get_cmdline_user_args() and DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_WINDOWED:
@@ -74,8 +80,10 @@ func _ready() -> void:
 	var desktop: bool = not (OS.has_feature("web") or OS.has_feature("mobile"))
 	if desktop: fs_default(settings)
 	if desktop and qa == "": desktop_scale(get_tree().root)
+	if preload("res://scripts/touch.gd").wanted(): preload("res://scripts/touch.gd").fit(get_tree().root)
 	_sky()
 	ui = preload("res://scripts/ui.gd").new(); ui.main = self; add_child(ui)
+	if web: web.art()
 	var TouchUI := preload("res://scripts/touch.gd")
 	if TouchUI.wanted(): touch = TouchUI.new(); touch.main = self; var tl := CanvasLayer.new(); tl.layer = 4; add_child(tl); tl.add_child(touch)  # phones and tablets: stick, look drag, buttons
 	audio = preload("res://scripts/audio.gd").new(); audio.main = self; add_child(audio)
@@ -84,36 +92,23 @@ func _ready() -> void:
 	await get_tree().process_frame; await get_tree().process_frame
 	if qa != "" and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(qa + "_0.png")
-	if OS.has_feature("web") and not FileAccess.file_exists("res://data/areas.json"): _web_areas = await _web_text("/data/areas.json")
+	if web: _web_areas = await web.areas_text()
 	_pick_area()
-	var map_data := read_map(await _map_text(area))
+	var map_data: Dictionary = await web.first_map() if web else read_map(_file_text(area))
 	while map_data.is_empty():  # no file, half a file or a failed download: say so and try again, the save and handoff stay as they are
 		print("FAIL the map of ", area, " is missing or damaged")
 		if qa != "": get_tree().quit(1); return
 		ui.say("Could not load the map. Trying again.")
 		await get_tree().create_timer(5.0).timeout
-		map_data = read_map(await _map_text(area))
-	var joins: Array = JOINED[area].maps if area in JOINED else []
-	var more := []
-	for j in joins: more.append(read_map(await _map_text(j.map)))
+		map_data = await web.first_map() if web else read_map(_file_text(area))
+	if web == null: whole_map(area, map_data, func(j: String) -> Dictionary: return read_map(_file_text(j)))
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
-	# the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
-	if area == "corridor": map_data.water.append([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]])
-	var covered: Array = [JOINED[area].own] if area in JOINED else []
-	for n in joins.size():
-		if not more[n].is_empty(): _join(map_data, more[n], covered, joins[n].get("sea", [])); covered.append(joins[n].box)
 	city.build(map_data)
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
 	props = preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", []); props.towers = city.named
-	var towns := []  # the highway signs point at the town maps
-	if area == "corridor":
-		for a2 in areas:
-			if a2 == "corridor": continue
-			var b2: Array = areas[a2].bounds; var c2 := Vector2((b2[0] + b2[2]) * 0.5, (b2[1] + b2[3]) * 0.5)
-			var k2 := _proj(a2); towns.append([str(areas[a2].get("name", a2)), from_latlon(Vector2(k2[0] - c2.y / k2[3], k2[1] + c2.x / k2[2]), "corridor")])
-	props.highway(city, towns, float(areas.get(area, {}).get("scale", 1.0)) if areas.has(area) else 1.0)
+	props.highway(city, _towns(), float(areas.get(area, {}).get("scale", 1.0)) if areas.has(area) else 1.0)
 	action = preload("res://scripts/action.gd").new(); action.main = self; action.city = city; add_child(action)
 	print("boot action ", Time.get_ticks_msec() - t0, " ms")
 	loot = preload("res://scripts/loot.gd").new(); loot.main = self; loot.action = action; add_child(loot); loot.build(city)
@@ -130,6 +125,9 @@ func _ready() -> void:
 	if phone_web(): settings.merge(QUALITY[0], true); settings["view"] = 800.0
 	for k in settings: set_setting(k, settings[k], false)
 	get_viewport().size_changed.connect(_render_scale)
+	if web:
+		await web.start()
+		if web.play and handoff.is_empty(): web.straight_in(); return
 	if not handoff.is_empty(): _from_handoff(); return
 	_dusk(true); state = "intro"; print("boot intro ", Time.get_ticks_msec() - t0, " ms")
 	await get_tree().process_frame; await get_tree().process_frame  # let the long post-load frame pass, or the opening's tweens jump to the end
@@ -140,16 +138,28 @@ func _sky() -> void:
 	sky.sky_material = mat; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.background_mode = Environment.BG_SKY; env.sky = sky
 	# The Mobile renderer only keeps light up to 2.0, so white has to sit at or under 2 or the image goes flat.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 2.0; env.tonemap_exposure = 0.78
-	env.adjustment_enabled = true; env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.12
+	env.adjustment_enabled = true
+	# Contrast takes a fixed bite out of the darks. The browser's shade is dim already, and the full amount turned it pure black.
+	env.adjustment_contrast = 1.04 if RenderingServer.get_current_rendering_method() == "gl_compatibility" else 1.12; env.adjustment_saturation = 1.12
 	env.glow_enabled = true; env.glow_hdr_threshold = 0.9; env.glow_intensity = 0.35; env.glow_bloom = 0.0; env.glow_blend_mode = Environment.GLOW_BLEND_MODE_SOFTLIGHT
 	# Neutral fill so shaded streets read as daylight, not blue murk; the sky still tints it a little.
 	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true; env.fog_light_color = Color("#c4d4e4"); env.fog_density = 0.0008; env.fog_sky_affect = 0.2
+	if RenderingServer.get_current_rendering_method() == "forward_plus": _full_look()
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, -35, 0); sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_energy = 2.0; sun.shadow_bias = 0.08; sun.shadow_normal_bias = 2.5; add_child(sun)  # bias: bright facades showed shadow acne
+
+## Godot's full renderer (`--rendering-method forward_plus`): bounced light, reflections, soft contact shadows and air
+## you can see. Too heavy for the 8 GB iMac, so the game still ships on Mobile; the reel films both to compare.
+func _full_look() -> void:
+	env.sdfgi_enabled = true; env.sdfgi_use_occlusion = true; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = 0.4; env.sdfgi_energy = 1.0
+	env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.2; env.ssil_enabled = true
+	env.ssr_enabled = true; env.ssr_max_steps = 64
+	env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.004; env.volumetric_fog_length = 160.0; env.volumetric_fog_sky_affect = 0.2
+	env.tonemap_white = 6.0
 
 ## Day and night. `clock` is the hour (0-24); a whole day passes in 24 real minutes. Each key hour sets the sky,
 ## clouds, fog, sun (the moon at night), ambient light and `night` (0 day .. 1 night), a global the building
@@ -240,7 +250,7 @@ func _daylight(h: float) -> void:
 	m.set_shader_parameter("top_color", c.call(1)); m.set_shader_parameter("horizon_color", c.call(2))
 	m.set_shader_parameter("cloud_light", c.call(3)); m.set_shader_parameter("cloud_shade", c.call(4))
 	night = f.call(9); m.set_shader_parameter("stars", smoothstep(0.6, 1.0, night))
-	env.fog_light_color = c.call(5); env.fog_density = 1.4 / settings.view
+	env.fog_light_color = c.call(5); env.fog_density = 1.4 / view_now
 	env.ambient_light_energy = f.call(8); env.tonemap_exposure = lerpf(0.78, 1.02, night)
 	env.ambient_light_color = Color("#c9ccd0").lerp(Color("#8796bb"), night)  # moonlit streets read blue, not black
 	sun.light_color = c.call(6); sun.light_energy = f.call(7)
@@ -253,7 +263,7 @@ func _daylight(h: float) -> void:
 		var grey := Color("#6f7884").lerp(Color("#141a24"), night)
 		m.set_shader_parameter("top_color", c.call(1).lerp(grey.darkened(0.15), rain)); m.set_shader_parameter("horizon_color", c.call(2).lerp(grey.lightened(0.15), rain))
 		m.set_shader_parameter("cloud_light", c.call(3).lerp(grey.lightened(0.25), rain)); m.set_shader_parameter("cloud_shade", c.call(4).lerp(grey.darkened(0.3), rain))
-		env.fog_light_color = c.call(5).lerp(grey, rain); env.fog_density = 1.4 / settings.view * (1.0 + 2.5 * rain)
+		env.fog_light_color = c.call(5).lerp(grey, rain); env.fog_density = 1.4 / view_now * (1.0 + 2.5 * rain)
 		sun.light_energy = f.call(7) * (1.0 - 0.65 * rain); env.ambient_light_energy = f.call(8) * (1.0 - 0.15 * rain)
 	m.set_shader_parameter("cover", lerpf(0.55, 0.98, rain))
 	RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", rain)
@@ -266,7 +276,7 @@ func _dusk(on: bool) -> void:
 	var hz := Color("#f39a63") if on else Color("#c4d4e4")  # sunset orange; the fog stays cool so the city never goes pink
 	m.set_shader_parameter("top_color", Color("#5a6fa8") if on else Color("#2f62a3")); m.set_shader_parameter("horizon_color", hz)
 	m.set_shader_parameter("cloud_light", Color("#ffd9c9") if on else Color("#fdfcf8")); m.set_shader_parameter("cloud_shade", Color("#6f7a99") if on else Color("#9aa6b8"))
-	env.fog_light_color = Color("#9fb0cc") if on else hz; env.fog_density = (0.45 if on else 1.4) / settings.view
+	env.fog_light_color = Color("#9fb0cc") if on else hz; env.fog_density = (0.45 if on else 1.4) / view_now
 	sun.light_color = Color("#ffe0c4") if on else Color("#fff2e2"); sun.light_energy = 1.5 if on else 2.0; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
 
 # --- flow ------------------------------------------------------------------
@@ -288,6 +298,7 @@ func new_game() -> void:
 	if area != home_area() and not areas.is_empty() and qa == "": _reload_to({"area": home_area(), "fresh": true}); return  # the story starts downtown (QA can start anywhere with --area)
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = home_area()
 	spots.clear(); for h in HEROES: spots[h] = preload("res://scripts/player.gd").curb(city, city.open_spot(HEROES[h].at if area == "downtown" else Vector2.ZERO))
+	if web: web.new_game()
 	who = "Joshua"; played = 0.0; clock = 13.0; rain = 0.0; rain_to = 0.0; _wx_t = 3.0; cash = 0; armour = 0.0; garage = {}; outfits = {}; hair = {}; health = 100.0; action.done = []; carry_guns = {}; carry_weapon = "pistol"; _start()
 	if Engine.has_meta("vv_newslot"): Engine.remove_meta("vv_newslot")
 	if Engine.has_meta("vv_tutorial"): Engine.remove_meta("vv_tutorial"); tutorial_start()
@@ -301,7 +312,8 @@ func continue_game() -> void:
 	who = s.get("who", "Joshua"); played = s.get("played", 0.0); cash = int(s.get("cash", 0)); action.done = s.get("done", ["dads_drive"] if cash >= 500 else []).map(func(d): return "genius_bar" if d == "seed_round" else d)  # no "done" before 2.5.0; Seed Round became Genius Bar in 2.9.0
 	for h in s.get("spots", {}): spots[h] = Vector2(s.spots[h][0], s.spots[h][1])
 	hero_areas.clear(); for h in HEROES: hero_areas[h] = saved_town(s, h)
-	if hero_areas.get(who, area) != area: _reload_to({"area": hero_areas[who], "resume": true}, false); return
+	if hero_areas.get(who, area) != area or (web and web.far(spots.get(who, Vector2.ZERO))): _reload_to({"area": hero_areas.get(who, area), "resume": true}, false); return
+	if web: web.fresh = false; await web.ready_for(who, false)
 	_start()
 
 func _start() -> void:
@@ -359,7 +371,7 @@ func _freeze(on: bool) -> void:
 	player.set_physics_process(not on and not (action and action.car)); player.set_process_unhandled_input(not on)
 	if player.anim: player.anim.speed_scale = 0.0 if on else 1.0
 
-## Tab order: Joshua, Dad, Ben, back to Joshua.
+## Tab order: Joshua, Dad, Ben, Sarah, back to Joshua.
 func next_hero() -> String:
 	var ks: Array = HEROES.keys()
 	return ks[(ks.find(who) + 1) % ks.size()]
@@ -370,9 +382,11 @@ var switching := false
 func switch_to(name: String) -> void:
 	if switching or state != "play": return
 	if shops: shops.leave()  # he waits at the store's door, not in its room
+	if web and (not await web.ready_for(name, true) or switching or who == name): return
 	if qa != "" and Engine.get_write_movie_path() == "":
 		if hero_areas.get(name, area) != area: _reload_to({"area": hero_areas[name], "switch": name}); return
 		_become(name); return
+	if web and hero_areas.get(name, area) == area: web.place(name)
 	switching = true; _freeze(true)
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var from: Transform3D = cam.global_transform if cam else drone.global_transform
@@ -522,18 +536,20 @@ func set_setting(k: String, v, store := true) -> void:
 		"inv": if player: player.inv = v
 		"fov": if player: player.base_fov = v
 		"cam": if player: player.arm_len = v
-		"view": city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
+		"view": view_now = v; city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
 		"shadows": sun.shadow_enabled = v
 		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if (v and qa == "") or "--fullscreen" in OS.get_cmdline_args() else (DisplayServer.WINDOW_MODE_WINDOWED if qa != "" else DisplayServer.WINDOW_MODE_MAXIMIZED))  # windowed means a big window
 		"quality":  # only when picked in the menu: at launch the saved scale, AA, view and shadows win
 			if store:
 				for qk in QUALITY[int(v)]: set_setting(qk, QUALITY[int(v)][qk], true)
-		"scale": _render_scale()
+		"scale":
+			if store and web and web.lvl == 0: web.lvl = 1  # picked in the menu: it counts now, not after the light start
+			_render_scale()
 		"aa":
 			var vp := get_viewport(); var a := clampi(int(v), 0, 3)
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][a]
 			vp.screen_space_aa = Viewport.SCREEN_SPACE_AA_FXAA if a == 1 else Viewport.SCREEN_SPACE_AA_DISABLED
-		"fps": if qa == "": Engine.max_fps = int(v)  # (QA runs as fast as it can)
+		"fps": if qa == "": idle(idling)  # (QA runs as fast as it can)
 		"vsync": if qa == "": DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if v else DisplayServer.VSYNC_DISABLED)
 		"showfps": if ui: ui.fps.visible = v
 		"shake": if player: player.shake_scale = v
@@ -555,9 +571,9 @@ var sharpen: ColorRect  # a full-screen unsharp mask over the 3D view, under the
 var dyn_lo := 0.0           # the lowest the current window may go (720 lines), 0 until the first pass
 var dyn_s := 0.0            # the scale right now
 var dyn_t := 0.0; var dyn_frames := 0
-func _dyn_top() -> float: return clampf(1440.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.4, 1.0)
+func _dyn_top() -> float: return clampf((720.0 if web and web.lvl == 0 else 1440.0) / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.4, 1.0)
 func _dyn_res(dt: float) -> void:
-	if float(settings.get("scale", 0.0)) > 0.0 or (qa != "" and not "--dyn" in OS.get_cmdline_user_args()): return  # a fixed scale, or QA (its shots stay comparable; --dyn tests it)
+	if idling > 0 or float(settings.get("scale", 0.0)) > 0.0 or (qa != "" and not "--dyn" in OS.get_cmdline_user_args()): return  # a fixed scale, or QA (its shots stay comparable; --dyn tests it)
 	dyn_t += dt; dyn_frames += 1
 	if dyn_t < 1.0: return
 	var fps := dyn_frames / dyn_t; dyn_t = 0.0; dyn_frames = 0
@@ -565,7 +581,7 @@ func _dyn_res(dt: float) -> void:
 	var top := _dyn_top(); var lo := clampf(720.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.25, 1.0)
 	if dyn_s <= 0.0 or dyn_s > top: dyn_s = top
 	var cap: float = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	if fps < minf(50.0, cap * 0.85) and dyn_s > lo: dyn_s = maxf(lo, dyn_s - 0.05)
+	if fps < minf(50.0, cap * 0.85) and dyn_s > lo: dyn_s = maxf(lo, dyn_s - (0.05 if fps > cap * 0.65 else 0.15))
 	elif fps > minf(70.0, cap * 0.97) and dyn_s < top: dyn_s = minf(top, dyn_s + 0.05)
 	else: return
 	var vp := get_viewport(); vp.scaling_3d_scale = dyn_s
@@ -578,13 +594,24 @@ func _render_scale() -> void:
 		var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/sharpen.gdshader"); sharpen.material = sm; cl.add_child(sharpen)
 	var vp := get_viewport(); var s: float = settings.get("scale", 0.0)
 	if s <= 0.0: s = clampf(_dyn_top(), dyn_lo, _dyn_top()) if dyn_lo > 0.0 else _dyn_top()  # Auto starts at its best and _dyn_res trims it
+	if web and web.lvl == 0: s = minf(s, _dyn_top())
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR  # FSR is Forward+ only; the Mobile renderer upscales bilinear, so sharpen.gdshader puts the edges back
 	vp.scaling_3d_scale = s
 	if sharpen: sharpen.visible = s < 0.99 or settings.get("aa", 2) == 1  # the pass is only worth it after an upscale or FXAA
 
+## Nobody is playing (the Mac app is behind another window, the landing page hasn't been clicked): draw a few frames a
+## second and leave the graphics card alone. An app left open in the back held most of it for 13 hours (2026-12-25).
+var idling := 0
+func idle(fps: int) -> void:
+	idling = fps; var most := int(settings.get("fps", 0)); Engine.max_fps = most if fps == 0 else mini(fps, most) if most > 0 else fps
+	dyn_t = 0.0; dyn_frames = 0
+
 func _notification(what: int) -> void:
+	if qa == "" and not (OS.has_feature("web") or OS.has_feature("mobile")):
+		if what == NOTIFICATION_APPLICATION_FOCUS_OUT: idle(10)
+		elif what == NOTIFICATION_APPLICATION_FOCUS_IN: idle(0)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and settings.get("mute_bg", true) and qa == "": AudioServer.set_bus_mute(0, true)
-	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and qa == "": AudioServer.set_bus_mute(0, false)
+	elif what == NOTIFICATION_APPLICATION_FOCUS_IN and qa == "" and not (web and web.asleep): AudioServer.set_bus_mute(0, false)
 
 ## First-run tutorial: six short cards, each done when you do the thing (or after a while, so nobody gets stuck).
 const TUTORIAL := [
@@ -666,7 +693,7 @@ func _process(dt: float) -> void:
 	if state == "play" and action and map: _town_gps(dt)
 	_dyn_res(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
-	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
+	if tut >= 0 and state in ["play", "map"] and player and not (web and web.asleep): _tutorial(dt)
 	if state == "play":
 		played += dt
 		if qa == "" or "--hour" in OS.get_cmdline_user_args(): clock = fposmod(clock + dt * 24.0 / (DAY_MIN * 60.0) * (0.25 if qa != "" and Engine.get_write_movie_path() != "" else 1.0), 24.0)  # QA keeps 1 pm unless --hour
@@ -705,12 +732,13 @@ func _qa_body(check: Callable) -> void:
 	check.call(b.hands < b.hip + 0.1, "%s's arms hang down, no T-pose (hands %.2f m, hips %.2f m)" % [who, b.hands, b.hip])
 
 ## The opening and the title screen float over downtown: one slow glide in, then a wide, slow circle.
+const FLY := Vector3(-250, 0, 250)  # what the title's camera circles
 func _fly(dt: float) -> void:
 	drone_t += dt
-	var c := Vector3(-250, 0, 250)
+	var c := FLY
 	if state == "intro":
 		var k := clampf(drone_t / 11.0, 0.0, 1.0); k = k * k * (3.0 - 2.0 * k)
-		drone.global_position = Vector3(900, 260, 1100).lerp(Vector3(-150, 110, 520), k)
+		drone.global_position = (Vector3(900, 260, 1100) if web == null else Vector3(350, 200, 800)).lerp(Vector3(-150, 110, 520), k)  # (a browser has the streets round the middle first)
 		drone.look_at(c.lerp(Vector3(-200, 20, 0), k))
 	else:
 		var a := drone_t * 0.035
@@ -754,6 +782,10 @@ func _tour(dt: float) -> void:
 
 func _qa(dt: float) -> void:
 	if "--tour" in OS.get_cmdline_user_args(): _tour(dt); return
+	if web and (state == "boot" or web.part): return  # still loading, or the rest of the city is
+	if "--streets" in OS.get_cmdline_user_args():  # fixed street views for before and after pictures (streetshots.gd drives itself)
+		if not has_node("Streets"): var sh: Node = load("res://scripts/streetshots.gd").new(); sh.name = "Streets"; sh.main = self; add_child(sh)
+		return
 	qa_t += minf(dt, 0.1)  # the first frame after loading can be seconds long
 	var headless := DisplayServer.get_name() == "headless"
 	var at := func(s: float) -> bool: return qa_t >= s and qa_t - minf(dt, 0.1) < s
@@ -765,6 +797,7 @@ func _qa(dt: float) -> void:
 		if not ok: set_meta("failed", true)
 	if touch and at.call(9.5):
 		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
+		check.call(touch.qa_on_screen(), "every touch button is on the screen (%s)" % touch.size)
 		check.call(tutorial_cards().size() == TUTORIAL.size() and "tap CAR" in str(tutorial_cards()[2][1]), "the tutorial names touch buttons, not keys")
 		check.call(ui.controls_rows().any(func(r): return r[1] == "FIRE"), "the controls page names touch buttons on a touch device")
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
@@ -774,9 +807,18 @@ func _qa(dt: float) -> void:
 		var bigb: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.get_theme_font_size("font_size") >= 28)
 		var fs := {"fullscreen": false}; fs_default(fs); var fs_off := {"fullscreen": false, "fs2": true}; fs_default(fs_off)
 		var sw := Window.new(); desktop_scale(sw); var scaled: bool = sw.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and sw.content_scale_size == Vector2i(1280, 720); sw.free()
-		check.call(byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20 and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
+		var lying: bool = touch != null and ui._size().y < 600.0  # a phone on its side has no room for the byline
+		check.call((lying or (byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20)) and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
 		var tb: Control = ui._tip_bar(64.0, true); var tl: Label = tb.get_meta("tip"); var kk: float = ui._k()
-		check.call(tl.get_theme_font_size("font_size") == int(17 * kk) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
+		check.call(tl.get_theme_font_size("font_size") == (13 if touch != null and ui._size().x < 700.0 else int(17 * kk)) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
+	if at.call(6.9):
+		var had := [Engine.max_fps, settings.get("fps", 0)]; var caps := []
+		for f in [0, 60, 5]: settings["fps"] = f; idle(10); caps.append(Engine.max_fps); idle(0); caps.append(Engine.max_fps)
+		settings["fps"] = had[1]; Engine.max_fps = had[0]; check.call(caps == [10, 0, 10, 60, 5, 5], "in the background it draws 10 frames a second, and goes back to yours (%s)" % str(caps))
+	if web and at.call(7.0): web.qa(check)
+	if touch and at.call(7.2):
+		var menu: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()); var room := Rect2(Vector2.ZERO, ui._size() - Vector2(0, 52.0 * ui._k()))
+		check.call(menu.size() >= 2 and menu.all(func(b): return room.encloses(b.get_global_rect())), "every title button fits on the phone")
 	if at.call(8.0):
 		shot.call("_3.png"); new_game(); player.qa_forward = true; set_meta("p0", player.global_position)
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
@@ -839,7 +881,9 @@ func _qa(dt: float) -> void:
 		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face
 		var hat: Node = player.model.find_child("Hat", true, false) if player.model else null
 		check.call(who == "Ben" and player.model != null and hat != null, "Ben plays, in his blue snapback")
-		check.call(next_hero() == "Joshua", "Tab goes from Ben back to Joshua")
+		check.call(next_hero() == "Sarah", "Tab goes from Ben to Sarah")
+		_become("Sarah"); check.call(player.model != null and player.anim != null and player.anim.has_animation("Run_02") and player.gun != null, "Sarah plays, with the moves and the gun of the others")
+		check.call(next_hero() == "Joshua", "Tab goes from Sarah back to Joshua"); _become("Ben")
 	if at.call(11.6):
 		shot.call("_8.png"); Input.action_release("look_back"); player.arm_len = get_meta("arm")
 		_become("Brian"); check.call(who == "Brian" and player.model != null, "Tab switches to Dad")
@@ -1059,6 +1103,7 @@ func _qa_runner(check: Callable) -> void:
 	check.call(odd.is_empty(), "every mission step is a known kind at a named place (%d missions%s)" % [A.MISSIONS.size(), (": " + ", ".join(odd)) if odd else ""])
 	var d1: Array = A.done.duplicate(); A.done = ["no_pay_no_door", "sliding_doors", "smart_garage"]
 	check.call(A.next_for("Ben") == "door_hangers", "Ben's fourth job comes after Smart Garage (%s)" % A.next_for("Ben"))
+	A.done = []; check.call(A.next_for("Sarah") == "guest_wifi", "Sarah's story starts with Guest Wi-Fi (%s)" % A.next_for("Sarah"))
 	A.done = d1
 	A._mission(0.6); check.call(A.mission.step == 0 and A.objective() == "Hold the spot  1s", "hold counts down in the objective (%s)" % A.objective())
 	A._mission(0.6); check.call(A.mission.step == 1, "hold: 1 s inside the marker finishes the step")
@@ -1083,6 +1128,20 @@ func _qa_runner(check: Callable) -> void:
 	check.call(shown.count("\n") == 1 and shown.begins_with("QA line") and "STORY" in shown, "the HUD shows every line under MISSION PASSED (%d lines)" % (shown.count("\n") + 1))
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
+	# a friend along for the ride (Sarah): she waits, won't get in with cops on you, hides in the car, gets out, and two stars lose her
+	A.run_mission({"title": "QA", "friend": ["res://assets/sarah.glb", "spot"], "places": {"spot": "here"}, "steps": [
+		{"type": "drive_to", "at": "spot", "r": 60.0, "board": true}, {"type": "drive_to", "at": "spot", "r": 60.0, "clean": 2, "alight": true}, {"type": "hold", "at": "spot", "r": 90.0, "s": 99.0}]})
+	var sis: Node3D = A.mission.get("friend"); A.wanted = 0; A._mission(0.1)
+	check.call(sis != null and sis.visible and A.mission.step == 0, "Sarah waits on the kerb and won't get in with no car")
+	var sis_mesh: Array = sis.find_children("*", "MeshInstance3D", true, false) if sis else []; var sis_ap: Array = sis.find_children("*", "AnimationPlayer", true, false) if sis else []
+	check.call(sis_mesh.size() > 0 and (sis_mesh[0] as MeshInstance3D).mesh.get_surface_count() == 3 and sis_ap.size() > 0 and (sis_ap[0] as AnimationPlayer).has_animation("Casual_Walk"), "Sarah is her own model: body, face and hair, with the borrowed walk")
+	var fc: Node3D = A.add_car(A.here(), Vector2(0, 1)); A.drive_now(fc, 0.0); A.wanted = 1; A._mission(0.1)
+	check.call(A.mission.step == 0, "nor with a star on you")
+	A.wanted = 0; A._mission(0.1); check.call(A.mission.step == 1 and not sis.visible, "Sarah gets in the car")
+	A.wanted = 2; A._mission(0.1); check.call(A.mission.fails == 1 and A.mission.step == 0 and A.mission.friend.visible, "two stars and she's out: back to step one, she's on the kerb again")
+	A.wanted = 0; A._mission(0.1); A._mission(0.1); var s0: Vector3 = A.mission.friend.global_position; A._mission(1.0)
+	check.call(A.mission.step == 2 and A.mission.friend.visible and A.mission.friend.global_position.distance_to(s0) > 1.0, "dropped off, she walks away down the pavement")
+	A.use(true); A.car = null; A.cars.erase(fc); fc.queue_free(); A.end_mission()
 	# a foot chase: he bolts up the street, tires, and you catch him; past 90 m he's gone
 	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "foot_chase", "at": "spot"}, {"type": "pickup", "at": "drop"}]})
 	var rr: Dictionary = A.mission.get("runner", {}); var rn0: Vector3 = rr.node.global_position if rr else Vector3.ZERO
@@ -1282,7 +1341,7 @@ func _qa_shops(check: Callable) -> void:
 	S._btns[1].pressed.emit()
 	check.call(cash == 0 and A.owned.has("shotgun"), "the counter's rows are buttons: a tap buys the shotgun")
 	# safehouses: a save at the door, the garage car kept, refused with stars
-	check.call(S.homes.size() == (3 if area == "downtown" else 1) and not city.blocked(S.homes[0].at), "a HOME door for each hero (%d)" % S.homes.size())
+	check.call(S.homes.size() == (HEROES.size() if area == "downtown" else 1) and not city.blocked(S.homes[0].at), "a HOME door for each hero (%d)" % S.homes.size())
 	var hm: Dictionary = S.homes[0]; var hat: Vector2 = hm.at
 	var gc: Node3D = A.add_car(hm.pad, hm.dir); gc.global_position = Vector3(hm.pad.x, 0, hm.pad.y); A.paint(gc, Color("#0f3d8c")); gc.set_meta("paint", "0f3d8c"); gc.set_meta("engine_lvl", 1)
 	A.wanted = 1; player.global_position = Vector3(hat.x, p0.y, hat.y); S._home_in = false; S._process(0.05)
@@ -1775,6 +1834,11 @@ func _crash_demo(dt: float, check: Callable) -> void:
 func _qa_police(check: Callable) -> void:
 	var A: Node3D = action; var D: Node3D = A.D
 	check.call(props.signals > 50 and props.hydrants > 50, "street furniture: %d signal poles, %d hydrants" % [props.signals, props.hydrants])
+	check.call(city.crosswalks > 300 and city.corners.size() > 300 and city.stops.size() > 50 and props.kit_n > 2000, "streets are finished: %d crosswalks, %d junctions with rounded kerbs, %d stop signs, %d benches, bins, racks and meters" % [city.crosswalks, city.corners.size(), city.stops.size(), props.kit_n])
+	check.call(city.paved(Vector2(-83, 190)) and not city.paved(Vector2(-2600, -1600)), "the ground between shops is paved, Stanley Park's is not")
+	var hk: Vector2i = city._key(action.here().x, action.here().y, city.CHUNK)
+	for i in 9: city._footing(hk)  # one a frame in play
+	check.call(city._feet.size() > 0 and city._feet.size() <= 9 and city._feet.keys().all(func(k): return maxi(absi(k.x - hk.x), absi(k.y - hk.y)) <= 1), "walls near you stand on their own shade (%d pieces)" % city._feet.size())
 	var dressed := 0
 	for p in A.peds:
 		var mi = p.node.find_children("*", "MeshInstance3D", true, false)
@@ -1806,7 +1870,9 @@ func _qa_police(check: Callable) -> void:
 		if not A.blocks.is_empty(): break
 	A.hero().global_position = was
 	check.call(A.blocks.size() == 2, "4 stars: a roadblock of 2 cruisers goes up ahead (%d)" % A.blocks.size())
-	A.car = null; A.cars.erase(tc); tc.queue_free()
+	A.car = null; var beside: Vector3 = tc.global_position
+	check.call(not _cine_clear(beside + Vector3(0, 1.0, 1.0), beside + Vector3(0, 1.0, 9.0)), "the trailer camera never sits inside a car")
+	A.cars.erase(tc); tc.queue_free()
 	var s0: int = A.shots_at_hero; var c0: Node3D = A.cops[0].node
 	c0.global_position = player.global_position + Vector3(12, 0, 0)
 	for k in 10: A.fire_at_hero(c0.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
@@ -1814,7 +1880,12 @@ func _qa_police(check: Callable) -> void:
 	for c in A.cops: c.node.queue_free()
 	for b in A.blocks: A.cars.erase(b.node); b.node.queue_free()
 	A.cops.clear(); A.blocks.clear()
-	var th: Dictionary = A.add_ped(me + dir * 8.0, "thief"); var s1: int = A.shots_at_hero
+	var stand: Vector2 = A.here() + dir * 8.0; var from_h: Vector3 = player.global_position + Vector3(0, 1.1, 0)
+	for k in 16:  # they don't shoot through walls, and where the hero stands varies run to run: put the target where the two can see each other
+		var q: Vector2 = A.here() + dir.rotated(TAU * k / 16.0) * 8.0
+		var ray := PhysicsRayQueryParameters3D.create(Vector3(q.x, 1.35, q.y), from_h); ray.exclude = [player.get_rid()]; ray.collision_mask = 1; ray.hit_from_inside = true
+		if not city.blocked(q) and get_world_3d().direct_space_state.intersect_ray(ray).is_empty(): stand = q; break
+	var th: Dictionary = A.add_ped(stand, "thief"); var s1: int = A.shots_at_hero
 	for k in 40: A._walk(0.1)
 	check.call(A.shots_at_hero > s1, "mission targets shoot back (%d shots in 4 s)" % (A.shots_at_hero - s1))
 	A.peds.erase(th); th.node.queue_free()
@@ -1890,21 +1961,33 @@ var handoff := {}
 var area_t := 0.0
 var HANDOFF := "user://handoff.json"  # QA runs use their own file
 
-## The browser build leaves the town maps out of its download (27 MB of the 63): it fetches the one it needs from the site.
-var _web_areas := ""
-func _web_text(path: String) -> String:
-	var h := HTTPRequest.new(); add_child(h)
-	if h.request(str(JavaScriptBridge.eval("location.origin", true)) + path) != OK: h.queue_free(); return ""
-	var r: Array = await h.request_completed
-	h.queue_free()
-	return (r[3] as PackedByteArray).get_string_from_utf8() if r[0] == HTTPRequest.RESULT_SUCCESS and r[1] == 200 else ""
+var _web_areas := ""  # the browser's copy of data/areas.json (web.gd)
 
-func _map_text(name: String) -> String:
+func _file_text(name: String) -> String:
 	var path := "res://data/%s.json" % name
 	if not FileAccess.file_exists(path): path = ProjectSettings.globalize_path("res://").path_join("../site/data/%s.json" % name)
-	var text := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
-	if text == "" and OS.has_feature("web"): text = await _web_text("/data/%s.json" % name)
-	return text
+	return FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
+
+## A map as the game plays it: its neighbours joined on, and the open strait off the corridor's west edge. `read` gets a
+## neighbour's map by name. tools/web_maps.gd does this ahead of time for the browser.
+func whole_map(name: String, d: Dictionary, read: Callable) -> void:
+	# the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
+	if name == "corridor": d.water.append([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]])
+	if not name in JOINED: return
+	var covered: Array = [JOINED[name].own]
+	for j in JOINED[name].maps:
+		var e: Dictionary = read.call(j.map)
+		if not e.is_empty(): _join(d, e, covered, j.get("sea", [])); covered.append(j.box)
+
+## The town maps the corridor's highway signs point at: [[name, spot in this map]].
+func _towns() -> Array:
+	var towns := []
+	if area != "corridor": return towns
+	for a2 in areas:
+		if a2 == "corridor": continue
+		var b2: Array = areas[a2].bounds; var c2 := Vector2((b2[0] + b2[2]) * 0.5, (b2[1] + b2[3]) * 0.5)
+		var k2 := _proj(a2); towns.append([str(areas[a2].get("name", a2)), from_latlon(Vector2(k2[0] - c2.y / k2[3], k2[1] + c2.x / k2[2]), "corridor")])
+	return towns
 
 ## Maps that load as part of a neighbour, one city with no handoff between them. Downtown's export stops at 123.165 W, halfway
 ## through Kitsilano; the kits map has the rest, out to 123.175 W. In the host map's metres: `own` is the box the host's
@@ -2062,7 +2145,7 @@ func _stash_handoff(out: Dictionary) -> void:
 	var text := JSON.stringify(out)
 	if not write_file(HANDOFF, text): Engine.set_meta("vv_handoff", JSON.parse_string(text))  # parsed, so it reads like the file
 
-## The crew's state rides along on every reload: spots and towns of all three heroes.
+## The crew's state rides along on every reload: spots and towns of every hero.
 func _carry(out: Dictionary, live := true) -> void:
 	if live:  # mid-game: where the hero stands now (not when resuming a save from the title)
 		if player: spots[who] = Vector2(player.global_position.x, player.global_position.z)
@@ -2079,7 +2162,8 @@ func _uncarry() -> void:
 	for h in HEROES:
 		hero_areas[h] = handoff.get("areas", {}).get(h, area)
 		var s = handoff.get("spots", {}).get(h)
-		spots[h] = city.open_spot(Vector2(s[0], s[1]) if s != null and hero_areas[h] == area else Vector2.ZERO)
+		var at := Vector2(s[0], s[1]) if s != null and hero_areas[h] == area else Vector2.ZERO
+		spots[h] = at if web and web.part and h != who else city.open_spot(at)  # (his street may not be up yet in a browser)
 
 func _reload_to(out: Dictionary, live := true) -> void:
 	for k in ["who", "cash", "played", "health", "armour"]: if not out.has(k): out[k] = get(k)
@@ -2132,38 +2216,94 @@ func _from_handoff() -> void:
 
 ## Trailer footage (--cine): every 7 s the camera takes another angle, like a trailer's second unit. In a car: the game's
 ## chase cam, a low tracking shot ahead of the bonnet looking back, a side dolly at wheel height, a high crane. On foot:
-## the game cam, low in front looking up at him, over the shoulder. Each change prints MARK cam, so make_trailer.py
-## never cuts across one. A shot that would sit inside a wall falls back to the game cam.
+## low in front looking up at him, a close-up, over the shoulder. Each change prints MARK cam, so make_trailer.py
+## never cuts across one. It moves to another angle when a wall, a car or a passer-by is in the way (_cine_clear).
 var _cine_cam: Camera3D
 var _cine_k := -1
 func _cine(dt: float) -> void:
 	if not player or switching: return
 	if not _cine_cam:
 		_cine_cam = Camera3D.new(); _cine_cam.fov = 52.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
-	var k := int(demo_t / 7.0) % 4
-	var snap := k != _cine_k
+	var A: Node3D = action; var at: Vector3 = A.car.global_position if A.car else player.global_position
+	var h: float = A.car_h if A.car else player.yaw; var turn := int(demo_t / 7.0) * 4 + (0 if A.car else 1)
+	var fw := Vector3(-sin(h), 0, -cos(h)); var rt := Vector3(-fw.z, 0, fw.x); var views := _cine_views(at, fw, rt, A.car != null)
+	var k := _cine_k; var snap := false
+	if turn != _cine_turn or k < 0 or (k > 0 and not _cine_clear(views[k][0], views[k][1])):  # time for another angle, or something got in the way of this one
+		k = int(demo_t / 7.0) % views.size() if turn != _cine_turn else (k + 1) % views.size()
+		for n in views.size():  # the first angle from there on with nothing in front of it
+			if k == 0 or _cine_clear(views[k][0], views[k][1]): break
+			k = (k + 1) % views.size()
+		if k == 0 and not A.car:  # on foot the game's own camera only shows his back: it's the last resort
+			for n in range(1, views.size()): if _cine_clear(views[n][0], views[n][1]): k = n; break
+		snap = k != _cine_k or turn != _cine_turn; _cine_turn = turn
 	if snap: _cine_k = k; mark("cam")
-	var A: Node3D = action; var at: Vector3; var fw: Vector3; var want := Vector3.INF; var look: Vector3
-	if A.car:
-		at = A.car.global_position; fw = Vector3(-sin(A.car_h), 0, -cos(A.car_h))
-	else:
-		at = player.global_position; fw = Vector3(-sin(player.yaw), 0, -cos(player.yaw))
-	var rt := Vector3(-fw.z, 0, fw.x)
-	if A.car:
-		match k:
-			1: want = at + fw * 7.0 + rt * 2.6 + Vector3(0, 0.7, 0); look = at + Vector3(0, 0.9, 0)
-			2: want = at + rt * 5.5 + fw * 1.5 + Vector3(0, 1.0, 0); look = at + fw * 1.5 + Vector3(0, 0.8, 0)
-			3: want = at - fw * 9.0 + Vector3(0, 10.0, 0); look = at + fw * 10.0
-	else:
-		match k:
-			1, 3: want = at + fw * 3.2 + rt * 1.0 + Vector3(0, 0.55, 0); look = at + Vector3(0, 1.5, 0)
-			2: want = at - fw * 1.7 + rt * 0.75 + Vector3(0, 1.75, 0); look = at + fw * 12.0 + Vector3(0, 1.4, 0)
-	if want == Vector3.INF or city.blocked(Vector2(want.x, want.z)):
+	if k == 0:
 		var cam: Camera3D = player.arm.get_child(0)
 		if not cam.current and drone and not drone.current: cam.current = true
 		return
-	_cine_cam.global_position = want if snap or not _cine_cam.current else _cine_cam.global_position.lerp(want, 1.0 - exp(-10.0 * dt))
-	_cine_cam.look_at(look, Vector3.UP); _cine_cam.current = true
+	_cine_cam.global_position = views[k][0] if snap or not _cine_cam.current else _cine_cam.global_position.lerp(views[k][0], 1.0 - exp(-10.0 * dt))
+	_cine_cam.look_at(views[k][1], Vector3.UP); _cine_cam.current = true
+
+## The trailer's crew cards (--portrait --closeup): the hero walks down the middle of the street at the camera, which
+## backs away in front, waist up. The sun is on the face where the street allows it, with a soft light by the lens.
+func _closeup(ph: CharacterBody3D) -> void:
+	var up := Vector3.UP
+	if not _cine_cam:
+		_cine_cam = Camera3D.new(); _cine_cam.fov = 38.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
+		var fill := OmniLight3D.new(); fill.light_color = Color("#ffe9d2"); fill.light_energy = 0.9; fill.name = "Fill"; fill.omni_range = 5.0; fill.shadow_enabled = false; fill.position = Vector3(-0.8, 0.5, 0.0); _cine_cam.add_child(fill)
+		var p := Vector2(ph.global_position.x, ph.global_position.z); var to_sun: Vector3 = sun.global_transform.basis.z; var best := -INF
+		var lane: Array = city.lane_near(p, Vector2(to_sun.x, to_sun.z), 90.0)
+		var a: Vector2 = lane[0] if lane.size() == 2 else p; var b: Vector2 = lane[1] if lane.size() == 2 else p + city.drive_dir(p) * 30.0
+		for n in 7:  # along the street, both ways: 18 m to walk and a long view behind, best with the sun in front
+			var at2 := a.lerp(b, 0.2 + 0.1 * n)
+			for way: float in [1.0, -1.0]:
+				var d := (b - a).normalized() * way; var far := 0.0; var room := 0.0
+				for m in range(2, 21, 2):
+					if city.blocked(at2 + d * m): break
+					room = m
+				for m in range(5, 125, 5):
+					if city.blocked(at2 - d * m): break
+					far = m
+				var score := minf(room, 18.0) * 6.0 + far + 25.0 * d.dot(Vector2(to_sun.x, to_sun.z).normalized())
+				if score > best: best = score; set_meta("card_dir", Vector3(d.x, 0, d.y)); set_meta("card_at", at2)
+		var start: Vector2 = get_meta("card_at"); ph.global_position = Vector3(start.x, 0.3, start.y); ph.reset_physics_interpolation()
+		if ph.gun: ph.gun.visible = false
+		mark("card")
+	if int(get_meta("card_n", 0)) % 6 == 0:  # the lens light is only for shade: in the sun it burns the face out
+		var chest := ph.global_position + up * 1.4; var q := PhysicsRayQueryParameters3D.create(chest, chest + sun.global_transform.basis.z * 160.0); q.exclude = [ph.get_rid()]; q.collision_mask = 1
+		set_meta("card_lit", get_world_3d().direct_space_state.intersect_ray(q).is_empty())
+	var fl := _cine_cam.get_node("Fill") as OmniLight3D; fl.light_energy = move_toward(fl.light_energy, 0.0 if get_meta("card_lit", false) else 1.3, 0.05); sun.light_energy = minf(sun.light_energy, 1.35)
+	var dir: Vector3 = get_meta("card_dir"); var side := Vector3(-dir.z, 0, dir.x); var at: Vector3 = ph.get_global_transform_interpolated().origin
+	ph.yaw = atan2(-dir.x, -dir.z); ph.qa_forward = true  # his own walk, not a pose
+	for n: Node3D in action.cars + action.traffic.cars.map(func(c: Dictionary) -> Node3D: return c.node) + action.peds.map(func(w: Dictionary) -> Node3D: return w.node):
+		if is_instance_valid(n) and n.global_position.distance_to(at) < (45.0 if get_meta("card_n", 0) < 3 else 7.0): n.visible = false  # the street is his
+	set_meta("card_n", int(get_meta("card_n", 0)) + 1)
+	_cine_cam.global_position = Vector3(at.x, 0, at.z) + dir * 2.7 + side * 0.35 + up * (at.y + 1.45)
+	_cine_cam.look_at(Vector3(at.x, at.y, at.z) + up * 1.36 + side * 0.08, up); _cine_cam.current = true
+
+var _cine_turn := -1
+## Where the camera could stand and what it looks at. The first is the game's own camera.
+func _cine_views(at: Vector3, fw: Vector3, rt: Vector3, driving: bool) -> Array:
+	var up := Vector3.UP
+	if driving: return [[Vector3.INF, at], [at + fw * 7.0 + rt * 2.6 + up * 0.7, at + up * 0.9], [at + rt * 5.5 + fw * 1.5 + up, at + fw * 1.5 + up * 0.8], [at - fw * 9.0 + up * 10.0, at + fw * 10.0], [at + fw * 7.0 - rt * 2.6 + up * 1.3, at + up * 0.9]]
+	return [[Vector3.INF, at], [at + fw * 3.2 + rt * 1.0 + up * 0.55, at + up * 1.5], [at + fw * 2.1 - rt * 0.9 + up * 1.55, at + up * 1.5], [at + fw * 2.6 + rt * 1.5 + up * 1.2, at + up * 1.35], [at - fw * 1.7 + rt * 0.75 + up * 1.75, at + fw * 12.0 + up * 1.4]]
+
+## Can the camera stand at p and see what it's looking at: no wall, fence, car or passer-by there or in between.
+func _cine_clear(p: Vector3, look: Vector3) -> bool:
+	if p == Vector3.INF or city.blocked(Vector2(p.x, p.z)): return false
+	var A: Node3D = action; var to := p + (look - p).limit_length(9.0)
+	var q := PhysicsRayQueryParameters3D.create(to, p); q.exclude = [player.get_rid()]; q.collision_mask = 1; q.hit_from_inside = false
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): return false
+	var a := Vector2(p.x, p.z); var b := Vector2(to.x, to.z); var low := p.y < 3.5
+	for n: Node3D in A.cars + A.traffic.cars.map(func(c: Dictionary) -> Node3D: return c.node) + A.cops.map(func(c: Dictionary) -> Node3D: return c.node):
+		if n == A.car or not is_instance_valid(n) or not low: continue
+		var c := Vector2(n.global_position.x, n.global_position.z); var on := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if c.distance_to(a) < 3.6 or (c.distance_to(on) < 2.0 and on.distance_to(b) > 1.5): return false
+	for w: Dictionary in A.peds:
+		if not is_instance_valid(w.node) or w.dead or not low: continue
+		var c := Vector2(w.node.global_position.x, w.node.global_position.z); var on := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if c.distance_to(a) < 1.5 or (c.distance_to(on) < 0.55 and on.distance_to(b) > 0.8): return false
+	return true
 
 ## Trailer cut points: with --write-movie, events print the movie frame they happen on (tools/make_trailer.py reads them).
 func mark(what: String) -> void:
@@ -2264,7 +2404,7 @@ func _behind_clear() -> float:
 
 ## Capture the mouse for play, but never during a QA run: QA must not take Joshua's cursor or focus.
 func _grab() -> void:
-	if qa == "" and touch == null: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	if qa == "" and touch == null and not (web and web.asleep): Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 ## --demo: Dad's whole first mission, played by script for the QA video. Runs, shoots, jacks the car, drives to
 ## Granville Pawn, takes out the two thieves, drives the drive home. Prints PASS/FAIL like the normal QA.
@@ -2288,16 +2428,23 @@ func _demo(dt: float) -> void:
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
 	if "--portrait" in OS.get_cmdline_user_args() and demo_t >= 0.0:  # the landing's crew cards: once the demo has set him up (below), the hero stands on the street, turned three-quarters to the camera, no HUD
-		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
+		var ph: CharacterBody3D = player; var walks := "--closeup" in OS.get_cmdline_user_args(); ph.arm_len = 2.4
+		if not walks: ph.velocity = Vector3.ZERO
 		var to_cam: Vector3 = (ph.arm.get_child(0) as Camera3D).global_position - ph.global_position
-		if ph.model: ph.model.rotation.y = atan2(to_cam.x, to_cam.z) + ph.turn + 0.35; ph._play("idle")  # the walk code's facing rule, pointed at the lens, a little off for three-quarters
+		if ph.model and not walks: ph.model.rotation.y = atan2(to_cam.x, to_cam.z) + ph.turn + 0.35; ph._play("idle")  # the walk code's facing rule, pointed at the lens, a little off for three-quarters
 		ui.hud.visible = false; map.visible = false; settings.minimap = false; action.banner_t = 0.0
 		var pcam: Camera3D = ph.arm.get_child(0)
 		if not pcam.current: pcam.current = true  # the hero switch leaves the fly-in camera up: the close shot is the player's own
 		if switching: switching = false; _freeze(false)  # and a frozen player never pulls the camera in
 		ph.arm.spring_length = 2.1
+		if walks: _closeup(ph)
 		if qa_t > 12.0:
-			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current and ph.arm.get_hit_length() < 2.6, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
+			if walks and ph.arm_fix:
+				var sk: Skeleton3D = ph.skel; var ua: int = ph.arm_fix.arms[0][0]; var fa: int = ph.arm_fix.arms[0][1]
+				var hang: Vector3 = (sk.global_transform * sk.get_bone_global_pose(fa).origin) - (sk.global_transform * sk.get_bone_global_pose(ua).origin)
+				check.call(rad_to_deg(hang.angle_to(Vector3.DOWN)) < 32.0, "%s's arms hang by the sides (%d degrees out)" % [who, rad_to_deg(hang.angle_to(Vector3.DOWN))])
+			if walks: check.call(ph.global_position.distance_to(Vector3(get_meta("card_at").x, 0, get_meta("card_at").y)) > 6.0 and _cine_cam.current, "%s walks at the camera (%.1f m so far)" % [who, ph.global_position.distance_to(Vector3(get_meta("card_at").x, 0, get_meta("card_at").y))])
+			check.call(ph.visible and not ui.hud.visible and not action.car and ((ph.arm.get_child(0) as Camera3D).current or (_cine_cam and _cine_cam.current)) and (walks or ph.arm.get_hit_length() < 2.6), "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
@@ -2689,7 +2836,7 @@ func _demo(dt: float) -> void:
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at.get(last.get("at", ""), A.here()); var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
-		if has_meta("intro_who"): check.call(w.get("intro_done", false) and ui._bars.size() == 2, "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
+		if has_meta("intro_who"): check.call(w.get("intro_done", false) and (ui._bars.size() == 2 or touch != null), "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
 		var instant := func(i: int) -> bool: return i < steps.size() and steps[i].type == "stars"  # a stars step passes the frame it starts: the bot may never see it
 		var seen_all: Array = get_meta("seen", []); var last0: int = seen_all.rfind(0)  # a failed try starts over at step 0: judge the winning try
 		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = seen_all.slice(maxi(last0, 0)).filter(func(i): return not instant.call(i))

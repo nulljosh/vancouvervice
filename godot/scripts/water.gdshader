@@ -3,9 +3,10 @@ shader_type spatial;
 // a deep-to-sky blend by Fresnel so it mirrors the sky at a glance and goes dark looking down, a sun glint,
 // and slow cloud-shadow mottling so a big bay doesn't read as one flat colour.
 render_mode cull_disabled, specular_schlick_ggx;
-uniform vec3 deep : source_color = vec3(0.07, 0.19, 0.27);
-uniform vec3 mid : source_color = vec3(0.13, 0.31, 0.40);
-uniform vec3 sky : source_color = vec3(0.72, 0.82, 0.92);
+#include "res://scripts/light.gdshaderinc"
+uniform vec3 deep = vec3(0.09, 0.19, 0.25);
+uniform vec3 mid = vec3(0.15, 0.28, 0.34);
+uniform vec3 sky = vec3(0.56, 0.66, 0.75);
 uniform float chop = 0.45;
 varying vec3 wp;
 
@@ -29,13 +30,16 @@ void fragment() {
 	vec2 p = wp.xz; float e = 0.6;
 	float dx = swell(p + vec2(e, 0.0)) - swell(p - vec2(e, 0.0));
 	float dz = swell(p + vec2(0.0, e)) - swell(p - vec2(0.0, e));
-	vec3 n = normalize(vec3(-dx * chop, 1.0, -dz * chop));
+	float dist = length(wp - CAMERA_POSITION_WORLD);
+	float calm = 1.0 / (1.0 + dist * 0.006);   // far swells average out: at full height they drew white stripes across False Creek
+	vec2 cat = (vec2(vnoise(p * 1.3 + TIME * 0.7), vnoise(p * 1.3 + 31.0 - TIME * 0.6)) - 0.5) * 0.35 * (1.0 - smoothstep(30.0, 160.0, dist));  // cat's paws up close
+	vec3 n = normalize(vec3(-dx * chop * calm + cat.x, 1.0, -dz * chop * calm + cat.y));
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 	float mott = vnoise(p * 0.012 + TIME * 0.01) * 0.5 + vnoise(p * 0.05 - TIME * 0.03) * 0.5;
-	vec3 body = mix(deep, mid, mott);
-	ALBEDO = mix(body, sky, clamp(fres * 0.85, 0.0, 0.85));
-	ROUGHNESS = 0.06;
+	vec3 body = mix(lin(deep), lin(mid), mott);
+	ALBEDO = toned(mix(body, lin(sky), clamp(fres * 0.7, 0.0, 0.7)));
+	ROUGHNESS = mix(0.22, 0.10, calm);   // rougher far off, for the ripples too small to draw
 	SPECULAR = 0.7;
 	METALLIC = 0.0;
 }

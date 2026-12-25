@@ -14,37 +14,32 @@ nav{position:fixed;top:0;left:0;right:0;z-index:9;display:flex;align-items:cente
 nav .mark{font:26px/1 var(--vv-display);text-decoration:none;display:inline-block;transform:var(--vv-slant)}nav .mark b{color:var(--red);font-weight:400}
 nav .links{margin-left:auto;display:flex;gap:22px;font-weight:600;font-size:15px;align-items:center}nav .links a{text-decoration:none;opacity:.8}nav .links a:hover{opacity:1}
 nav .links .play{opacity:1;background:var(--red);height:36px;padding:0 18px;border-radius:18px;display:inline-flex;align-items:center}
-/* hero: pinned for one extra screen while the art pushes in and the wordmark pulls back */
-.hero{position:relative;height:200vh}
-.hero .stage{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;display:flex;align-items:flex-end}
-.hero .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:0 0;transform-origin:30% 30%;transform:scale(calc(1.6 + var(--p) * .5))}
-.hero .scrim{position:absolute;inset:0;background:rgba(8,9,12,calc(.5 + var(--p) * .4))}
-.hero .copy{position:relative;padding:0 24px 72px;max-width:1200px;width:100%;margin:0 auto}
-.wordmark{font-size:clamp(68px,18vw,260px);text-shadow:0 8px 40px rgba(0,0,0,.5);transform:var(--vv-slant) scale(calc(1 - var(--p) * .25)) translateY(calc(var(--p) * -60px));opacity:calc(1 - var(--p) * .9)}
-.wordmark b{color:var(--red);font-weight:400}
-h1{font-size:clamp(26px,3vw,40px);font-weight:800;letter-spacing:-.015em;margin:32px 0 8px;max-width:760px}
-.sub{font-size:19px;color:#d6d4cf;margin:0 0 32px;max-width:620px}
+/* the game is the page: it fills the first screen and starts by itself */
+.game{position:relative;height:calc(100vh - 124px);height:calc(100svh - 124px);min-height:420px;background:#08090c;overflow:hidden}
+.game .still,.game iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+.game iframe{opacity:0;transition:opacity .4s}.game.on iframe{opacity:1}
+.game .shield{position:absolute;inset:0;border:0;padding:0;margin:0;width:100%;background:transparent;color:inherit;cursor:pointer;font:inherit}.game.live .shield{display:none}
+.game .status{position:absolute;left:24px;bottom:22px;right:24px;margin:0;display:flex;gap:14px;align-items:center;font-size:15px;font-weight:600;text-shadow:0 1px 8px rgba(0,0,0,.8);pointer-events:none}
+.game .bar{width:140px;height:4px;border-radius:2px;background:rgba(255,255,255,.25);overflow:hidden}.game .bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}.game.on .bar{display:none}.game.live .status{display:none}
+.game .sorry{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;background:rgba(8,9,12,.82)}.game.failed .sorry{display:flex}.game.failed .status,.game.failed .shield{display:none}.game .sorry p{margin:0;max-width:44ch}
+.intro{display:flex;flex-wrap:wrap;align-items:center;gap:16px 32px;padding-top:28px}.intro>div{flex:1 1 320px}
+h1{font-size:26px;line-height:1.2;font-weight:800;letter-spacing:-.015em;margin:0 0 4px}.intro p{margin:0;color:var(--dim)}
+.plats{display:flex;flex-wrap:wrap;gap:10px}.plats .btn{margin:0}
 .btn{display:inline-flex;align-items:center;justify-content:center;height:48px;padding:0 28px;border-radius:24px;font-weight:700;text-decoration:none;background:var(--red);color:#fff;margin:0 10px 10px 0}
 .btn.ghost{background:transparent;border:1.5px solid rgba(255,255,255,.55)}
 .scroll-cue{position:absolute;right:24px;bottom:28px;font-size:13px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;opacity:calc(.8 - var(--p) * 2)}
-section{max-width:1200px;margin:0 auto;padding:120px 24px 0}
+section{max-width:1200px;margin:0 auto;padding:72px 24px 0}
 .kicker{font-weight:800;text-transform:uppercase;letter-spacing:.14em;font-size:13px;color:var(--red);margin:0 0 12px}
-h2{font-size:clamp(52px,8vw,120px);margin:0 0 28px}
+h2{font-size:28px;line-height:1.15;font-weight:800;letter-spacing:-.015em;margin:0 0 20px}
 p.lead{font-size:20px;color:var(--dim);max-width:680px;margin:0 0 32px}
 .gp{display:grid;grid-template-columns:1fr 1fr;gap:16px}.gp img{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:16px;display:block}@media(max-width:820px){.gp{grid-template-columns:1fr}}
 .cap{color:var(--dim);font-size:14px;margin:12px 0 0}
-/* the crew: one full screen each, the name huge behind the portrait */
-.crew{max-width:none;padding:120px 0 0}
-.crew>header{max-width:1200px;margin:0 auto;padding:0 24px}
-.member{position:relative;min-height:100vh;min-height:100svh;display:grid;grid-template-columns:1fr 1fr;align-items:center;overflow:hidden;border-top:1px solid var(--line)}
-.member .name{position:absolute;left:-1vw;top:50%;translate:0 -50%;font-size:min(30vw,420px);color:var(--c);opacity:.16;white-space:nowrap;pointer-events:none}
-.member img{position:relative;z-index:1;grid-column:2;grid-row:1;width:100%;height:100vh;height:100svh;object-fit:cover;object-position:50% 30%}
-.member .bio{grid-column:1;grid-row:1;position:relative;padding:48px 24px 48px max(24px,calc((100vw - 1200px) / 2 + 24px));max-width:620px}
-.member h3{font-size:clamp(64px,8vw,124px);margin:0 0 8px;color:var(--ink)}
-.member .where{font-weight:800;font-size:14px;text-transform:uppercase;letter-spacing:.14em;color:var(--c);margin:0 0 24px}
-.member p{color:var(--dim);font-size:19px;margin:0 0 16px}
-.member .perk{color:var(--ink);font-weight:700}
-.member.flip img{grid-column:1}.member.flip .bio{grid-column:2;padding:48px max(24px,calc((100vw - 1200px) / 2 + 24px)) 48px 24px}.member.flip .name{left:auto;right:-1vw}
+/* the crew: one compact row, two by two on a phone */
+.crew-row{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.member{margin:0;background:var(--card);border-radius:16px;overflow:hidden}.member img{display:block;width:100%;height:auto;aspect-ratio:1;object-fit:cover;object-position:50% 22%}
+.member .bio{padding:16px 18px 20px}.member h3{font-size:20px;line-height:1.2;margin:0 0 2px;color:var(--ink)}
+.member .where{font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.14em;color:var(--red);margin:0 0 10px}.member p{color:var(--dim);font-size:15px;line-height:1.45;margin:0}
+@media(max-width:820px){.crew-row{grid-template-columns:1fr 1fr;gap:12px}.member .bio{padding:14px 14px 16px}.member p{font-size:14px}}
 /* postcards: swipe the city */
 .rail{display:grid;grid-auto-flow:column;grid-auto-columns:min(78vw,820px);gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 24px 16px max(24px,calc((100vw - 1200px) / 2 + 24px));scrollbar-width:none}
 .rail::-webkit-scrollbar{display:none}
@@ -52,155 +47,145 @@ p.lead{font-size:20px;color:var(--dim);max-width:680px;margin:0 0 32px}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
 .card .tag{position:absolute;left:24px;bottom:20px;font-size:clamp(40px,5vw,72px);text-shadow:0 4px 24px rgba(0,0,0,.6)}
 .card .tag small{display:block;font:700 14px/1.4 var(--vv-text);letter-spacing:.12em;margin-bottom:6px;color:var(--vv-paper)}
-.feats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.feats div{border-top:2px solid var(--red);padding-top:16px}.feats h3{margin:0 0 6px;font-size:18px}.feats p{margin:0;color:var(--dim);font-size:16px}
-.final{text-align:center;padding-bottom:24px}.final h2{transform-origin:center bottom;font-size:clamp(64px,12vw,180px)}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:48px}
+.feats h3{margin:0 0 6px;font-size:19px;color:var(--ink)}.feats p{margin:0;color:var(--dim);font-size:16px;max-width:38ch}
 
 .reveal{opacity:0;translate:0 40px;transition:opacity .8s,translate .8s}.reveal.in{opacity:1;translate:0 0}
-@media (max-width:820px){.feats{grid-template-columns:1fr 1fr}.member,.member.flip{grid-template-columns:1fr}.member img,.member.flip img{grid-column:1;grid-row:1;height:62vh}.member .bio,.member.flip .bio{grid-column:1;grid-row:2;padding:32px 24px 56px}.member .name{top:31vh}nav .links a:not(.play){display:none}.hero .copy{padding-bottom:48px}.btn{width:100%;margin-right:0}section{padding-top:88px}.scroll-cue{display:none}}
-@media (prefers-reduced-motion:reduce){.hero{height:auto}.hero .stage{position:relative}.reveal{opacity:1;translate:none;transition:none}html{scroll-behavior:auto}}
+@media (max-width:820px){.feats{grid-template-columns:1fr;gap:32px}nav .links a:not(.play){display:none}.btn{width:100%;margin-right:0}section{padding-top:56px}.game{min-height:360px}.plats .btn{flex:1 1 40%}}
+@media (prefers-reduced-motion:reduce){.reveal{opacity:1;translate:none;transition:none}html{scroll-behavior:auto}}
 @media (prefers-reduced-transparency:reduce){nav{background:#0c0d10;backdrop-filter:none;-webkit-backdrop-filter:none}}
-.lp-rule{display:flex;justify-content:space-between;padding:10px 24px 0;font-size:11px;letter-spacing:.22em;text-transform:uppercase;font-weight:600;color:var(--dim);position:relative;z-index:10}
-nav{top:28px}
+nav{position:static;height:60px;padding:0 24px;background:var(--bg);backdrop-filter:none;-webkit-backdrop-filter:none}
 .eyebrow{font-weight:800;text-transform:uppercase;letter-spacing:.22em;font-size:14px;color:var(--dim);margin:0 0 10px}
 .lp-cap{color:var(--dim);font-size:14px;margin:12px 0 0;text-align:center}
 .trailer{display:block;width:100%;max-width:1100px;margin:8px auto 0;border-radius:14px;background:#000;aspect-ratio:16/9}
 .lp-facts{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.lp-facts div{padding:32px 24px;border-right:1px solid var(--line)}.lp-facts div:last-child{border-right:0}
-.lp-facts b{display:block;font:clamp(40px,4.4vw,64px)/1 var(--vv-display);color:var(--ink)}.lp-facts span{display:block;margin-top:10px;color:var(--dim);font-size:15px}
+.lp-facts div{padding:20px 24px;border-right:1px solid var(--line)}.lp-facts div:last-child{border-right:0}
+.lp-facts b{display:block;font:32px/1 var(--vv-display);color:var(--ink)}.lp-facts span{display:block;margin-top:10px;color:var(--dim);font-size:15px}
 @media(max-width:820px){.lp-facts{grid-template-columns:1fr 1fr}.lp-facts div:nth-child(2){border-right:0}.lp-facts div:nth-child(-n+2){border-bottom:1px solid var(--line)}}
-.play-frame{position:relative;aspect-ratio:16/9;max-width:1100px;margin:0 auto;border-radius:14px;overflow:hidden;background:#000 url(img/web-joshua.jpg) center/cover;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
-.play-frame::before{content:"";position:absolute;inset:0;background:rgba(8,9,12,.55)}.play-frame>*{position:relative}.play-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
 .faq{max-width:820px}.faq details{border-top:1px solid var(--line);padding:18px 0}.faq details:last-child{border-bottom:1px solid var(--line)}
 .faq summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none;display:flex;justify-content:space-between;gap:16px}.faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"+";color:var(--red)}.faq details[open] summary::after{content:"\2212"}.faq details p{margin:12px 0 0;color:var(--dim)}
-.foot{max-width:none;margin:140px 0 0;padding:64px 24px 24px;border-top:1px solid var(--line);overflow:hidden;color:var(--ink);font-size:15px}
-.foot-top{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:40px}
-.foot-brand{display:grid;gap:8px;align-content:start}.foot-brand img{border-radius:10px}.foot-brand b{font-size:44px;transform:var(--vv-slant)}.foot-brand b span{color:var(--red)}.foot-brand p{color:var(--dim);margin:0}
-.foot-cols{display:flex;flex-wrap:wrap;gap:48px}.foot-cols div{display:grid;gap:8px;align-content:start}.foot-cols .label{font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin:0 0 4px}
-.foot-cols a{text-decoration:none;color:var(--dim)}.foot-cols a:hover{color:var(--ink)}
-.word-band{color:var(--red);position:relative;width:100vw;margin:48px 0 0 calc(50% - 50vw);height:clamp(120px,16vw,220px)}.word-canvas{position:absolute;inset:0;width:100%;height:100%;display:none}.word-band.live .word-canvas{display:block}
-.play-frame .btn{width:auto;margin:0 0 8px}.play-frame .cap{padding:0 16px;text-align:center}
-@media(max-width:820px){h2{line-height:.92}.foot{margin-top:88px}.faq{padding-bottom:0}}
+/* footer: the last word, a few links, then the city with a chase running through it (footer-band.js) */
+.foot{margin:88px 0 0;padding:64px 0 0;border-top:1px solid var(--line);overflow:hidden;font-size:15px}
+.foot-in{max-width:1200px;margin:0 auto;padding:0 24px}
+.foot h2{margin:0 0 6px}
+.foot .closing{font-size:17px;color:var(--dim);max-width:46ch;margin:0 0 48px}
+.foot-dir{display:grid;grid-template-columns:repeat(3,1fr);gap:32px 24px;padding-bottom:56px}
+.foot-dir h3{margin:0 0 8px;font-size:15px;font-weight:700}.foot-dir a{display:block;width:max-content;max-width:100%;padding:10px 0;color:var(--dim);text-decoration:none;font-size:17px}.foot-dir a:hover{color:var(--ink)}
+.legal{border-top:1px solid var(--line);padding-top:24px;margin:0;color:var(--dim);font-size:13px}
+.foot-city{height:clamp(320px,40vw,620px);margin-top:40px}.foot-city canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
+@media(max-width:820px){.foot{margin-top:72px;padding-top:48px}.foot-dir{grid-template-columns:1fr 1fr}.foot .closing{margin-bottom:48px}.faq{padding-bottom:0}}
 /* story posters: our own renders from docs/img, copied to img/story by the build step in wrangler.toml */
 .posters{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.posters figure{margin:0;background:var(--card);border-radius:16px;overflow:hidden}.posters img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
-.posters figcaption{padding:24px;color:var(--dim);font-size:16px}.posters small{display:block;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
-.posters h3{font-size:clamp(34px,5vw,68px);margin:12px 0 16px;color:var(--ink)}
-@media(max-width:820px){.posters{grid-template-columns:1fr 1fr}.posters figcaption{padding:16px}.posters h3{line-height:.92}}
-.legal{max-width:1200px;margin:16px auto 0;color:var(--dim);font-size:13px;text-align:center}.legal a{color:inherit}
+.posters figure{margin:0;background:var(--card);border-radius:16px;overflow:hidden}.posters img{display:block;width:100%;aspect-ratio:16/10;object-fit:cover}
+.posters figcaption{padding:16px 18px 18px;color:var(--dim);font-size:15px}.posters small{display:block;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
+.posters h3{font-size:18px;line-height:1.2;margin:4px 0 4px;color:var(--ink)}
+@media(max-width:820px){.posters{grid-template-columns:1fr 1fr}.posters figcaption{padding:16px}}
 </style></head><body>
-<div class="lp-rule" aria-hidden="true"><span>Vancouver Vice</span><span><a href="https://github.com/nulljosh/vancouvervice">GitHub</a></span></div>
-<nav><a class="mark" href="#">VANCOUVER <b>VICE</b></a><div class="links"><a href="#trailer">Trailer</a><a href="#story">Story</a><a href="#try">Play</a><a href="#crew">The crew</a><a href="#city">The map</a><a class="play" href="#download">Download</a></div></nav>
-<header class="hero"><div class="stage">
-  <img class="shot" src="img/key-art.png" alt="Vancouver Vice key art: Harbour Centre at sunset, a Burrard Bridge cop chase, a seagull hot dog heist at English Bay, the Gastown steam clock, SkyTrain surfing">
-  <div class="scrim"></div>
-  <div class="copy">
-    <p class="eyebrow">Introducing</p>
-    <div class="wordmark disp">VANCOUVER<br><b>VICE</b></div>
-    <h1>Welcome to Vancouver. Don't get caught.</h1>
-    <p class="sub">Rent is four grand, it rains nine months a year, and those Mac minis aren't going to steal themselves.</p>
-    <a class="btn" href="/native/">Play now</a><a class="btn ghost" href="#download">Download the game</a>
-  </div>
-  <div class="scroll-cue">Scroll</div>
-</div></header>
-<section id="trailer" class="reveal">
-  <p class="kicker">Trailer</p><h2 class="disp">Steal. Drive. Run.</h2>
-  <video class="trailer" src="trailer.mp4?v=20261210c" poster="img/trailer-poster.jpg" controls playsinline preload="none"></video>
-  <p class="lp-cap">Fig. 1 · Gameplay from version <span class="ver">2.15</span>, recorded in the game: Langley City to Brookswood on Highway 1, a carjack, the crew switch.</p>
+<nav><a class="mark" href="#">VANCOUVER <b>VICE</b></a><div class="links"><a href="#crew">Crew</a><a href="#trailer">Trailer</a><a href="#faq">Questions</a><a class="play" href="#download">Download</a></div></nav>
+<main>
+<div class="game" id="game" aria-label="Vancouver Vice, playing in this page">
+  <img class="still" src="img/vv-downtown.jpg" alt="Downtown Vancouver in the game" width="1280" height="720" fetchpriority="high">
+  <button class="shield" type="button" id="shield" aria-label="Play"></button>
+  <p class="status"><span class="bar"><i id="bar"></i></span><span id="say" role="status">Starting the game</span></p>
+  <div class="sorry"><p id="why">The game didn't start in this browser.</p><div class="plats"><button class="btn" type="button" id="again">Try again</button><a class="btn ghost" href="#download">Download it instead</a></div></div>
+</div>
+<section class="intro" id="download">
+  <div><h1>A crime game in the real Vancouver</h1><p>Free. Play it above, or get the full version for your computer.</p></div>
+  <div class="plats" id="plats"><a class="btn ghost" data-os="Mac" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice.dmg">Mac</a><a class="btn ghost" data-os="Win" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-windows.zip">Windows</a><a class="btn ghost" data-os="Linux" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-linux.zip">Linux</a></div>
 </section>
 <section class="reveal">
   <div class="lp-facts" aria-label="Vancouver Vice in numbers">
     <div><b>20</b><span>towns you can drive to, Downtown to Chilliwack</span></div>
-    <div><b>3</b><span>heroes on Tab, each in their own town</span></div>
+    <div><b>4</b><span>heroes on Tab, each with their own story</span></div>
     <div><b>6</b><span>guns lying around, pistol to launcher</span></div>
     <div><b>$0</b><span>on Mac, Windows and Linux</span></div>
   </div>
 </section>
-<section id="story" class="reveal">
-  <p class="kicker">The story</p><h2 class="disp">Now showing. In the rain.</h2>
-  <div class="posters">
-    <figure><img src="img/story/render-heist.jpg" style="object-position:67% 50%" alt="Joshua running from a glass storefront at night with a bag of computers, staff and police behind him" loading="lazy"><figcaption><small>Joshua</small><h3 class="disp">Genius Bar</h3>A guy in a vest picked up his MacBook an hour ago.</figcaption></figure>
-    <figure><img src="img/story/render-skyline.jpg" style="object-position:36% 50%" alt="Police chasing a black sedan over a bridge at sunset, BC Place and the mountains behind" loading="lazy"><figcaption><small>Joshua</small><h3 class="disp">Burrard Bridge</h3>Lose the cops, then get to Dad's. The bridge is backed up.</figcaption></figure>
-    <figure><img src="img/story/render-club.jpg" style="object-position:68% 50%" alt="A packed nightclub dance floor under a mirror ball" loading="lazy"><figcaption><small>Joshua</small><h3 class="disp">Launch Party</h3>Same app. New icon. Same bugs.</figcaption></figure>
-    <figure><img src="img/story/render-getaway.jpg" style="object-position:49% 50%" alt="Three people in a speedboat under a bridge lined with police cars" loading="lazy"><figcaption><small>Joshua</small><h3 class="disp">False Creek</h3>He can't drive a boat. Dad says it's a car that's wet.</figcaption></figure>
-    <figure><img src="img/story/render-tail.jpg" style="object-position:74% 50%" alt="A gold car pulling into a brick building's parkade on a rainy night" loading="lazy"><figcaption><small>Ben</small><h3 class="disp">Sliding Doors</h3>Stand by the gate. Look like you belong.</figcaption></figure>
-    <figure><img src="img/story/render-plan.jpg" style="object-position:54% 50%" alt="Joshua marking up a map of the city in the family garage" loading="lazy"><figcaption><small>Dad and Joshua</small><h3 class="disp">Rainy Day</h3>Dad drives. You ride shotgun. Back up to the cloud next time.</figcaption></figure>
+<section id="crew">
+  <header class="reveal"><h2>The crew</h2></header>
+  <div class="crew-row reveal">
+    <article class="member"><img src="img/crew-joshua.jpg?v=20261225b" alt="Joshua with messy brown hair and round tortoiseshell glasses" width="600" height="750" loading="lazy"><div class="bio"><h3>Joshua</h3><p class="where">Gastown</p><p>Six Mac minis, no receipt. Owes Dmitri forty grand and his dad a hard drive.</p></div></article>
+    <article class="member"><img src="img/crew-dad.jpg?v=20261224b" alt="Dad, grey hair and a charcoal tee, smiling" width="600" height="750" loading="lazy"><div class="bio"><h3>Dad</h3><p class="where">Brookswood</p><p>Runs a garage door business. Drives the work van like a getaway car.</p></div></article>
+    <article class="member"><img src="img/crew-ben.jpg?v=20261224b" alt="Ben in a grey hoodie and a backwards blue cap" width="600" height="750" loading="lazy"><div class="bio"><h3>Ben</h3><p class="where">Kitsilano</p><p>Fixes garage doors, collects unpaid bills the hard way. Backwards blue cap, always.</p></div></article>
+    <article class="member"><img src="img/crew-sarah.jpg?v=20261225d" alt="Sarah with long brown hair and a cream sweater" width="600" height="750" loading="lazy"><div class="bio"><h3>Sarah</h3><p class="where">West End</p><p>The best hacker he knows, and she knows it. Three missions of her own.</p></div></article>
   </div>
 </section>
-<section id="try" class="reveal">
-  <p class="kicker">Play it here</p><h2 class="disp">No download</h2>
-  <p class="lead">The browser version runs right on this page, phones included. The full game is the download below.</p>
-  <div class="play-frame" id="playFrame"><button class="btn" type="button" id="playGo">Play in your browser</button><p class="cap">Loads about 100 MB the first time. Click the game to take the mouse, Esc to give it back.</p></div>
-  <p class="lp-cap">Fig. 2 · The browser game, live.</p>
+<section id="trailer" class="reveal">
+  <h2>Trailer</h2>
+  <video class="trailer" src="trailer.mp4?v=20261225a" poster="img/trailer-poster.jpg?v=20261225a" controls playsinline preload="none"></video>
+  <p class="lp-cap">Gameplay from version <span class="ver">6.0</span>, recorded in the game: the whole family, a police roadblock at dusk, the boat and the drive out to Brookswood.</p>
 </section>
-<section id="crew" class="crew">
-  <header class="reveal"><p class="kicker">The crew</p><h2 class="disp">Three crooks. One region.</h2></header>
-  <article class="member" style="--c:var(--vv-gastown)"><div class="name disp">Joshua</div><img src="img/crew-joshua.jpg" alt="Joshua on the Canada Place waterfront" loading="lazy"><div class="bio reveal"><h3 class="disp">Joshua</h3><p class="where">Gastown</p><p>Walked out of the Apple Store on Georgia with six Mac minis and no receipt. Owes Dmitri forty grand. Owes his dad a hard drive.</p><p class="perk">Starts with Genius Bar.</p></div></article>
-  <article class="member flip" style="--c:var(--vv-kits)"><div class="name disp">Dad</div><img src="img/crew-dad.jpg" alt="Dad in a black tee on a downtown sidewalk" loading="lazy"><div class="bio reveal"><h3 class="disp">Dad</h3><p class="where">Brookswood</p><p>Runs a garage door business out of Langley and wants his hard drive back from whoever pawned it. Drives a work van like a getaway car.</p><p class="perk">Starts with Dad's Hard Drive.</p></div></article>
-  <article class="member" style="--c:var(--vv-victoria)"><div class="name disp">Ben</div><img src="img/crew-ben.jpg" alt="Ben in his grey hoodie and blue snapback" loading="lazy"><div class="bio reveal"><h3 class="disp">Ben</h3><p class="where">Kitsilano</p><p>Fixes garage doors, runs the seawall at six, and collects on unpaid bills the hard way. Backwards blue cap, always.</p><p class="perk">Starts with No Pay, No Door.</p></div></article>
-</section>
-<section id="city">
-  <header class="reveal"><p class="kicker">The map</p><h2 class="disp">The whole Lower Mainland</h2>
-  <p class="lead">Real streets from OpenStreetMap. Drive off the edge of downtown and you're on Highway 1; pull into Langley, Surrey, New West or Chilliwack and the town loads around you, same car, same speed.</p></header>
+<section id="story" class="reveal">
+  <h2>The missions</h2>
+  <div class="posters">
+    <figure><img src="img/story/render-heist.jpg" style="object-position:67% 50%" alt="Joshua running from a glass storefront at night with a bag of computers, staff and police behind him" loading="lazy"><figcaption><small>Joshua</small><h3>Genius Bar</h3>A guy in a vest picked up his MacBook an hour ago.</figcaption></figure>
+    <figure><img src="img/story/render-skyline.jpg" style="object-position:36% 50%" alt="Police chasing a black sedan over a bridge at sunset, BC Place and the mountains behind" loading="lazy"><figcaption><small>Joshua</small><h3>Burrard Bridge</h3>Lose the cops, then get to Dad's. The bridge is backed up.</figcaption></figure>
+    <figure><img src="img/story/render-club.jpg" style="object-position:68% 50%" alt="A packed nightclub dance floor under a mirror ball" loading="lazy"><figcaption><small>Joshua</small><h3>Launch Party</h3>Same app. New icon. Same bugs.</figcaption></figure>
+    <figure><img src="img/story/render-getaway.jpg" style="object-position:49% 50%" alt="Three people in a speedboat under a bridge lined with police cars" loading="lazy"><figcaption><small>Joshua</small><h3>False Creek</h3>He can't drive a boat. Dad says it's a car that's wet.</figcaption></figure>
+    <figure><img src="img/story/render-tail.jpg" style="object-position:74% 50%" alt="A gold car pulling into a brick building's parkade on a rainy night" loading="lazy"><figcaption><small>Ben</small><h3>Sliding Doors</h3>Stand by the gate. Look like you belong.</figcaption></figure>
+    <figure><img src="img/story/render-plan.jpg" style="object-position:54% 50%" alt="Joshua marking up a map of the city in the family garage" loading="lazy"><figcaption><small>Dad and Joshua</small><h3>Rainy Day</h3>Dad drives. You ride shotgun. Back up to the cloud next time.</figcaption></figure>
+  </div>
 </section>
 <section>
   <div class="feats reveal">
-    <div><h3>Wanted stars</h3><p>Every crime adds heat. At four stars come roadblocks, and the cops shoot back.</p></div>
-    <div><h3>Real traffic</h3><p>Cars keep their lane, queue up, honk when you block them and give up their keys if you ask nicely.</p></div>
-    <div><h3>Every tower named</h3><p>Bentall, the Wall Centre, Royal Centre. Look through the windows, someone's home.</p></div>
-    <div><h3>Three heroes</h3><p>Joshua, Dad and Ben. Tab and the camera flies across the region to whoever's next.</p></div>
-    <div><h3>Guns on the street</h3><p>SMGs, shotguns, rifles, a sniper and a launcher, lying on sidewalks across the map. 1 to 6 to pick.</p></div>
-    <div><h3>Eat to heal</h3><p>Hot dogs, poutine and Nanaimo bars on green rings. They come back after a while.</p></div>
-    <div><h3>Crash it</h3><p>Cars crumple where you hit them, then smoke, burn and blow up.</p></div>
-    <div><h3>Sprint, then breathe</h3><p>Stamina runs down when you sprint and comes back when you walk.</p></div>
-    <div><h3>A whole story</h3><p>Fifteen missions across three heroes, from the Genius Bar to a rainy getaway out of Coal Harbour, where Dad drives and you ride shotgun. Mom calls during every one.</p></div>
-    <div><h3>SkyTrain and boats</h3><p>Race the Expo Line to Main Street, or take a charter boat down False Creek under the Cambie Bridge.</p></div>
-    <div><h3>An original score</h3><p>Cruising music in the car that turns into a chase as the stars go up.</p></div>
-    <div><h3>Runs on an old iMac</h3><p>Built for an 8 GB Mac from 2017, with a render scale for big screens.</p></div>
-    <div><h3>Every platform</h3><p>Mac, Windows and Linux, plus the browser version on phones. One free download.</p></div>
+    <div><h3>Five stars</h3><p>Every crime adds heat. At four the roadblocks go up and the cops shoot back.</p></div>
+    <div><h3>Race the SkyTrain</h3><p>Beat the Expo Line to Main Street, or take a boat down False Creek.</p></div>
+    <div><h3>Wreck it</h3><p>Cars crumple where you hit them, then smoke, burn and blow up.</p></div>
   </div>
 </section>
-<section id="download" class="final reveal">
-  <h2 class="disp">Don't get caught</h2>
-  <p class="lead" style="margin:0 auto 32px">Free. Download it for your computer, or play right here on your phone.</p>
-  <a class="btn" id="dl-best" href="/native/">Play in your browser</a>
-  <p style="margin:18px 0 0"><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice.dmg">Mac</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-windows.zip">Windows</a><a class="btn ghost" href="https://github.com/nulljosh/vancouvervice/releases/latest/download/VancouverVice-linux.zip">Linux</a></p>
+<section id="city">
+  <header class="reveal"><h2>The map</h2>
+  <p class="lead">Real streets from OpenStreetMap. Drive off the edge of downtown and you're on Highway 1; pull into Langley, Surrey, New West or Chilliwack and the town loads around you, same car, same speed.</p></header>
 </section>
 <section class="faq reveal" id="faq">
-  <p class="kicker">FAQ</p>
+  <h2>Questions</h2>
   <details><summary>Is it free?</summary><p>Yes. The Mac, Windows and Linux builds and the browser version are all free.</p></details>
   <details><summary>Will it run on my computer?</summary><p>It's built on a 2017 iMac with 8 GB of memory. Settings has a quality preset and a render scale if your screen is big and your graphics are small.</p></details>
   <details><summary>Is it the real Vancouver?</summary><p>The streets, buildings and parks come from OpenStreetMap, so the roads are where they really are. The people and the crimes are made up.</p></details>
   <details><summary>Mac says it can't check the app.</summary><p>It isn't notarised yet. Right-click the app, choose Open, then Open again.</p></details>
   <details><summary>Who made it?</summary><p>Joshua Trommel in Vancouver, with Claude. The source is on GitHub.</p></details>
 </section>
+</main>
 <footer class="foot">
-  <div class="foot-top">
-    <div class="foot-brand"><img src="icon.png" alt="" width="40" height="40"><b class="disp">Vancouver <span>Vice</span></b><p>Welcome to Vancouver. Don't get caught.</p></div>
-    <div class="foot-cols" role="navigation" aria-label="Footer">
-      <div><p class="label">Play</p><a href="#download">Download</a><a href="/native/">Play in your browser</a><a href="#trailer">Trailer</a><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a></div>
-      <div><p class="label">Game</p><a href="#crew">The crew</a><a href="#city">The map</a><a href="#faq">FAQ</a><a href="city.html?area=brookswood">Real streets</a></div>
-      <div><p class="label">Source</p><a href="https://github.com/nulljosh/vancouvervice">GitHub</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/roadmap.md">Roadmap</a></div>
-      <div><p class="label">More</p><a href="mailto:info@jaybulb.com?subject=Vancouver%20Vice">Feedback</a><a href="https://jaybulb.com">More apps</a><a href="privacy.html">Privacy</a><a href="#top">Back to top</a></div>
+  <div class="foot-in">
+    <h2>Dinner's at six.</h2>
+    <p class="closing">All of you. Wipe your feet. Mom doesn't care how many stars you have.</p>
+    <div class="foot-dir" role="navigation" aria-label="Footer">
+      <div><h3>Play</h3><a href="#download">Download</a><a href="/native/">Play full screen</a><a href="city.html?area=brookswood">Walk the real streets</a></div>
+      <div><h3>The game</h3><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/roadmap.md">Roadmap</a><a href="https://github.com/nulljosh/vancouvervice">Source</a></div>
+      <div><h3>Say hi</h3><a href="mailto:info@jaybulb.com?subject=Vancouver%20Vice">Feedback</a><a href="https://jaybulb.com">More from Joshua</a><a href="privacy.html">Privacy</a></div>
     </div>
+    <p class="legal">&copy; 2026 Joshua Trommel &middot; Apache 2.0 &middot; Map data &copy; OpenStreetMap contributors &middot; Type: Anton, SIL Open Font License &middot; Made in Vancouver, BC</p>
   </div>
-  <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
-  <p class="legal">&copy; 2026 Joshua Trommel &middot; Apache 2.0 &middot; Map data &copy; OpenStreetMap contributors &middot; Display type: Anton, SIL Open Font License &middot; <a href="privacy.html">Privacy</a></p>
+  <div class="foot-city" aria-hidden="true"><canvas></canvas></div>
 </footer>
 <script>
-// one button, the right engine: computers download the native build for their OS, phones play in the browser
-(() => { const ua = navigator.userAgent, b = document.getElementById("dl-best"), R = "https://github.com/nulljosh/vancouvervice/releases/latest/download/";
-  if (/iPhone|iPad|Android|Mobile/i.test(ua)) return;
-  const os = /Mac/i.test(ua) ? ["mac", "Mac"] : /Win/i.test(ua) ? ["windows", "Windows"] : /Linux/i.test(ua) ? ["linux", "Linux"] : null;
-  if (os) { b.href = R + "VancouverVice-" + os[0] + ".zip"; b.textContent = "Download for " + os[1]; } })();
-// hero push-in: --p runs 0 to 1 over the pinned screen; sections fade up as they arrive
-const hero = document.querySelector(".hero"), root = document.documentElement;
-if (!matchMedia("(prefers-reduced-motion: reduce)").matches) addEventListener("scroll", () => root.style.setProperty("--p", Math.min(1, Math.max(0, scrollY / (hero.offsetHeight - innerHeight))).toFixed(3)), { passive: true });
-const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: .15 });
+(() => {
+// the game starts on its own. Until you click it, the page keeps the mouse, the keys and the scroll wheel.
+const $ = id => document.getElementById(id), box = $("game"), say = $("say"); let frame, quiet;
+function fail(why) { clearTimeout(quiet); box.classList.remove("on", "live"); box.classList.add("failed"); if (frame) { frame.remove(); frame = null; }
+  $("why").textContent = why === "memory" ? "This browser ran out of graphics memory." : why === "network" ? "The game didn't download. Check your connection." : "The game didn't start in this browser."; }
+function start() {
+  box.classList.remove("failed", "on", "live"); $("bar").style.width = "0"; say.textContent = "Starting the game";
+  frame = document.createElement("iframe"); frame.src = "/native/?play=1"; frame.allow = "fullscreen; gamepad; autoplay"; frame.title = "Vancouver Vice"; box.insertBefore(frame, $("shield"));
+  // a build that sends no progress still gets shown: five seconds after its page loads, the picture gives way to the game
+  frame.addEventListener("load", () => setTimeout(() => { if (frame && !box.classList.contains("on") && !box.classList.contains("failed")) { box.classList.add("on"); say.textContent = matchMedia("(pointer: coarse)").matches ? "Tap to play" : "Click to play"; } }, 5000));
+  clearTimeout(quiet); quiet = setTimeout(() => { if (!box.classList.contains("on")) say.textContent = "Still loading. The first visit takes the longest."; }, 20000);
+}
+addEventListener("message", e => { if (e.origin !== location.origin || !frame || e.source !== frame.contentWindow || !e.data) return;
+  if (e.data.vv === "progress") { $("bar").style.width = Math.round(e.data.value * 100) + "%"; say.textContent = "Loading Vancouver " + Math.round(e.data.value * 100) + "%"; }
+  if (e.data.vv === "ready") { box.classList.add("on"); say.textContent = matchMedia("(pointer: coarse)").matches ? "Tap to play" : "Click to play"; }
+  if (e.data.vv === "error") fail(e.data.why); });
+$("shield").onclick = () => { if (!frame) return start(); if (!box.classList.contains("on")) return; box.classList.add("live"); frame.focus(); };
+addEventListener("pointerdown", e => { if (!box.contains(e.target)) box.classList.remove("live"); });  // back to the page: the wheel scrolls again
+$("again").onclick = start;
+if (navigator.connection && navigator.connection.saveData) say.textContent = "Data saver is on. Tap to load the game."; else start();
+// your computer's download first
+const ua = navigator.userAgent, me = /iPhone|iPad|Android/.test(ua) ? "" : (ua.match(/Mac|Win|Linux/) || [""])[0], b = me && document.querySelector(`[data-os="${me}"]`); if (b) { b.classList.remove("ghost"); b.textContent = "Download for " + b.textContent; $("plats").prepend(b); }
+const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: .08 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
-// the browser game loads only when asked: it's a big download
-document.getElementById("playGo").onclick = () => { const f = document.createElement("iframe"); f.src = "/native/"; f.allow = "fullscreen; gamepad; autoplay"; f.title = "Vancouver Vice in the browser"; document.getElementById("playFrame").replaceChildren(f); f.focus(); };
+})();
 </script>
-<script src="footer-band.js?v=1" defer></script>
+<script src="footer-band.js?v=2" defer></script>
 </body></html>

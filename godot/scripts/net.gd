@@ -12,7 +12,7 @@ const GONE := 10.0         # seconds without a word before a player is dropped
 var main: Node
 var ws: WebSocketPeer
 var others := {}           # id -> {to: Vector2, yaw, drive, name, quiet, node, anim}
-static var me := "%s %d" % [["Joshua", "Ben", "Dad", "Stranger"][Time.get_ticks_usec() % 4], 10 + Time.get_ticks_msec() % 90]  # kept from town to town; off the clock, so QA's seeded world stays the same
+static var me := "%s %d" % [["Joshua", "Ben", "Dad", "Sarah", "Stranger"][Time.get_ticks_usec() % 5], 10 + Time.get_ticks_msec() % 90]  # kept from town to town; off the clock, so QA's seeded world stays the same
 var _retry := 0.0
 var _send := 0.0
 
@@ -92,7 +92,7 @@ func _build(o: Dictionary, id: String) -> void:
 	var A: Node3D = main.action; var n: Node3D
 	if o.drive: n = Node3D.new(); n.add_child(A.car_body())
 	else:
-		var path: String = A.PEDS[absi(hash(id)) % A.PEDS.size()]  # the same person every time you see them
+		var path: String = A.PEDS[A.who(absi(hash(id)) % A.PEDS.size())]  # the same person every time you see them
 		n = (load(path) as PackedScene).instantiate()
 		var found := n.find_children("*", "AnimationPlayer", true, false)
 		if found.size() > 0: o.anim = found[0]; A._clips(found[0])

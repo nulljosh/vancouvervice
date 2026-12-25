@@ -35,7 +35,7 @@
 <text x="605" y="136">props.gd: trees, landmarks, sky</text>
 <text x="605" y="158">player.gd + aim.gd: heroes, camera</text>
 <text x="605" y="180">action.gd: cars, cops, walkers,</text>
-<text x="605" y="198">guns and 15 story missions</text>
+<text x="605" y="198">guns and 16 story missions</text>
 <text x="605" y="220">traffic.gd: cars and lights on the GPS graph</text>
 <text x="605" y="242">damage.gd: dents, smoke, fire, wrecks</text>
 <text x="605" y="264">shops.gd + loot.gd: stores, cash, pickups</text>
@@ -47,7 +47,7 @@
 <text x="605" y="408" fill="#ffd36b">real Lower Mainland, 1 m = 1 unit</text>
 </g>
 <g font-size="13" fill="#111" text-anchor="middle">
-<text x="605" y="493" font-weight="600">GitHub Actions</text><text x="605" y="511" fill="#555">headless QA, all 15 missions played,</text><text x="605" y="529" fill="#555">GL shader check, Reel and trailer films</text>
+<text x="605" y="493" font-weight="600">GitHub Actions</text><text x="605" y="511" fill="#555">headless QA, all 19 missions played,</text><text x="605" y="529" fill="#555">GL shader check, Reel and trailer films</text>
 <text x="880" y="107" font-weight="600">Mac (signed DMG)</text><text x="880" y="124" fill="#555">notarized, tag v* builds</text>
 <text x="880" y="197" font-weight="600">Windows, Linux</text><text x="880" y="214" fill="#555">x86_64 and ARM64</text>
 <text x="880" y="287" font-weight="600">iPhone</text><text x="880" y="304" fill="#555">touch controls</text>

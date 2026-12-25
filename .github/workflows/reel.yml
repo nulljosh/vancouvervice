@@ -5,7 +5,7 @@ name: Reel
 on:
   workflow_dispatch:
     inputs:
-      only: { description: "clips to film, space separated (blank: all)", required: false, default: "" }
+      only: { description: "clips to film, space separated (blank: all); streets: still pictures of downtown, next to origin/main's, on a Linux machine; streets-branch: without main's; linux: film the named clips on Linux machines, no wait for a Mac", required: false, default: "" }
 concurrency:
   group: reel-${{ github.ref }}
   cancel-in-progress: false
@@ -33,17 +33,40 @@ jobs:
               - { name: 12-launch-party, args: "--demo --as Joshua --mission launch_party --hour 22.5" }  # club night
               - { name: 13-sliding-doors, args: "--demo --as Ben --mission sliding_doors --hour 15", timeout: 130 }
               - { name: 14-seagull-season, args: "--demo --as Brian --mission seagull_season --hour 12.5" }
-              - { name: 15-rainy-day, args: "--demo --as Brian --mission rainy_day --hour 17", timeout: 130 }  # the finale, in the rain
+              - { name: 15-rainy-day, args: "--demo --as Brian --mission rainy_day --hour 17", fps: 20, timeout: 130 }  # the finale, in the rain
               - { name: 16-demo-day, args: "--demo --as Joshua --mission demo_day --hour 10" }
               - { name: 17-spring-tension, args: "--demo --as Brian --mission spring_tension --hour 9" }
               - { name: 18-smart-garage, args: "--demo --as Ben --mission smart_garage --hour 14" }
               - { name: 19-expo-line, args: "--demo --as Joshua --mission expo_line --hour 16" }
+              - { name: 26-the-favour, args: "--demo --as Joshua --mission the_favour --hour 14" }  # Sarah's ride to her interview
               - { name: 20-false-creek, args: "--demo --as Joshua --mission false_creek --hour 15" }
               - { name: 21-door-hangers, args: "--demo --as Ben --mission door_hangers --hour 11" }  # Ben runs down a growth hacker in the West End
               - { name: 23-portrait-joshua, args: "--demo --as Joshua --portrait --hour 16.5", timeout: 20, res: "1080x1350" }  # landing crew cards
               - { name: 24-portrait-dad, args: "--demo --as Brian --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
               - { name: 25-portrait-ben, args: "--demo --as Ben --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
+              - { name: 29-guest-wifi, args: "--demo --as Sarah --mission guest_wifi --hour 14" }  # Sarah's story, one to three
+              - { name: 30-two-factor, args: "--demo --as Sarah --mission two_factor --hour 16.5" }
+              - { name: 31-exit-interview, args: "--demo --as Sarah --mission exit_interview --hour 9.5" }
+              - { name: 34-sarah-first-look, args: "--demo --as Sarah --mission exit_interview --hour 15", engine: "--quit-after 3300" }  # her last job alone, without the checks after it
+              - { name: 32-portrait-sarah, args: "--demo --as Sarah --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
+              - { name: 33-brookswood-streets, args: "--area brookswood --demo --as Brian --drive-to langley --hour 16", engine: "--quit-after 3600" }  # round Dad's streets at full speed
+              - { name: card-Joshua, args: "--demo --as Joshua --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: card-Dad, args: "--demo --as Brian --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: card-Ben, args: "--demo --as Ben --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: card-Sarah, args: "--demo --as Sarah --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: flyover, args: "--demo --flyover" }  # from here to the drive: the trailer's takes, no HUD, moving cameras (tools/make_trailer.py)
+              - { name: Joshua, args: "--demo --as Joshua --nohud --cine --hour 16.5" }
+              - { name: Brian, args: "--demo --as Brian --nohud --cine --hour 17" }
+              - { name: Ben, args: "--demo --as Ben --nohud --cine --hour 17.5" }
+              - { name: Sarah, args: "--demo --as Sarah --mission exit_interview --nohud --cine --hour 17" }
+              - { name: crash, args: "--demo --crash --nohud --cine --hour 19.5 --rain" }
+              - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 19" }
+              - { name: Expo, args: "--demo --as Joshua --mission expo_line --nohud --cine --hour 16" }
+              - { name: Boat, args: "--demo --as Joshua --mission false_creek --nohud --cine --hour 15" }
+              - { name: Brookswood, args: "--area brookswood --demo --as Brian --drive-to langley --nohud --cine --hour 16", engine: "--quit-after 2700" }
               - { name: 22-drive-to-brookswood, args: "--demo --as Joshua --drive-to brookswood --hour 15", fps: 10, speed: 8, timeout: 240 }  # coast to the valley: downtown, Highway 1, every handoff, into Brookswood; filmed at 10 fps, played 8x
+              - { name: 27-look-now, args: "--demo --as Ben --hour 17.5", engine: "--quit-after 1500" }  # the same 50 s in the renderer we ship...
+              - { name: 28-look-full, args: "--demo --as Ben --hour 17.5", engine: "--rendering-method forward_plus --quit-after 1500" }  # ...and in Godot's full one
               - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
           CLIPS
           python3 - <<'PY'
@@ -56,38 +79,90 @@ jobs:
               row = dict((k.strip(), v.strip().strip('"')) for k, v in re.findall(r'(\w+):\s*("[^"]*"|[^,]+)', body))
               row = {k: (int(v) if v.isdigit() else v) for k, v in row.items()}  # numbers stay numbers: timeout-minutes rejects a string
               rows.append(row)
-          only = os.environ.get("ONLY", "").split()
-          pick = [r for r in rows if not only or r["name"] in only]
+          asked = os.environ.get("ONLY", "").split(); only = [n for n in asked if n not in ["streets", "streets-branch", "linux"]]
+          pick = [r for r in rows if not asked or r["name"] in only]
           pick.sort(key=lambda r: -int(r.get("timeout", 75)))  # longest first: the long missions start before the short clips fill the scarce macOS slots
           missing = [n for n in only if n not in [r["name"] for r in rows]]
           if missing: raise SystemExit("no such clip: " + " ".join(missing))
           with open(os.environ["GITHUB_OUTPUT"], "a") as f: f.write("clips=" + json.dumps(pick) + "\n")
           print(json.dumps(pick, indent=1))
           PY
-  clip:
-    needs: plan
-    runs-on: macos-15
-    timeout-minutes: ${{ matrix.timeout || 75 }}  # contended macOS runners ran 6 and 7 past 30 min on 2026-12-11; the long drive gets 4 h
+  streets:
+    # Fixed views of downtown (godot/scripts/streetshots.gd) from this branch and from main, drawn in software, so no Mac is needed.
+    # OpenGL is the browser's renderer, Vulkan the one the apps use. STREETS lines give draw calls, triangles and memory per view.
+    if: contains(inputs.only, 'streets')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     strategy:
       fail-fast: false
-      max-parallel: 3
+      matrix: { side: "${{ fromJSON(contains(inputs.only, 'streets-branch') && '[\"branch\"]' || '[\"main\", \"branch\"]') }}" }
+    env: { GV: "4.7.2" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: branch }
+      - uses: actions/checkout@v4
+        with: { path: main, ref: main }
+      - name: Install Godot
+        run: |
+          curl -sSLO https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_linux.x86_64.zip && unzip -q Godot_v$GV-stable_linux.x86_64.zip && mv Godot_v$GV-stable_linux.x86_64 godot-bin
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+      - name: Pictures
+        run: |
+          mkdir -p out
+          if [ ${{ matrix.side }} = main ]; then  # the same camera on both sides, also while main has none
+            cp branch/godot/scripts/streetshots.gd main/godot/scripts/
+            python3 -I - <<'PY'
+          b = open("branch/godot/scripts/main.gd").read(); m = open("main/godot/scripts/main.gd").read(); tour = '_tour(dt); return\n'
+          if '"--streets"' not in m:
+              hook = b.split(tour, 1)[1].split("\t\treturn\n", 1)[0] + "\t\treturn\n"
+              open("main/godot/scripts/main.gd", "w").write(m.replace(tour, tour + hook, 1))
+          PY
+          fi
+          cd ${{ matrix.side }}/godot && python3 ../tools/godot_data.py > /dev/null
+          ../../godot-bin --headless --import . > /dev/null 2>&1 || true
+          O=../../out/${{ matrix.side }}
+          timeout 1200 xvfb-run -a -s "-screen 0 1280x720x24" ../../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution 1280x720 --fixed-fps 30 -- --qa ${O}_gl --streets > ${O}_gl.log 2>&1 || true
+          timeout 1000 xvfb-run -a -s "-screen 0 1280x720x24" ../../godot-bin --rendering-method mobile --rendering-driver vulkan --path . --resolution 1280x720 --fixed-fps 30 -- --qa ${O}_vk --streets --only robson,shopfront,skyline > ${O}_vk.log 2>&1 || true
+          grep -hE "^STREETS|SCRIPT ERROR|SHADER ERROR|hader error|^city|^props|OpenGL API|Vulkan " ../../out/*.log
+          grep -q "STREETS done" ${O}_gl.log && ! grep -qiE "shader error|SCRIPT ERROR" ${O}_gl.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "streets-${{ matrix.side }}", path: out/, retention-days: 14 }
+  clip:
+    needs: plan
+    if: needs.plan.outputs.clips != '[]'
+    # Linux draws in software (Vulkan, the renderer the apps use): slower per frame, but the machines are free at once.
+    runs-on: ${{ contains(inputs.only, 'linux') && 'ubuntu-24.04' || 'macos-15' }}
+    timeout-minutes: ${{ contains(inputs.only, 'linux') && 350 || matrix.timeout || 75 }}  # contended macOS runners ran 6 and 7 past 30 min on 2026-12-11; the long drive gets 4 h
+    strategy:
+      fail-fast: false
+      max-parallel: ${{ contains(inputs.only, 'linux') && 12 || 3 }}
       matrix:
         include: ${{ fromJSON(needs.plan.outputs.clips) }}
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4
-      - name: Install Godot
+      - name: Install Godot (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          curl -sSLO https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_linux.x86_64.zip && unzip -q Godot_v$GV-stable_linux.x86_64.zip && mv Godot_v$GV-stable_linux.x86_64 godot-bin
+          sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
+          echo 'exec xvfb-run -a -s "-screen 0 1280x1400x24" "'$PWD'/godot-bin" --rendering-method mobile --rendering-driver vulkan "$@"' > godot-film && chmod +x godot-film && sed -i '1i #!/bin/sh' godot-film
+          echo "FILM=$PWD/godot-film" >> $GITHUB_ENV; echo "IMPORT=$PWD/godot-bin" >> $GITHUB_ENV
+      - name: Install Godot (Mac)
+        if: runner.os == 'macOS'
         run: |
           curl -sSLO https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_macos.universal.zip
           unzip -q Godot_v$GV-stable_macos.universal.zip
           command -v ffmpeg || brew install ffmpeg
+          echo "FILM=$PWD/Godot.app/Contents/MacOS/Godot" >> $GITHUB_ENV; echo "IMPORT=$PWD/Godot.app/Contents/MacOS/Godot" >> $GITHUB_ENV
       - name: Record
         working-directory: godot
         run: |
-          G=../Godot.app/Contents/MacOS/Godot; mkdir -p ../out
-          $G --headless --import . > /dev/null 2>&1 || true
-          $G ${{ matrix.engine }} --path . --resolution ${{ matrix.res || '1280x720' }} --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
-          cd ../out
+          mkdir -p ../out; python3 ../tools/godot_data.py > /dev/null
+          $IMPORT --headless --import . > /dev/null 2>&1 || true
+          date; $FILM ${{ matrix.engine }} --path . --resolution ${{ matrix.res || '1280x720' }} --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
+          date; cd ../out
           SP=${{ matrix.speed || 1 }}
           if [ "$SP" = 1 ]; then ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4
           else ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -vf "setpts=PTS/$SP,fps=30" -an -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -movflags +faststart ${{ matrix.name }}.mp4; fi  # a time-lapse: no audio

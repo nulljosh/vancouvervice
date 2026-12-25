@@ -19,7 +19,7 @@ const W = ms => new Promise(r => setTimeout(r, ms));
 const within = (ms, what, fn) => Promise.race([fn(), new Promise((_, rej) => setTimeout(() => rej(new Error("timed out")), ms))]).catch(e => { check(false, `${what} (${e.message})`); });
 
 // landing page
-{ const p = await b.newPage(); await p.goto("http://localhost:8765/"); check(await p.locator("text=Download the game").count() === 1, "landing leads with the download"); check(await p.locator("img.shot[src*=key-art]").count() === 1, "landing shows the key art"); check(await p.evaluate(() => [...document.images].filter(i => i.loading !== "lazy").every(i => i.complete && i.naturalWidth)), "landing images load"); await p.close(); }
+{ const p = await b.newPage(); await p.goto("http://localhost:8765/"); check(await p.locator("#game iframe[src^='/native/?play=1']").count() === 1, "the game starts by itself on the landing page"); check(await p.locator("#plats a").count() === 3 && await p.locator(".crew-row .member").count() === 4, "landing has three downloads and four characters"); check(await p.evaluate(() => document.getElementById("game").getBoundingClientRect().height > innerHeight * .6), "the game fills the first screen"); check(await p.evaluate(() => [...document.images].filter(i => i.loading !== "lazy").every(i => i.complete && i.naturalWidth)), "landing images load"); await p.close(); }
 
 // title screen: New Game, Continue only with a save, Settings, Quit
 { const t = await b.newPage({ viewport: { width: 1200, height: 750 } }); await t.addInitScript(() => { localStorage.clear(); window.GS_DRAW_EVERY = 6; }); await t.goto("http://localhost:8765/play.html"); await t.waitForFunction(() => window.G && window.GS, null, { timeout: 30000 });

@@ -63,6 +63,11 @@ const QUIPS := {
 		"stars": ["Oh, now they want to talk.", "Not today, officers.", "I have a service call at three."],
 		"lost": ["And they're gone.", "Back to work.", "Never saw me. Nobody ever does."],
 	},
+	"Sarah": {
+		"jack": ["You left it unlocked. That's on you.", "Finders, root access.", "I'll patch it later."],
+		"stars": ["That got logged.", "Okay, somebody read the alerts.", "I was never here."],
+		"lost": ["Connection closed.", "Logs deleted.", "And I'm a ghost again."],
+	},
 }
 var quip_t := 0.0
 var epilogue: Array = []  # the finale's closing lines, [title, line], played one at a time after MISSION PASSED
@@ -244,9 +249,15 @@ func _clips(ap: AnimationPlayer) -> void:
 	if ap.has_animation_library(""): ap.remove_animation_library("")
 	ap.add_animation_library("", _lib)
 
+## This walker, or one that is here already while the browser build is still fetching the others (web.gd).
+func who(i: int) -> int:
+	if ResourceLoader.exists(PEDS[i]): return i
+	var here_now := range(PEDS.size()).filter(func(k): return ResourceLoader.exists(PEDS[k]))
+	return here_now[i % here_now.size()]
+
 const CREW := [1, 2, 3]  # Pierce's people (thieves, runners): the hoodie, the bomber, the suit. Never the hi-vis worker, the grandma or the teen
 func add_ped(at: Vector2, role := "") -> Dictionary:
-	var pick: int = CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size()
+	var pick := who(CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size())
 	var n: Node3D = (load(PEDS[pick]) as PackedScene).instantiate(); add_child(n)
 	n.global_position = Vector3(at.x, 0.0, at.y); n.scale = Vector3.ONE * randf_range(0.92, 1.06)
 	var d := street_dir(at) * (1.0 if randf() < 0.5 else -1.0)
@@ -1139,6 +1150,8 @@ func _cruiser(q: Vector2) -> Dictionary:
 ##   hold        stay within r of at for s seconds; stepping out resets it
 ##   ride        you ride shotgun while Dad drives the mission car to at; n vests on the kerb on the way, he stops beside
 ##               each until it's down (v is his speed)
+## A friend can come along: "friend": [scene, place] on the mission stands them on the kerb there. A drive_to with "board"
+## picks them up (you need a car and no stars), one with "alight" lets them out, and "clean": n fails it at n stars.
 ## Any step can add "time" (seconds to finish it, or MISSION FAILED and back to step one), "say" ([title, sub],
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
@@ -1240,6 +1253,70 @@ const MISSIONS := {
 			{"type": "race", "via": ["stadium", "bend"], "at": "main_st", "r": 22.0, "v": 6.0, "late": "The train beat you to Main Street", "text": "The train has no driver. You do. Beat it to Main Street", "call": ["MOM", "Are you on the SkyTrain? Hold the pole. People lick those poles."]},
 			{"type": "foot_chase", "at": "main_st", "late": "The runner got away", "text": "He bolts. Catch him (or drop him)", "say": ["MAIN STREET", "He wasn't expecting you at the bottom of the stairs."]},
 			{"type": "pickup", "at": "drop", "color": "#3aa0ff", "text": "Grab the drive", "say": ["GOT HIM", "\"Pierce pays me forty bucks a day, man.\""]},
+		],
+	},
+	"the_favour": {
+		"giver": "SARAH", "hero": "Joshua", "title": "THE FAVOUR", "sub": "You need a hacker. I'm the best one you know, so you owe me. Drive me to my interview.",
+		"places": {"start": "home", "clock": [715, -129, "curb"], "office": [-893, 400, "curb"]},  # Joshua's sister by the Steam Clock, her interview on Burrard at Davie
+		"friend": ["res://assets/sarah.glb", "clock"],  # her own model: tools notes in docs/tech/assets.md
+		"car": ["start", "clock"], "reward": 1000, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"They offered me the job. I said I'd think about it. What do you need hacked?\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "board": true, "text": "Pick up Sarah by the Steam Clock"},
+			{"type": "drive_to", "at": "office", "r": 16.0, "slow": 4.0, "time": 300.0, "clean": 2, "alight": true, "late": "She missed her interview", "text": "Get Sarah to her interview on Burrard. No cops", "say": ["SARAH", "\"On time. No cops. No stealing cars. ...Whose car is this?\""], "call": ["MOM", "Is your sister in the car? Drive like your sister is in the car."]},
+			{"type": "hold", "at": "office", "r": 25.0, "s": 8.0, "text": "Wait for Sarah", "say": ["SARAH", "\"How do I look? Don't answer that.\""]},
+		],
+	},
+	"guest_wifi": {
+		"giver": "JOSHUA", "hero": "Sarah", "title": "GUEST WI-FI", "sub": "You said you could get into FastFollow from the sidewalk. Prove it.",
+		"places": {"start": "home", "studio": [715, -129], "kerb": [715, -129, "curb"]},  # FastFollow by the Steam Clock
+		"car": ["start", "studio"], "reward": 900, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"Every email Pierce ever sent. He signs them 'Visionary'.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "studio", "r": 16.0, "slow": 4.0, "text": "Drive to FastFollow by the Steam Clock", "call": ["MOM", "Your brother says you're helping him with computers. That's nice. Did he eat?"]},
+			{"type": "walk_to", "at": "kerb", "r": 3.0, "text": "Get close enough for one bar of Wi-Fi"},
+			{"type": "hold", "at": "kerb", "r": 6.0, "s": 10.0, "text": "Guess the password. Stay in range", "say": ["SARAH", "\"It's 'password'. I'm almost insulted.\""]},
+			{"type": "kill", "at": "kerb", "n": 2, "text": "The vests want their Wi-Fi back (red tags)", "say": ["FASTFOLLOW", "\"Ma'am, that network is for guests.\""]},
+			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SARAH", "\"They called the cops over Wi-Fi.\""]},
+			{"type": "lose_stars", "at": "studio", "text": "Lose the cops"},
+		],
+	},
+	"two_factor": {
+		"giver": "BEN", "hero": "Sarah", "title": "TWO-FACTOR", "sub": "Vance's bank wants a code, and it goes to his bookkeeper's phone. He's on Harwood Street.",
+		"places": {"start": "home", "harwood": [-1038, 640, "curb"], "bank": [-893, 400, "curb"]},  # up the West End from her place, Vance's office at Davie and Burrard
+		"car": ["start", "bank"], "reward": 2200, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"His backup question was his mother's name. It's on the building.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "walk_to", "at": "harwood", "r": 20.0, "text": "Find the bookkeeper on Harwood Street"},
+			{"type": "foot_chase", "at": "harwood", "late": "The bookkeeper got away with the phone", "text": "He knows your face. Catch him (or drop him)", "say": ["THE BOOKKEEPER", "\"I just do the spreadsheets!\""]},
+			{"type": "pickup", "at": "drop", "color": "#3aa0ff", "text": "Grab the phone", "say": ["GOT IT", "41 percent battery and no passcode. A bookkeeper."]},
+			{"type": "steal", "text": "Get in a car (E)", "call": ["MOM", "I got a text with a code in it. Is that you? I sent it to your aunt."]},
+			{"type": "drive_to", "at": "bank", "r": 16.0, "slow": 4.0, "time": 240.0, "late": "The code expired", "text": "Get to Vance's office before the code runs out"},
+			{"type": "hold", "at": "bank", "r": 25.0, "s": 8.0, "text": "Move the deposits back where they came from", "say": ["SARAH", "\"Four hundred condos. Four hundred refunds.\""]},
+		],
+	},
+	"exit_interview": {
+		"giver": "SARAH", "hero": "Sarah", "title": "EXIT INTERVIEW", "sub": "The job I got? It's one of Vance's companies. Today's my first day. Also my last.",
+		"places": {"start": "home", "office": [-893, 400, "curb"]},  # where Joshua drove her in The Favour
+		"car": ["start", "office"], "reward": 4000, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"One day of work. I'm putting it on my resume.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "office", "r": 16.0, "slow": 4.0, "text": "Drive to work", "call": ["MOM", "First day! Did you bring a lunch? Be nice to everybody."]},
+			{"type": "walk_to", "at": "office", "r": 3.0, "text": "Badge in"},
+			{"type": "hold", "at": "office", "r": 6.0, "s": 8.0, "text": "Copy everything before the welcome lunch", "say": ["ORIENTATION", "\"We're a family here.\" There's a waiver."]},
+			{"type": "kill", "at": "office", "n": 2, "text": "Hand in your notice (red tags)", "say": ["SARAH", "\"I'd like to give two seconds' notice.\""]},
+			{"type": "chase", "at": "office", "text": "The boss is running with the server. Wreck the car", "say": ["HE'S RUNNING", "He put the whole server on the passenger seat. He buckled it in."]},
+			{"type": "kill", "at": "drop", "n": 1, "text": "He's out and shooting. Drop him", "say": ["HE'S OUT", "\"You're not eligible for rehire!\""]},
+			{"type": "pickup", "at": "drop", "color": "#9aa3ad", "text": "Grab the server"},
+			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SARAH", "\"Please forward my last cheque.\""]},
+			{"type": "lose_stars", "at": "drop", "text": "Lose the cops"},
 		],
 	},
 	"dads_drive": {
@@ -1425,6 +1502,7 @@ func hero_changed(hero_name: String) -> void:
 	var h := hero()
 	if h and h.has_method("set_gun"): h.set_gun(weapon)  # wear() rebuilt a pistol; show the gun in hand
 	if main.area != "downtown": return  # the story is downtown for now
+	if main.web and main.web.hold_missions(): return  # a browser: the job starts once the whole city is up and you have clicked in
 	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not hero_name in mission.def.get("crew", []) and not mission.get("passed", false): end_mission()  # (a crew job keeps running across a switch step)
 	if mission.is_empty() or mission.get("passed", false):
 		var id := next_for(hero_name)
@@ -1490,7 +1568,25 @@ func end_mission() -> void:
 	for t in mission.get("thieves", []):
 		if not t.dead: t.node.queue_free(); peds.erase(t)
 	if mission.has("runner") and not mission.runner.dead: mission.runner.node.queue_free(); peds.erase(mission.runner)
+	if mission.has("friend") and is_instance_valid(mission.friend): mission.friend.queue_free()
 	mission = {}
+
+## Stands the mission's friend on the kerb at `at`. Not one of `peds`: nothing on the street can hit them, and they never carry a gun.
+func _friend(at: Vector2) -> void:
+	if not mission.has("friend"):
+		var n: Node3D = (load(mission.def.friend[0]) as PackedScene).instantiate(); add_child(n); mission.friend = n
+		for f in n.find_children("*", "AnimationPlayer", true, false): _clips(f)
+	mission.friend.global_position = Vector3(at.x, 0.0, at.y); mission.friend.visible = true; _friend_play("Idle")
+
+func _friend_play(clip: String) -> void:
+	for f in mission.friend.find_children("*", "AnimationPlayer", true, false):
+		if f.has_animation(clip): f.get_animation(clip).loop_mode = Animation.LOOP_LINEAR; f.play(clip)
+
+## Waiting, they turn to look at you. Dropped off, they walk away down the pavement.
+func _friend_tick(dt: float) -> void:
+	var n: Node3D = mission.friend; var d := here() - Vector2(n.global_position.x, n.global_position.z)
+	if mission.has("friend_dir"): d = mission.friend_dir; n.global_position += Vector3(d.x, 0.0, d.y) * 1.3 * dt
+	if d.length() > 0.5: n.rotation.y = lerp_angle(n.rotation.y, atan2(d.x, d.y), minf(1.0, dt * 6.0))
 
 ## The step you're on, or {} with no mission or once it's passed.
 func step() -> Dictionary:
@@ -1508,6 +1604,7 @@ func goal() -> Vector2:
 
 func _enter(i: int) -> void:
 	mission.step = i; mission.held = 0.0
+	if i == 0 and mission.def.has("friend"): _friend(mission.at[mission.def.friend[1]])
 	if main.demo:  # the demo's runner check sees every step, even one that passes inside a single filmed frame
 		var seen: Array = main.get_meta("seen", [])
 		if seen.is_empty() or seen.back() != i: seen.append(i); main.set_meta("seen", seen)
@@ -1571,6 +1668,9 @@ func _complete(st: Dictionary) -> void:
 		"kill":
 			var last: Vector3 = mission.thieves[-1].node.global_position
 			mission.at["drop"] = _clear_of_cars(Vector2(last.x, last.z)); mission.erase("thieves")  # run over, he drops it under the car
+		"drive_to":
+			if st.get("board", false): mission.friend.visible = false; main.mark("board")
+			if st.get("alight", false): _friend(mission.at[st.at]); mission.friend_dir = street_dir(mission.at[st.at]); _friend_play("Casual_Walk"); main.mark("alight")
 		"pickup":
 			if mission.has("prop"): mission.prop.queue_free(); mission.erase("prop")
 		"ride": mission.erase("ride"); mission.erase("thieves"); car_v = 0.0  # there: the van stops and you can get out
@@ -1664,12 +1764,18 @@ func _mission(dt: float) -> void:
 	if mission.left >= 0.0:
 		mission.left -= dt
 		if mission.left <= 0.0: _fail(st.get("late", "Out of time")); return
+	if st.has("clean") and wanted >= int(st.clean): _fail("Too many cops. Sarah got out"); return
+	if mission.has("friend") and mission.friend.visible: _friend_tick(dt)
 	if mission.has("prop") and is_instance_valid(mission.prop): mission.prop.rotation.y = fmod(mission.prop.rotation.y + dt * PI, TAU)
 	var at: Vector2 = mission.at.get(st.get("at", ""), Vector2.INF)
 	var ok := false
 	match st.type:
 		"steal": ok = car != null and (not st.get("this", false) or car == mission.get("car"))
-		"drive_to": ok = pos.distance_to(at) < float(st.r) and absf(car_v) < float(st.get("slow", INF))
+		"drive_to":
+			ok = pos.distance_to(at) < float(st.r) and absf(car_v) < float(st.get("slow", INF))
+			if ok and st.get("board", false) and (car == null or wanted > 0):
+				ok = false
+				if not mission.has("wait_said"): mission.wait_said = true; _say("SARAH", "\"Not with the cops here. Lose them.\"" if wanted > 0 else "\"In what? Get a car.\"")
 		"walk_to": ok = car == null and pos.distance_to(at) < float(st.r)
 		"kill":
 			var ts: Array = mission.get("thieves", [])

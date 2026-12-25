@@ -122,7 +122,7 @@ func _ready() -> void:
 	ar = ColorRect.new(); ar.color = Color("#5ab4ff"); ar.position = Vector2(0, -6); ar.size = Vector2(0, 4); hp_bg.add_child(ar)
 	st_bg = ColorRect.new(); st_bg.color = Color(0, 0, 0, 0.6); st_bg.position = Vector2(0, 10); st_bg.size = Vector2(220, 5); hp_bg.add_child(st_bg)
 	st = ColorRect.new(); st.color = Color("#f2c94c"); st.position = Vector2(1, 1); st.size = Vector2(218, 3); st_bg.add_child(st)
-	goal = _label("", 21, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78
+	goal = _label("", 21, PAPER); goal.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); goal.offset_top = -118; goal.offset_bottom = -78; _goal_place.call_deferred(); get_viewport().size_changed.connect(_goal_place)
 	goal.grow_vertical = Control.GROW_DIRECTION_BEGIN  # a second line (the results on a pass) grows the label up, not off the bottom; one line stays put
 	big = _label("", 58, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_CENTER, display); big.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE); big.offset_top = 150
 	keys = _label("", 13, Color(1, 1, 1, .6)); keys.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE); keys.offset_top = -40; keys.offset_bottom = -14
@@ -142,6 +142,8 @@ func street_hud(wanted: int, objective: String, banner: String, hint: String) ->
 	for l in [stars, goal, big, keys, ammo, hp_bg]: l.visible = on
 	money.visible = false
 	stars.text = "★".repeat(wanted) if wanted > 0 else ""
+	if main.touch != null: objective = objective.replace("(E)", "(tap CAR)"); hint = ""  # no keys on a phone
+	if main.touch != null and mode in ["pause", "settings_pause"]: objective = ""  # the menu is on top of it
 	goal.text = objective; keys.text = hint
 	var parts := banner.split("\n")
 	big.text = parts[0] if banner != "" else ""
@@ -229,7 +231,22 @@ func _screen(shade: float) -> VBoxContainer:
 	var bg := ColorRect.new(); bg.color = Color(NIGHT, shade); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; screen.add_child(bg)
 	var cc := CenterContainer.new(); cc.set_anchors_preset(Control.PRESET_FULL_RECT); screen.add_child(cc)
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", 14); cc.add_child(v)
+	v.minimum_size_changed.connect(_fit.bind(cc, v)); _fit.call_deferred(cc, v)
 	return v
+
+## A menu bigger than the screen (settings on a phone) shrinks to fit it.
+func _fit(cc: Control, v: Control) -> void:
+	if not is_instance_valid(cc) or not is_instance_valid(v): return
+	var s := _size(); var m := v.get_combined_minimum_size(); cc.pivot_offset = s / 2.0
+	cc.scale = Vector2.ONE * minf(1.0, minf((s.x - 16.0) / maxf(m.x, 1.0), (s.y - 16.0) / maxf(m.y, 1.0)))
+
+## On a phone the objective keeps clear of the thumbs: between the radar and the buttons, or above them held upright.
+func _goal_place() -> void:
+	if main.touch == null: return
+	var s := _size(); var tall := s.y > s.x; goal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; goal.add_theme_font_size_override("font_size", 17)
+	goal.offset_left = 16.0 if tall else 160.0; goal.offset_right = -16.0 if tall else -300.0
+	goal.offset_top = -350.0 if tall else -90.0; goal.offset_bottom = -300.0 if tall else -30.0
+	big.offset_top = 250.0 if tall else 130.0; big.add_theme_font_size_override("font_size", 46)
 
 func _focus_first(c: Node) -> void:
 	for b in c.find_children("*", "Button", true, false): (b as Button).grab_focus.call_deferred(); return
@@ -243,7 +260,9 @@ func _art(i: int) -> Texture2D:
 	if not _tex.has(key):
 		var t: Texture2D = load(a.tex)
 		if a.has("region"):
-			var at := AtlasTexture.new(); at.atlas = t; at.region = a.region; t = at
+			var k := t.get_width() / 3200.0  # the browser build ships this sheet smaller than its 3200 px original
+			var reg: Rect2 = a.region
+			var at := AtlasTexture.new(); at.atlas = t; at.region = Rect2(reg.position * k, reg.size * k); t = at
 		_tex[key] = t
 	return _tex[key]
 
@@ -287,15 +306,16 @@ func _frame(hole := Rect2()) -> Control:
 ## The bottom strip every loading screen has: TIP tag, the joke, and on the right a spinner, a word and a bar.
 ## UI sized in pixels reads tiny full screen on a 4K or 5K display: k scales the loading card with the screen height (1 at 720p and below).
 func _k() -> float:
-	return clampf(_size().y / 720.0, 1.0, 3.0)
+	return clampf(_size().y / 720.0 if main.touch == null else minf(_size().y / 720.0, _size().x / 1000.0), 1.0, 3.0)
 
 func _tip_bar(h: float, loading: bool) -> Control:
 	var s := _size(); var k := _k(); h *= k
 	var bar := Control.new(); bar.position = Vector2(0, s.y - h); bar.size = Vector2(s.x, h); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, .82); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bar.add_child(bg)
 	var row := HBoxContainer.new(); row.position = Vector2(28 * k, 0); row.size = Vector2(s.x - 56 * k, h); row.add_theme_constant_override("separation", int(16 * k)); row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var tag := _tag("TIP", int(20 * k)); tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(tag)
-	var tip := _label(TIPS[_tip], int(17 * k), PAPER, HORIZONTAL_ALIGNMENT_LEFT); tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var slim := main.touch != null and s.x < 700.0; if slim: row.position.x = 12; row.size.x = s.x - 24  # a phone held upright
+	var tag := _tag("TIP", 15 if slim else int(20 * k)); tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(tag)
+	var tip := _label(TIPS[_tip], 13 if slim else int(17 * k), PAPER, HORIZONTAL_ALIGNMENT_LEFT); tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.size_flags_vertical = Control.SIZE_FILL
 	row.add_child(tip); bar.set_meta("tip", tip); bar.add_child(row)
 	if loading:
@@ -304,7 +324,7 @@ func _tip_bar(h: float, loading: bool) -> Control:
 			spin.draw_arc(Vector2(13, 13) * k, 10 * k, 0, TAU, 32, Color(INK, .18), 3.0 * k, true)
 			spin.draw_arc(Vector2(13, 13) * k, 10 * k, 0, TAU * 0.3, 16, INK, 3.0 * k, true))
 		spin.create_tween().set_loops().tween_property(spin, "rotation", TAU, 0.9).from(0.0)
-		row.add_child(spin); var w := _label("LOADING", int(22 * k), INK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(display, 3)); w.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(w)
+		row.add_child(spin); var w := _label("LOADING", int(22 * k), INK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(display, 3)); w.size_flags_vertical = Control.SIZE_SHRINK_CENTER; w.visible = not slim; row.add_child(w)
 		bar.set_meta("word", w)
 		var track := ColorRect.new(); track.color = Color(INK, .12); track.position = Vector2(0, 0); track.size = Vector2(s.x, 4 * k); bar.add_child(track)
 		var fill := ColorRect.new(); fill.color = RED; fill.size = Vector2(s.x * 0.34, 4 * k); bar.add_child(fill); bar.set_meta("fill", fill)
@@ -321,6 +341,7 @@ var _bars: Array[ColorRect] = []
 var _bars_tw: Tween
 var bars_on := 0.0
 func letterbox(secs: float) -> void:
+	if main.touch != null: return  # the bars would cover FIRE, RUN and JUMP on a phone
 	if _bars.is_empty():
 		for i in 2:
 			var r := ColorRect.new(); r.color = Color(0, 0, 0, 1); r.mouse_filter = Control.MOUSE_FILTER_IGNORE; add_child(r); move_child(r, 0); _bars.append(r)
@@ -345,6 +366,7 @@ func call_card(who: String, line: String) -> void:
 	if phone != null and phone.visible and phone.modulate.a > 0.99: calls.append([who, line]); return
 	if phone == null:
 		phone = PanelContainer.new(); phone.position = Vector2(24, 24); phone.custom_minimum_size = Vector2(360, 0)
+		if main.touch != null: phone.position = Vector2(16, 112 if _size().x < 700.0 else 16); phone.custom_minimum_size.x = minf(360.0, _size().x - 32.0)
 		var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.04, 0.045, 0.06, 0.88); sb.border_color = Color("#5fd35a"); sb.border_width_left = 4
 		sb.content_margin_left = 18; sb.content_margin_right = 16; sb.content_margin_top = 10; sb.content_margin_bottom = 12; phone.add_theme_stylebox_override("panel", sb)
 		var box := VBoxContainer.new(); box.name = "Box"; phone.add_child(box)
@@ -414,7 +436,7 @@ func intro() -> void:
 	cc.pivot_offset = s / 2; root.add_child(cc)
 	var card := _loading_card(); root.add_child(card)
 	var bar: Control = card.get_meta("bar"); var fill: ColorRect = bar.get_meta("fill")
-	var skip := _label("Tap to skip" if DisplayServer.is_touchscreen_available() else "Press any key to skip", 13, FOG, HORIZONTAL_ALIGNMENT_RIGHT); skip.position = Vector2(s.x - 240, 14); skip.size.x = 220; root.add_child(skip)
+	var skip := _label("Tap to skip" if main.touch != null or DisplayServer.is_touchscreen_available() else "Press any key to skip", 13, FOG, HORIZONTAL_ALIGNMENT_RIGHT); skip.position = Vector2(s.x - 240, 14); skip.size.x = 220; root.add_child(skip)
 	_intro = create_tween()
 	_intro.tween_property(fill, "size:x", s.x, 0.8).set_trans(Tween.TRANS_CUBIC)
 	_intro.tween_callback(func(): (bar.get_meta("word") as Label).text = "READY")
@@ -445,30 +467,32 @@ func title(continue_text: String) -> void:
 	mode = "title"; _title_text = continue_text; var root := _blank(); var s := _size()
 	var g := 10.0; var tip_h := 52.0 * _k(); var left := clampf(s.x * 0.34, 400.0, 560.0)
 	var bottom := s.y - tip_h - g; var split := g + (bottom - g) * 0.6
-	var live := Rect2(left + g, g, s.x - left - 2 * g, split - g)
+	var live := Rect2(left + g, g, s.x - left - 2 * g, split - g); var top := g; var tall: bool = main.touch != null and s.y > s.x; var short: bool = main.touch != null and s.y < 600.0
+	if tall: left = s.x - g; top = bottom * 0.30 + g; live = Rect2(g, g, s.x - 2 * g, top - 2 * g)  # held upright: the city above, the menu below
 	root.add_child(_frame(live))
 	var keyline := Panel.new(); keyline.position = live.position; keyline.size = live.size; keyline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var sb := StyleBoxFlat.new(); sb.draw_center = false; sb.border_color = INK; sb.set_border_width_all(3); keyline.add_theme_stylebox_override("panel", sb); root.add_child(keyline)
 	var where := _tag("DOWNTOWN, LIVE", 18); where.position = live.position + Vector2(16, live.size.y - 46); root.add_child(where)
 	var w := (s.x - left - 4 * g) / 3.0; var start := randi() % ART.size()
 	var cells := []
-	for n in 3:
+	for n in (0 if tall else 3):
 		var p := _panel(Rect2(left + g + n * (w + g), split + g, w, bottom - split - g), start + n * 3); root.add_child(p); cells.append(p)
-	var tw := root.create_tween().set_loops()
-	for n in 3:
+	var tw: Tween = null if tall else root.create_tween().set_loops()
+	for n in cells.size():
 		var p: Control = cells[n]; var tr: TextureRect = p.get_meta("art")
 		tw.tween_interval(2.6)
 		tw.tween_property(tr, "modulate:a", 0.0, 0.3)
 		tw.tween_callback(_swap.bind(p, cells))
 		tw.tween_property(tr, "modulate:a", 1.0, 0.3)
 	# menu column
-	var col := ColorRect.new(); col.color = ASPHALT; col.position = Vector2(g, g); col.size = Vector2(left - g, bottom - g); root.add_child(col)
+	var col := ColorRect.new(); col.color = ASPHALT; col.position = Vector2(g, top); col.size = Vector2(left - g, bottom - top); root.add_child(col)
 	var edge := Panel.new(); edge.position = col.position; edge.size = col.size; edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.add_theme_stylebox_override("panel", sb); root.add_child(edge)
-	var v := VBoxContainer.new(); v.position = col.position + Vector2(36, 30); v.size = Vector2(col.size.x - 72, col.size.y - 60); v.add_theme_constant_override("separation", 6)
+	var v := VBoxContainer.new(); var pad := Vector2(36, 14 if short else 30); v.position = col.position + pad; v.size = col.size - pad * 2.0; v.add_theme_constant_override("separation", 6)
 	root.add_child(v)
-	v.add_child(_label("A  JAYBULB  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
-	var size := int(clampf(col.size.x * 0.21, 72.0, 120.0)); v.add_child(_wordmark(size, HORIZONTAL_ALIGNMENT_LEFT))
-	v.add_child(_label("Welcome to Vancouver. Don't get caught.", 22, FOG, HORIZONTAL_ALIGNMENT_LEFT))
+	if not short: v.add_child(_label("A  JAYBULB  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
+	var size := int(minf(clampf(col.size.x * 0.21, 72.0, 120.0), minf((col.size.x - 72.0) / 4.6, s.y * 0.14))); v.add_child(_wordmark(size, HORIZONTAL_ALIGNMENT_LEFT))
+	if not short and not tall:
+		var line := _label("Welcome to Vancouver. Don't get caught.", 22, FOG, HORIZONTAL_ALIGNMENT_LEFT); line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(line)
 	var gap := Control.new(); gap.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(gap)
 	var b := VBoxContainer.new(); b.add_theme_constant_override("separation", 2); v.add_child(b)
 	var L := HORIZONTAL_ALIGNMENT_LEFT
@@ -482,6 +506,12 @@ func title(continue_text: String) -> void:
 	b.add_child(_button("Settings", func(): settings(title.bind(continue_text)), L))
 	if not (OS.has_feature("web") or OS.has_feature("ios")): b.add_child(_button("Quit", main.quit_game, L))  # browsers and iOS have no quit
 	for x in b.get_children(): if x is Button: x.custom_minimum_size.x = 0; x.add_theme_font_size_override("font_size", 32)  # the menu list is the screen: big, like a poster
+	if main.touch != null:  # five rows have to fit a phone on its side, and still be easy to hit
+		for x in b.get_children():
+			if not x is Button: continue
+			x.add_theme_font_size_override("font_size", 22 if short else 28); x.custom_minimum_size.y = 40 if short else 54
+			for st_name in ["normal", "hover", "focus", "pressed"]:
+				var bx: StyleBoxFlat = x.get_theme_stylebox(st_name).duplicate(); bx.content_margin_top = 3; bx.content_margin_bottom = 3; x.add_theme_stylebox_override(st_name, bx)
 	var foot := _label("Version " + str(ProjectSettings.get_setting("application/config/version", "")), 15, FOG, L); v.add_child(foot)
 	var bar := _tip_bar(tip_h / _k(), false); root.add_child(bar)
 	var ver := root.create_tween().set_loops(); ver.tween_interval(7.0); ver.tween_callback(_next_tip.bind(bar))
@@ -497,6 +527,7 @@ func _swap(p: Control, cells: Array) -> void:
 
 func pause() -> void:
 	mode = "pause"; var v := _screen(0.55)
+	if main.touch != null: goal.text = ""
 	v.add_child(_big("PAUSED", 72, INK))
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
@@ -515,8 +546,11 @@ func settings(back: Callable, first := "GRAPHICS") -> void:
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
 	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 18); card.add_child(box)
-	var tabs := HBoxContainer.new(); tabs.alignment = BoxContainer.ALIGNMENT_CENTER; tabs.add_theme_constant_override("separation", 10); box.add_child(tabs)
-	var g := GridContainer.new(); g.columns = 4; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 14); box.add_child(g)
+	var tall: bool = main.touch != null and _size().y > _size().x; var tabs: Container = HFlowContainer.new() if tall else HBoxContainer.new()
+	tabs.set("alignment", 1); for sep in ["separation", "h_separation", "v_separation"]: tabs.add_theme_constant_override(sep, 10)
+	if tall: tabs.custom_minimum_size.x = 480
+	box.add_child(tabs)
+	var g := GridContainer.new(); g.columns = 2 if tall else 4; g.add_theme_constant_override("h_separation", 24); g.add_theme_constant_override("v_separation", 14); box.add_child(g)
 	settings_grid = g
 	for t in SETTINGS_TABS:
 		var b := _button(t, func(): settings_tab(t)); b.custom_minimum_size = Vector2(150, 40); tabs.add_child(b)
@@ -538,12 +572,12 @@ func was_playing() -> bool:
 func tutorial(step: Array, i: int, n: int) -> void:
 	if tut_card: tut_card.queue_free(); tut_card = null
 	if step.is_empty(): return
-	tut_card = PanelContainer.new(); tut_card.position = Vector2(22, 50)
+	tut_card = PanelContainer.new(); tut_card.position = Vector2(22, 112 if main.touch != null and _size().x < 700.0 else 50)  # under the stars and ammo on a narrow screen
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.05, 0.06, 0.08, 0.82); sb.set_corner_radius_all(8); sb.set_content_margin_all(14); sb.border_color = Color("#e8323c"); sb.border_width_left = 4
 	tut_card.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); tut_card.add_child(v)
 	v.add_child(_label("%s   %d / %d" % [step[0], i + 1, n], 14, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_LEFT))
-	var t := _label(step[1], 16, PAPER, HORIZONTAL_ALIGNMENT_LEFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(330, 0); v.add_child(t)
+	var t := _label(step[1], 16, PAPER, HORIZONTAL_ALIGNMENT_LEFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size = Vector2(minf(330.0, _size().x - 80.0), 0); v.add_child(t)
 	add_child(tut_card); move_child(tut_card, 0)  # under any menu screen
 var settings_on := ""
 ## One page of settings: sliders, switches and pick-one lists, each writing straight to main.set_setting.

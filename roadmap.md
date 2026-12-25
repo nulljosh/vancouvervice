@@ -3,7 +3,7 @@
 The goal: a GTA-style game in the real Vancouver and the Lower Mainland, good enough that friends play it for real. Measured honestly against GTA 3 through GTA VI. The native game is Godot 4.7 and ships from one branch to every screen: Mac, Windows, Linux, iPhone and iPad, and the browser on desktop and phones. The three.js browser game and the Unreal build for strong Macs are side tracks (see `docs/tech/unreal.md`).
 
 ## Where we are (main, 2026-12-12)
-Tagged release: 5.0.0 (2026-12-12), which carries 4.0 (gun store, armour, respray and upgrades, gas stations and corner stores to rob, safehouses, clothes) and 5.0 (15 story missions for Joshua, Brian and Ben, mission givers on the phone, letterboxed intros, one-liners, foot chases, boats, the SkyTrain race, Rainy Day's passenger-seat ride and an epilogue). Every mission is played start to finish by the demo bot in CI on each push to main, and the web build fails on any QA fail or engine error.
+Tagged release: 6.0.0 (2026-12-25), which adds Sarah as the fourth hero with three missions and The Favour, streets and shopfronts with detail, an instant start in the browser, stores you walk into, real rain and playing online. Before it, 5.0.0 (2026-12-12) carried 4.0 (gun store, armour, respray and upgrades, gas stations and corner stores to rob, safehouses, clothes) and 5.0 (15 story missions for Joshua, Brian and Ben, mission givers on the phone, letterboxed intros, one-liners, foot chases, boats, the SkyTrain race, Rainy Day's passenger-seat ride and an epilogue). Every mission is played start to finish by the demo bot in CI on each push to main, and the web build fails on any QA fail or engine error.
 
 Honest grade: GTA 3 B+, Vice City B-, GTA IV C-, GTA V D, GTA VI F.
 
@@ -147,7 +147,8 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] (Note "Vancouver vice", screenshot of a session reply, `notes/attachments/2026-12-13/24085-1.png`) Architecture audit: the game builds each whole town from raw map data on the main thread at every load, which is why loading freezes and the iPhone gets stuck. Fixes, in order: (1) pre-build towns at export time, loads 5 to 10x faster, smaller web download, the likely iPhone fix; (2) share vertices between triangles in generated meshes, roughly 10 to 20% more fps; (3) merge the road layers, about 200 fewer draw calls; (4) split street furniture and trees into proper distance chunks. The session said both reports were going into docs/; check they did.
 - [ ] (Note) "Game glitches and keeps falling through floor."
 - [ ] (Note) Wheels don't turn. They need a turning animation.
-- [ ] (Note) Ben's hat is still wrong: it sits over his eyes.
+- [x] (Note) Ben's hat is still wrong: it sits over his eyes. New cap model and fit, 2026-12-24; check any change with `tools/hat_check.py`.
+- [x] (Note) You can drive on water. You shouldn't be able to. The shore stops your car now (`city.open_water`, checked by `_qa_shore`).
 - [ ] (Note) Flying through the windshield happens too easily. Only above about 50 mph.
 - [ ] (Note) M opens the map and it still doesn't show the Lower Mainland. The whole Lower Mainland should be mapped and drivable, out to Brookswood and beyond.
 - [ ] (Note) A little more traffic on the road.

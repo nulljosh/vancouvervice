@@ -62,6 +62,7 @@ var _hands: Array[int] = []
 ## Lowers arms that a clip leaves in an A/T-pose and swings them against the legs, after the animation runs.
 class ArmFix extends SkeletonModifier3D:
 	var arms := []   # [upper arm, forearm, thigh, calf] bone indices per side
+	var wide := 0.2  # how far they hang from the body: more for puffy sleeves
 	func _process_modification_with_delta(_dt: float) -> void:
 		var sk := get_skeleton()
 		if not sk: return
@@ -75,7 +76,7 @@ class ArmFix extends SkeletonModifier3D:
 			out = out.normalized() if out.length() > 0.001 else Vector3.ZERO
 			# opposite leg drives the swing: right thigh forward, left arm forward
 			var leg := (sk.get_bone_global_pose(a[3]).origin - sk.get_bone_global_pose(a[2]).origin).normalized()
-			var target := (down + out * 0.2 + fwd * clampf(-leg.dot(fwd) * 1.1, -0.45, 0.45)).normalized()
+			var target := (down + out * wide + fwd * clampf(-leg.dot(fwd) * 1.1, -0.45, 0.45)).normalized()
 			g.basis = Basis(Quaternion(dir, target)) * g.basis
 			sk.set_bone_global_pose(a[0], g)
 
@@ -160,7 +161,7 @@ func set_hair(style: String) -> void:
 			var sm := SphereMesh.new(); sm.radius = size.x; sm.height = size.y; sm.is_hemisphere = part[0] == "dome"; sm.radial_segments = 24; sm.rings = 12; sm.material = mat; mi.mesh = sm
 		mi.position = part[2]; cut.add_child(mi)
 	var at := BoneAttachment3D.new(); at.bone_idx = f[0]; skel.add_child(at); at.add_child(cut)
-	var hb: Transform3D = f[1]; var top: float = f[2]; var front: Vector3 = f[3]; var fit: float = map.get("hat_fit", 1.2)
+	var hb: Transform3D = f[1]; var top: float = f[2]; var front: Vector3 = f[3]; var fit: float = map.get("hair_fit", 1.2)
 	cut.transform = hb.affine_inverse() * Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * fit), Vector3(hb.origin.x, top - 0.088, lerpf(hb.origin.z, front.z, 0.5)))
 	cut.visible = model.find_children("Hat", "", true, false).is_empty()
 
@@ -259,11 +260,13 @@ func _hat(col: Color) -> void:
 			if m is StandardMaterial3D and m.resource_name == "Cloth":
 				m = m.duplicate(); m.albedo_color = col; (mi as MeshInstance3D).set_surface_override_material(k, m)
 	var at := BoneAttachment3D.new(); at.bone_idx = head; skel.add_child(at); at.add_child(hat)
-	# head_end sits a little above the skull, so the rim goes 10 cm under it, on the hair; the brim starts at the forehead.
+	# head_end sits a little above the skull: the rim goes 9 cm under it, at the hairline. The cap is deep enough for a full
+	# head of hair, so never drop it to cover more (that put it over Ben's eyes). Check a new fit on all four sides:
+	# tools/hat_check.py. hat_fit is (wide, tall, deep); hat_tilt above 0 dips the brim; hat_ahead moves it toward the face.
 	var back := PI if map.get("hat_back", false) else 0.0   # Ben wears it backwards: brim behind, strap over the forehead
-	var fit: float = map.get("hat_fit", 1.2)   # Meshy hair is bulky: size the cap to the hair, not the skull (per hero)
-	var drop: float = map.get("hat_drop", 0.0)  # how much lower than the default this hero's cap sits, so it covers the crown
-	var want := Transform3D((Basis(Vector3.UP, back) * Basis(Vector3.RIGHT, -0.08)).scaled(Vector3.ONE * fit), Vector3(hb.origin.x, top - 0.088 - drop, lerpf(hb.origin.z, front.z, 0.5)))  # tipped back a touch
+	var fit: Vector3 = map.get("hat_fit", Vector3.ONE * 1.05)
+	var want := Transform3D(Basis(Vector3.UP, back) * Basis(Vector3.RIGHT, map.get("hat_tilt", -0.08)) * Basis.from_scale(fit),
+		Vector3(hb.origin.x, top - 0.088, lerpf(hb.origin.z, front.z, 0.5) + float(map.get("hat_ahead", 0.0))))
 	hat.transform = hb.affine_inverse() * want
 
 ## Dad's model shares Joshua's 24-bone rig, so he borrows Joshua's whole clip library (walk, run, jump, shoot).
@@ -329,8 +332,9 @@ func _ground_feet(k: float) -> void:
 	lift = lerpf(lift, clampf(sole - lowest, -0.6, 0.6), k)
 	model.position.y = lift
 
+var arm_fix: SkeletonModifier3D
 func _arm_fix() -> void:
-	var fix := ArmFix.new(); skel.add_child(fix)
+	var fix := ArmFix.new(); fix.wide = map.get("arms_wide", 0.2); skel.add_child(fix); arm_fix = fix
 	var B := func(names: Array) -> int:
 		for n in names:
 			var i := skel.find_bone(n)
@@ -452,6 +456,9 @@ func _process(dt: float) -> void:
 	shake = move_toward(shake, 0.0, 1.6 * dt)
 	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.18 * shake_scale; cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.18 * shake_scale
 	if model and not driving: model.visible = arm.get_hit_length() > 0.8  # a wall right behind you pulls the camera into your head: hide the body, don't show the inside of it
+	if arm_fix and is_instance_valid(arm_fix) and anim:  # only while standing, walking or running: a gun, a jump or a fall has its own arms
+		var plain: bool = anim.current_animation in [map.get("idle", ""), map.get("walk", ""), map.get("run", "")] and not aiming and shoot_t <= 0.0
+		arm_fix.influence = move_toward(arm_fix.influence, 1.0 if plain else 0.0, 7.0 * dt)
 	if aimer and is_instance_valid(aimer):
 		if aiming: aimer.aim_dir = -cam.global_transform.basis.z
 		aimer.influence = move_toward(aimer.influence, 1.0 if (shoot_t > 0.0 or aiming) else 0.0, 7.0 * dt)

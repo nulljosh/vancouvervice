@@ -3,6 +3,7 @@ extends Node3D
 ## from the kerb points so it's always on a sidewalk; what lies there is fixed per spot (food mostly, now and then a
 ## gun, rarely a launcher). Only spots near the hero get a node. Take one and it comes back after a while.
 
+const Slice := preload("res://scripts/slice.gd")
 const CELL := 180.0
 const NEAR := 260.0
 const BACK := {"food": 90.0, "gun": 180.0}   # seconds until a taken pickup returns
@@ -23,6 +24,7 @@ var guns_found := 0
 func build(city: Node) -> void:
 	spots.clear()
 	for p in city.kerb_pts:
+		if Slice.due(): await Slice.rest()
 		var k := Vector2i(floori(p.x / CELL), floori(p.y / CELL))
 		if spots.has(k): continue
 		var h := absi(hash(k)) % 100

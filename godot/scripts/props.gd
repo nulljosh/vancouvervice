@@ -2,10 +2,12 @@ extends Node3D
 ## Street furniture: trees and lamp posts along every sidewalk, drawn as MultiMeshes in 250 m chunks so far ones cull.
 ## Positions come from city.kerb_pts (just behind the kerb, clear of junctions); anything inside a building is skipped.
 
+const Slice := preload("res://scripts/slice.gd")
 const CHUNK := 250.0
 const SEE := 420.0
 const SIGN_COL := {"restaurant": Color("#ffd23f"), "cafe": Color("#ffb37a"), "fast_food": Color("#ff6b5e"), "bar": Color("#ff5fa2"), "pub": Color("#ff5fa2"), "grocery": Color("#8fe38a"), "pharmacy": Color("#7fd6ff"), "bank": Color("#9fb7ff")}
 
+const City := preload("res://scripts/city.gd")
 var pois: Array = []
 var signs: Array[Label3D] = []
 var towers: Array = []                # city.named: tower names, shown on the nearest ones
@@ -18,24 +20,27 @@ var font: Font
 static func at(lat: float, lon: float) -> Vector3:
 	return Vector3((lon + 123.1187) * 72614.0, 0, -(lat - 49.2833) * 111200.0)
 
-## Traffic signals on two corners of every intersection (one green, one red) and hydrants along the curbs.
-## Signals come from the GPS graph: any node where three or more streets meet. All MultiMeshes, a few draw calls.
+## Traffic signals on two corners where big streets meet (one green, one red), stop signs where a side street comes out
+## on a big one, hydrants, and the small things that fill a sidewalk. Signal timing comes from the GPS graph's nodes,
+## the same ones traffic obeys. MultiMeshes in 250 m chunks that drop out of sight, so the far side of town costs nothing.
 func furniture(astar: AStar2D, city: Node) -> void:
 	var poles := []; var arms := []; var heads := []; var lamps := []; var seen := {}
 	for id in astar.get_point_ids():
+		if Slice.due(): await Slice.rest()
 		var cn := astar.get_point_connections(id)
 		if cn.size() < 3: continue
 		var c: Vector2 = astar.get_point_position(id); var g := Vector2i(floori(c.x / 30.0), floori(c.y / 30.0))
 		if seen.has(g): continue
+		var spots: Array = city.light_corners(c)
+		if spots.is_empty(): continue  # alleys and side streets: no signals hang there, and traffic.sig_ref() skips them too
 		seen[g] = true
-		var a: Vector2 = (astar.get_point_position(cn[0]) - c).normalized(); var b: Vector2 = (astar.get_point_position(cn[1]) - c).normalized()
-		if a.dot(b) < -0.8: b = (astar.get_point_position(cn[2]) - c).normalized()
-		var d := (a + b).normalized()
+		var first: Vector2 = spots[0][0]; var second := first
+		for q in spots:
+			if (q[0] as Vector2).distance_to(first) > second.distance_to(first): second = q[0]
 		for k in 2:
-			var sgn := 1.0 if k == 0 else -1.0; var at := Vector2.INF
-			for r in [9.0, 7.0]:
-				if not city.blocked(c + d * r * sgn): at = c + d * r * sgn; break
-			if at == Vector2.INF: continue
+			if k == 1 and second == first: continue
+			var at := first if k == 0 else second
+			if city.blocked(at): continue
 			var to := (c - at).normalized(); var yaw := atan2(-to.y, to.x); var bs := Basis(Vector3.UP, yaw)
 			var p3 := Vector3(at.x, 0, at.y); var t3 := Vector3(to.x, 0, to.y)
 			poles.append(Transform3D(Basis(), p3 + Vector3(0, 2.7, 0)))
@@ -44,6 +49,7 @@ func furniture(astar: AStar2D, city: Node) -> void:
 			lamps.append([Transform3D(bs, p3 + t3 * 3.6 + Vector3(0, 4.75, 0)), Color(preload("res://scripts/traffic.gd").sig_off(c), float(k), 0, 0)])  # pole k shows axis k
 	var hyd := []
 	for q in city.kerb_pts:
+		if Slice.due(): await Slice.rest()
 		if hash(Vector2i(roundi(q.x), roundi(q.y))) % 29 == 7 and not city.blocked(q): hyd.append(Transform3D(Basis(), Vector3(q.x, 0.36, q.y)))
 	var pm := CylinderMesh.new(); pm.top_radius = 0.08; pm.bottom_radius = 0.11; pm.height = 5.4; pm.radial_segments = 6; pm.rings = 1; pm.material = _mat(Color("#2b2e33"))
 	var am := BoxMesh.new(); am.size = Vector3(3.8, 0.12, 0.12); am.material = pm.material
@@ -51,46 +57,109 @@ func furniture(astar: AStar2D, city: Node) -> void:
 	var lm := SphereMesh.new(); lm.radius = 0.12; lm.height = 0.24; lm.radial_segments = 8; lm.rings = 4
 	var lmat := ShaderMaterial.new(); lmat.shader = preload("res://scripts/signal.gdshader"); lm.material = lmat
 	var ym := CylinderMesh.new(); ym.top_radius = 0.13; ym.bottom_radius = 0.17; ym.height = 0.72; ym.radial_segments = 8; ym.rings = 1; ym.material = _mat(Color("#b3262a"))
-	for set in [[pm, poles], [am, arms], [hm, heads], [ym, hyd]]: _mm(set[0], set[1])
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = lm; mm.instance_count = lamps.size()
-	for i in lamps.size(): mm.set_instance_transform(i, lamps[i][0]); mm.set_instance_custom_data(i, lamps[i][1])
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(mi)
+	for set in [[pm, poles], [am, arms], [hm, heads], [ym, hyd]]: _mm(set[0], set[1], 380.0 if set[0] != ym else 160.0)
+	_mm(lm, lamps.map(func(l): return l[0]), 700.0, lamps.map(func(l): return l[1]))
+	_kit_up(city)
 	signals = poles.size(); hydrants = hyd.size()
-	print("props ", signals, " signal poles, ", hydrants, " hydrants")
+	print("props ", signals, " signal poles, ", hydrants, " hydrants, ", kit_n, " pieces of street furniture")
 
 var signals := 0
 var lamp_mat: StandardMaterial3D
-var cloud_mat: StandardMaterial3D
 ## Street lamps: a soft glow by day, bright heads at night (main._daylight).
 func set_night(n: float) -> void:
 	if lamp_mat: lamp_mat.emission_energy_multiplier = lerpf(0.4, 6.0, n)
-	if cloud_mat: cloud_mat.albedo_color = Color(1, 1, 1, 0.82).lerp(Color(0.2, 0.23, 0.32, 0.7), n)  # unshaded: they glowed white at night
 var hydrants := 0
-func _mm(mesh: Mesh, xf: Array) -> void:
-	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.mesh = mesh; mm.instance_count = xf.size()
-	for i in xf.size(): mm.set_instance_transform(i, xf[i])
-	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; add_child(mi)
+## One mesh at many spots, split into chunks drawn within `see` metres. data: a Color per spot for the shader (INSTANCE_CUSTOM).
+func _mm(mesh: Mesh, xf: Array, see: float, data := []) -> void:
+	var cells := {}
+	for i in xf.size():
+		var o: Vector3 = xf[i].origin; var k := Vector2i(floori(o.x / CHUNK), floori(o.z / CHUNK))
+		if not cells.has(k): cells[k] = []
+		cells[k].append(i)
+	for k in cells:
+		var ids: Array = cells[k]; var mid := Vector3((k.x + 0.5) * CHUNK, 0, (k.y + 0.5) * CHUNK)
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = not data.is_empty(); mm.use_colors = mm.use_custom_data; mm.mesh = mesh; mm.instance_count = ids.size()
+		for n in ids.size():
+			var t: Transform3D = xf[ids[n]]; mm.set_instance_transform(n, Transform3D(t.basis, t.origin - mid))
+			if not data.is_empty(): mm.set_instance_custom_data(n, data[ids[n]]); mm.set_instance_color(n, Color.WHITE)  # unset, the browser multiplies by black
+		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = mid; mi.visibility_range_end = see + CHUNK * 0.5  # measured to the chunk's middle
+		if see < 300.0 or not data.is_empty(): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mi)
+
+var kit_n := 0
+enum {BENCH, BIN, RACK, METER, BOXES, PLANTER, CABINET, STOP}
+## Benches, bins, bike racks, meters, paper boxes, planters and cabinets along the kerb, between the trees and lamps:
+## thick on shopping streets, a few elsewhere. Stop signs at the mouths of side streets. All one mesh (kit.gdshader).
+func _kit_up(city: Node) -> void:
+	var xf := []; var data := []; var pts: PackedVector2Array = city.kerb_pts
+	for i in range(0, pts.size() - 1, 2):  # city.gd adds them in pairs, one each side of the road
+		var out := (pts[i] - pts[i + 1]).normalized()
+		for s in 2:
+			var p := pts[i + s]; var o := out if s == 0 else -out; var h := absi(hash(Vector2i(roundi(p.x * 2.0), roundi(p.y * 2.0))))
+			var busy: bool = city.paved(p)
+			if not busy and h % 9 != 0: continue
+			for n in (3 if busy else 1):
+				var kind: int = [BENCH, BIN, RACK, METER, BOXES, PLANTER, METER, CABINET][(h / 16 + n * 3) % 8] if busy else [BIN, CABINET, BENCH][(h / 16) % 3]
+				var at := p + o.orthogonal() * (-5.2 + n * 3.6 + (h / 128 % 10) * 0.12) - o * (0.62 if kind in [METER, RACK] else 0.35)
+				if city.blocked(at) or city.blocked(at + o): continue
+				xf.append(Transform3D(Basis(Vector3.UP, atan2(o.x, o.y)), Vector3(at.x, 0.06, at.y))); data.append(Color(kind, (h / 64 % 11) / 10.0, 0, 0))  # local +z faces the shops
+	for st in city.stops:
+		var p: Vector2 = st[0]; var u: Vector2 = st[1]
+		if city.blocked(p): continue
+		xf.append(Transform3D(Basis(Vector3.UP, atan2(u.x, u.y)), Vector3(p.x, 0.06, p.y))); data.append(Color(STOP, 0.5, 0, 0))  # faces the driver
+	kit_n = xf.size()
+	if kit_n > 0: _mm(_kit(), xf, 110.0, data)
+
+func _kit() -> ArrayMesh:
+	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var steel := Color("#3b4046"); var wood := Color("#6b5443"); var dark := Color("#24282c"); var green := Color("#2f4a40"); var pale := Color("#a9afb4")
+	# piece, middle, size, colour, takes the instance's shade
+	for b in [[BENCH, Vector3(0, 0.45, 0), Vector3(1.8, 0.06, 0.44), wood, 1.0], [BENCH, Vector3(0, 0.72, -0.22), Vector3(1.8, 0.34, 0.05), wood, 1.0],
+		[BENCH, Vector3(-0.72, 0.22, 0), Vector3(0.07, 0.44, 0.42), steel, 0.0], [BENCH, Vector3(0.72, 0.22, 0), Vector3(0.07, 0.44, 0.42), steel, 0.0],
+		[BIN, Vector3(0, 0.48, 0), Vector3(0.52, 0.96, 0.52), green, 1.0], [BIN, Vector3(0, 1.0, 0), Vector3(0.6, 0.09, 0.6), dark, 0.0], [BIN, Vector3(0, 0.78, 0.262), Vector3(0.34, 0.14, 0.02), Color("#0d0f11"), 0.0],
+		[METER, Vector3(0, 0.55, 0), Vector3(0.06, 1.1, 0.06), steel, 0.0], [METER, Vector3(0, 1.24, 0), Vector3(0.17, 0.3, 0.13), dark, 0.6], [METER, Vector3(0, 1.3, 0.068), Vector3(0.11, 0.09, 0.01), pale, 0.0],
+		[BOXES, Vector3(-0.5, 0.56, 0), Vector3(0.46, 0.94, 0.42), Color("#8a3236"), 0.7], [BOXES, Vector3(0.02, 0.56, 0), Vector3(0.46, 0.94, 0.42), Color("#2f4f78"), 0.7], [BOXES, Vector3(0.54, 0.56, 0), Vector3(0.46, 0.94, 0.42), Color("#3d6a5c"), 0.7],
+		[BOXES, Vector3(-0.5, 0.74, 0.215), Vector3(0.34, 0.4, 0.01), pale, 0.0], [BOXES, Vector3(0.02, 0.74, 0.215), Vector3(0.34, 0.4, 0.01), pale, 0.0], [BOXES, Vector3(0.54, 0.74, 0.215), Vector3(0.34, 0.4, 0.01), pale, 0.0],
+		[PLANTER, Vector3(0, 0.28, 0), Vector3(1.5, 0.56, 0.7), Color("#7d8489"), 1.0], [PLANTER, Vector3(0, 0.555, 0), Vector3(1.36, 0.03, 0.56), Color("#2d2721"), 0.0],
+		[CABINET, Vector3(0, 0.62, 0), Vector3(0.8, 1.24, 0.42), Color("#5d6b66"), 1.0], [CABINET, Vector3(0, 1.26, 0), Vector3(0.86, 0.05, 0.48), steel, 0.0], [CABINET, Vector3(0, 0.62, 0.212), Vector3(0.02, 1.1, 0.01), dark, 0.0],
+		[STOP, Vector3(0, 1.2, -0.03), Vector3(0.06, 2.4, 0.05), pale, 0.0]]:
+		var bm := BoxMesh.new(); bm.size = b[2]; _piece(st, bm, Transform3D(Basis(), b[1]), b[0], b[3], b[4])
+	for x in [-0.55, 0.0, 0.55]:  # a rack: three hoops
+		var hoop := TorusMesh.new(); hoop.inner_radius = 0.30; hoop.outer_radius = 0.35; hoop.rings = 10; hoop.ring_segments = 4
+		_piece(st, hoop, Transform3D(Basis(Vector3(0, 0, 1), PI / 2) * Basis.from_scale(Vector3(1.35, 1, 1)), Vector3(x, 0.38, 0)), RACK, pale, 0.4)
+	for q in [Vector3(-0.42, 0.78, 0), Vector3(0.05, 0.85, 0.04), Vector3(0.46, 0.76, -0.04)]:
+		var sm := SphereMesh.new(); sm.radius = 0.32; sm.height = 0.52; sm.radial_segments = 7; sm.rings = 4; _piece(st, sm, Transform3D(Basis(), q), PLANTER, Color("#3f5a35"), 1.0)
+	for f in [[0.40, 0.0, Color("#c9ced2")], [0.365, 0.012, Color("#9c2226")]]:  # the octagon, no lettering: white rim, red face
+		var oc := CylinderMesh.new(); oc.top_radius = f[0]; oc.bottom_radius = f[0]; oc.height = 0.02; oc.radial_segments = 8; oc.rings = 1
+		_piece(st, oc, Transform3D(Basis(Vector3(1, 0, 0), PI / 2) * Basis(Vector3.UP, PI / 8), Vector3(0, 2.25, f[1])), STOP, f[2], 0.0)
+	var m := ShaderMaterial.new(); m.shader = load("res://scripts/kit.gdshader"); st.set_material(m); return st.commit()
+
+func _piece(st: SurfaceTool, mesh: PrimitiveMesh, t: Transform3D, kind: int, col: Color, shade: float) -> void:
+	var a := mesh.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var c := col.srgb_to_linear()
+	for i in a[Mesh.ARRAY_INDEX]: st.set_color(c); st.set_uv(Vector2(kind, shade)); st.set_normal((t.basis.orthonormalized() * nn[i]).normalized()); st.add_vertex(t * v[i])
 
 func build(city: Node) -> void:
 	var cells := {}  # Vector2i -> {trees: [], lamps: []}
 	var i := 0
 	for p in city.kerb_pts:
 		i += 1
+		if Slice.due(): await Slice.rest()
 		if city.blocked(p): continue
 		var k := Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
 		if not cells.has(k): cells[k] = {"trees": [], "lamps": []}
 		var h := hash(Vector2i(roundi(p.x), roundi(p.y)))
 		if h % 5 == 0: cells[k].lamps.append(p)
 		elif h % 5 < 4: cells[k].trees.append(p)
-	var trunk := _trunk()
+	var trunk := _trunk(true)
 	var crown := _canopy(); far_crown = _canopy(true)
-	land = city; _wtrunk = trunk; _wcrown = crown; _conifer = _fir(); _wnoise.seed = 7; _wnoise.frequency = 0.08
+	land = city; _wtrunk = _trunk(false); _wcrown = crown; _conifer = _fir(); _wnoise.seed = 7; _wnoise.frequency = 0.08
 	var pole := CylinderMesh.new(); pole.top_radius = 0.06; pole.bottom_radius = 0.09; pole.height = 6.0; pole.radial_segments = 6; pole.rings = 1
 	pole.material = _mat(Color("#2b2e33"))
 	var head := BoxMesh.new(); head.size = Vector3(0.9, 0.12, 0.3)
 	var hm := _mat(Color("#fff1c9")); hm.emission_enabled = true; hm.emission = Color("#ffe6a0"); hm.emission_energy_multiplier = 1.2; head.material = hm; lamp_mat = hm
 	var n := 0
 	for k in cells:
+		if Slice.due(): await Slice.rest()
 		var c: Dictionary = cells[k]
 		_multi(trunk, c.trees, 1.3, true, k); _multi(crown, c.trees, 3.2, true, k, true)
 		_multi(pole, c.lamps, 3.0, false, k); _multi(head, c.lamps, 6.0, false, k)
@@ -133,7 +202,7 @@ func _canopy(low := false) -> ArrayMesh:
 	st.set_material(m); return st.commit()
 
 ## Trunk plus three limbs reaching up into the crown.
-func _trunk() -> ArrayMesh:
+func _trunk(pit: bool) -> ArrayMesh:
 	var st := SurfaceTool.new(); st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var parts := [[0.12, 0.17, 2.6, Basis(), Vector3.ZERO], [0.05, 0.09, 1.7, Basis(Vector3(0, 0, 1), 0.6), Vector3(-0.35, 1.3, 0)],
 		[0.05, 0.08, 1.5, Basis(Vector3(1, 0, 0), -0.55), Vector3(0, 1.2, 0.3)], [0.04, 0.08, 1.5, Basis(Vector3(0.7, 0, -0.7).normalized(), 0.65), Vector3(0.28, 1.15, 0.28)]]
@@ -141,8 +210,11 @@ func _trunk() -> ArrayMesh:
 		var cm := CylinderMesh.new(); cm.top_radius = p[0]; cm.bottom_radius = p[1]; cm.height = p[2]; cm.radial_segments = 6; cm.rings = 1
 		var a := cm.get_mesh_arrays(); var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]; var nn: PackedVector3Array = a[Mesh.ARRAY_NORMAL]; var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		var bs: Basis = p[3]; var off: Vector3 = p[4]
-		for i in idx: st.set_normal(bs * nn[i]); st.add_vertex(bs * v[i] + off)
-	st.set_material(_mat(Color("#584a40"))); return st.commit()
+		for i in idx: st.set_color(Color("#54483f")); st.set_normal(bs * nn[i]); st.add_vertex(bs * v[i] + off)
+	for ring in [] if not pit else [[0.66, -1.196, Color("#6a6f74")], [0.56, -1.192, Color("#2b2622")]]:  # the pit it grows from: a stone edge round dark soil, flat on the sidewalk
+		var r: float = ring[0]; var y: float = ring[1]
+		for q in [Vector3(-r, y, -r), Vector3(r, y, -r), Vector3(r, y, r), Vector3(-r, y, -r), Vector3(r, y, r), Vector3(-r, y, r)]: st.set_color(ring[2]); st.set_normal(Vector3.UP); st.add_vertex(q)
+	st.set_material(City.paint(Color.WHITE, 2.4)); return st.commit()
 
 func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := false) -> void:
 	if pts.is_empty(): return
@@ -332,7 +404,7 @@ func _wood_cell(k: Vector2i) -> Node3D:
 		var h := absi(hash(Vector3i(k.x, k.y, i)))
 		var p := Vector2((k.x + (h % 1000) / 1000.0) * WOOD, (k.y + ((h / 1000) % 1000) / 1000.0) * WOOD)
 		if i >= n and not land.in_woods(p): continue
-		if not land.open_land(p): continue
+		if not land.open_land(p) or land.paved(p): continue  # no firs between the shops
 		if h % 10 < 7: firs.append(p)
 		else: broad.append(p)
 	if firs.is_empty() and broad.is_empty(): return null
@@ -348,7 +420,7 @@ func _wood_mm(root: Node3D, mesh: Mesh, pts: Array, y: float, tint: bool) -> voi
 		var p: Vector2 = pts[i]; var h := absi(hash(Vector2i(roundi(p.x * 3.0), roundi(p.y * 3.0))))
 		var s := 0.75 + (h % 100) / 110.0
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3.ONE * s), Vector3(p.x, y * s, p.y) - root.position))
-		if tint: mm.set_instance_color(i, Color(0.2 + (h % 7) / 40.0, (h % 13) / 12.0, 0.0) if mesh == _wcrown else Color.from_hsv(0.29 + (h % 9) / 200.0, 0.55, 0.32 + (h % 11) / 60.0))
+		if tint: mm.set_instance_color(i, Color(0.2 + (h % 7) / 40.0, (h % 13) / 12.0, 0.0) if mesh == _wcrown else Color.from_hsv(0.29 + (h % 9) / 200.0, 0.48, 0.30 + (h % 11) / 70.0))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = WOOD_SEE; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)  # woods are scenery past the shadow range
 
 ## A Douglas fir: three stacked cones on a short trunk, about 13 m tall at scale 1. Colour comes per tree.
@@ -361,9 +433,8 @@ func _fir() -> ArrayMesh:
 		for i in idx: st.set_color(Color.WHITE); st.set_normal(nn[i]); st.add_vertex(v[i] + Vector3(0, t[2] + t[1] * 0.5, 0))
 	var tr := CylinderMesh.new(); tr.top_radius = 0.18; tr.bottom_radius = 0.3; tr.height = 2.4; tr.radial_segments = 6; tr.rings = 1
 	var a2 := tr.get_mesh_arrays(); var v2: PackedVector3Array = a2[Mesh.ARRAY_VERTEX]; var n2: PackedVector3Array = a2[Mesh.ARRAY_NORMAL]; var i2: PackedInt32Array = a2[Mesh.ARRAY_INDEX]
-	for i in i2: st.set_color(Color(0.55, 0.42, 0.33) * 1.6); st.set_normal(n2[i]); st.add_vertex(v2[i] + Vector3(0, 1.2, 0))
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95; m.metallic_specular = 0.15; _near_fade(m)
-	st.set_material(m); return st.commit()
+	for i in i2: st.set_color(Color(0.9, 0.7, 0.55)); st.set_normal(n2[i]); st.add_vertex(v2[i] + Vector3(0, 1.2, 0))
+	st.set_material(City.paint(Color.WHITE, 3.0)); return st.commit()
 
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
@@ -459,23 +530,12 @@ func _air(dt: float, c: Vector3) -> void:
 			n.rotation = Vector3(-0.12 if a.kind == "heli" else 0.0, atan2(-tang.x, -tang.y), 0.0 if a.kind == "heli" else 0.25)
 			if a.has("rotor"): (a.rotor as Node3D).rotation.y += dt * 28.0
 
-# --- sky life: drifting clouds and a flock of gulls wheeling over wherever you are ---------------
+# --- sky life: a flock of gulls wheeling over wherever you are ---------------
 
-var clouds: Node3D
 var gulls: Array = []        # [node, wing_l, wing_r, phase, radius, height, speed]
 var _sky_t := 0.0
 
-func _sky_life() -> void:
-	clouds = Node3D.new(); add_child(clouds)
-	var cm := StandardMaterial3D.new(); cm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; cm.albedo_color = Color(1, 1, 1, 0.82)
-	cm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; cm.disable_fog = true; cloud_mat = cm
-	for i in 22:
-		var c := Node3D.new(); clouds.add_child(c)
-		c.position = Vector3(float(hash(i * 3) % 3000) - 1500.0, 320.0 + float(hash(i * 7) % 140), float(hash(i * 11) % 3000) - 1500.0)
-		for j in 4:
-			var sm := SphereMesh.new(); var r := 40.0 + float(hash(i * 17 + j) % 50); sm.radius = r; sm.height = r * 0.7; sm.radial_segments = 10; sm.rings = 5; sm.material = cm
-			var mi := MeshInstance3D.new(); mi.mesh = sm; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			mi.position = Vector3(j * 45.0 - 70.0, float(hash(j * 5 + i) % 20), float(hash(j * 13 + i) % 50) - 25.0); c.add_child(mi)
+func _sky_life() -> void:  # (clouds are sky.gdshader's)
 	var gm := _mat(Color("#f2f4f6"))
 	for i in 14:
 		var g := Node3D.new(); add_child(g)
@@ -489,14 +549,6 @@ func _sky_life() -> void:
 
 func _fly(dt: float, c: Vector3) -> void:
 	_sky_t += dt
-	if clouds:
-		clouds.position.x = fmod(_sky_t * 3.0, 600.0)
-		for cl in clouds.get_children():  # keep the cloud field over the player
-			var rel: Vector3 = cl.global_position - c
-			if rel.x > 1500.0: cl.position.x -= 3000.0
-			elif rel.x < -1500.0: cl.position.x += 3000.0
-			if rel.z > 1500.0: cl.position.z -= 3000.0
-			elif rel.z < -1500.0: cl.position.z += 3000.0
 	_air(dt, c)
 	var centre := Vector3(c.x + 20.0, 0, c.z - 30.0)
 	for g in gulls:

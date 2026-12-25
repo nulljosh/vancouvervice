@@ -2,7 +2,24 @@
 
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
-## Unreleased
+## 6.0.0: Sarah
+New: the browser game starts on the streets round you in seconds, and the rest of the city builds behind you while you play.
+Fix: in the browser you can switch to anyone with Tab as soon as you're in the street. It used to wait for the whole city to finish building.
+Fix: on a very slow computer the rest of the city now finishes building in the browser. It could take more than 15 minutes.
+Fix: the browser game no longer lags while the rest of the city builds behind you, and it gives back a graphics step that a computer can't keep up with.
+Fix: the game goes easy on your computer when you're not playing. The desktop app draws 10 frames a second behind another window, and the landing page draws half as many until you click.
+New: Joshua looks like Joshua. Brown eyes, round tortoiseshell glasses, and real ginger hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.
+New: play as Sarah. Joshua's sister is the fourth hero on Tab, with her own face, long hair and a three-mission story: Guest Wi-Fi, Two-Factor and Exit Interview.
+New: the landing page is the game. It plays at the top of the page with no button to press first; downloads, the crew, the trailer and the missions are below it.
+New mission: The Favour. Joshua's sister Sarah is in the game. Pick her up by the Steam Clock and get her to a job interview on Burrard in five minutes. She won't get in with cops around, and two stars on the way loses her.
+Fix: Ben's cap. It had slid down over his eyes. It's a new cap now, deeper, with a half-moon opening and a curved strap, and it sits at his hairline. It's a normal size too, and his hair lies flat under it.
+Fix: the browser game no longer gives up on big screens. It draws at up to 2560x1440 however large the display is, starts light and adds detail once it runs smoothly. If the browser still stops the graphics, Try again comes back lighter and the message says what happened.
+Fix: the browser game fits a phone. The title and buttons stay on the screen either way up, and New game starts the game instead of loading the page again.
+Fix: the title screen's pictures fill their panels in the browser instead of leaving white gaps.
+New: streets that look like streets. Lane lines, stop bars and crosswalks where the real lanes are, rounded kerbs, gutters with drains, manholes, patched asphalt and slab sidewalks. Shopping streets are paved up to the shops, not edged with lawn.
+New: buildings have depth. Windows sit back in the wall, shops have their own painted front, a door and stock on the shelves, houses have lapped siding and a front door, flat roofs have a parapet and machinery, and glass towers mirror the sky and the block across the street.
+New: benches, bins, bike racks, parking meters, planters and paper boxes along the sidewalks. Traffic signals hang where big streets meet, and side streets get a stop sign instead of a signal at every alley.
+Fix: in the browser, streets in the sun no longer burn out to white and streets in the shade no longer turn black. The city is lit much closer to the way it is in the apps.
 Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: the first mission from the main game on the real-streets map (city.html). Downtown Vancouver: a beacon shows up a few blocks away. Get in a car and drive it there to deliver it for $250. It's done once per browser.
 Fix: less stutter on the street. Walkers and cars now arrive one at a time instead of several in the same frame, and the desktop and phone apps load their models before play starts.

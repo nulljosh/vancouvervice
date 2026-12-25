@@ -69,18 +69,24 @@ func _ready() -> void:
 	var theme: AudioStreamOggVorbis = load(DIR + "title_theme.ogg"); theme.loop = true
 	var rain: AudioStreamOggVorbis = load(DIR + "city_rain.ogg"); rain.loop = true
 	music = _player(theme, "Music", -4.0); bed = _player(rain, "SFX", -80.0)
-	for k in ["cruise", "mission", "chase_1", "chase_2", "chase_3"]:
-		var st: AudioStreamOggVorbis = load(DIR + "music_%s.ogg" % k); st.loop = true
-		score[k] = _player(st, "Music", -80.0); score[k].play()  # the chase stems start together so they stay locked
+	tune_in()
 	ui_player = _player(null, "SFX", -6.0); ui_player.max_polyphony = 4
 	radio = _player(null, "Music", -80.0)
-	if ResourceLoader.exists(DIR + "radio_tune.ogg"): tune_snd = load(DIR + "radio_tune.ogg")
 	station = int(main.settings.get("radio", 0))
 	gull = AudioStreamPlayer3D.new(); gull.bus = "SFX"; gull.unit_size = 25.0; gull.volume_db = -9.0; add_child(gull)
 	for k in 4: steps.append(load(DIR + "step_%d.ogg" % k))
 	for k in 2: gulls.append(load(DIR + "gull_%d.ogg" % k))
 	hover = load(DIR + "ui_hover.ogg"); click = load(DIR + "ui_click.ogg")
 	music.play()
+
+## The score and the radio's tuning noise. The browser build fetches the music after you're in the street and asks again (web.gd).
+func tune_in() -> void:
+	if score.is_empty() and ResourceLoader.exists(DIR + "music_cruise.ogg"):
+		for k in ["cruise", "mission", "chase_1", "chase_2", "chase_3"]:
+			var st: AudioStreamOggVorbis = load(DIR + "music_%s.ogg" % k); st.loop = true
+			score[k] = _player(st, "Music", -80.0); score[k].play()  # the chase stems start together so they stay locked
+	if ResourceLoader.exists(DIR + "radio_tune.ogg"): tune_snd = load(DIR + "radio_tune.ogg")
+	if _in_car: _tuned = -2; _tune()
 
 func _player(s: AudioStream, bus: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new(); p.stream = s; p.bus = bus; p.volume_db = db; add_child(p); return p
