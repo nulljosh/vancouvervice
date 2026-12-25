@@ -780,6 +780,9 @@ func _qa(dt: float) -> void:
 		check.call((lying or (byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20)) and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
 		var tb: Control = ui._tip_bar(64.0, true); var tl: Label = tb.get_meta("tip"); var kk: float = ui._k()
 		check.call(tl.get_theme_font_size("font_size") == (13 if touch != null and ui._size().x < 700.0 else int(17 * kk)) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
+	if touch and at.call(7.2):
+		var menu: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()); var room := Rect2(Vector2.ZERO, ui._size() - Vector2(0, 52.0 * ui._k()))
+		check.call(menu.size() >= 2 and menu.all(func(b): return room.encloses(b.get_global_rect())), "every title button fits on the phone")
 	if at.call(8.0):
 		shot.call("_3.png"); new_game(); player.qa_forward = true; set_meta("p0", player.global_position)
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
@@ -2692,7 +2695,7 @@ func _demo(dt: float) -> void:
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at.get(last.get("at", ""), A.here()); var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
-		if has_meta("intro_who"): check.call(w.get("intro_done", false) and ui._bars.size() == 2, "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
+		if has_meta("intro_who"): check.call(w.get("intro_done", false) and (ui._bars.size() == 2 or touch != null), "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
 		var instant := func(i: int) -> bool: return i < steps.size() and steps[i].type == "stars"  # a stars step passes the frame it starts: the bot may never see it
 		var seen_all: Array = get_meta("seen", []); var last0: int = seen_all.rfind(0)  # a failed try starts over at step 0: judge the winning try
 		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = seen_all.slice(maxi(last0, 0)).filter(func(i): return not instant.call(i))

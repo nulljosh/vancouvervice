@@ -46,7 +46,7 @@ jobs:
           shot() { timeout 280 xvfb-run -a -s "-screen 0 1000x1000x24" ../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution $2 --fixed-fps 20 -- --qa /tmp/phone_$1 --touch > phone_$1.log 2>&1 || true; }
           shot upright 393x760 & shot sideways 852x393 & wait
           for n in upright sideways; do grep -E "touch|FAIL|SCRIPT ERROR" phone_$n.log | head -12; done; ls /tmp/phone_*
-          for n in upright sideways; do grep -q "PASS every touch button is on the screen" phone_$n.log; done
+          for n in upright sideways; do grep -q "PASS every touch button is on the screen" phone_$n.log; grep -q "PASS every title button fits on the phone" phone_$n.log; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: phone-shots, path: /tmp/phone_*.png, retention-days: 7 }
