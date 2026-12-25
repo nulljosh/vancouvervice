@@ -805,16 +805,19 @@ const others = new Map(), NAME = ["Joshua", "Ben", "Alexandre", "Stranger"][Math
 function tag(text) { const c = document.createElement("canvas"); c.width = 256; c.height = 64; const x = c.getContext("2d"); x.fillStyle = "#000a"; x.fillRect(0, 8, 256, 48); x.fillStyle = "#fff"; x.font = "bold 30px Helvetica"; x.textAlign = "center"; x.fillText(text, 128, 42); const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false })); sp.scale.set(2, .5, 1); sp.position.y = 2.3; return sp; }
 function ghost(n) { const g = new THREE.Group(); const src = hero.children[0]; if (src) g.add(src.clone(true)); else { const b = new THREE.Mesh(new THREE.CapsuleGeometry(.3, 1.1, 8, 16), new THREE.MeshStandardMaterial({ color: 0x2a6fdb })); b.position.y = .9; g.add(b); } g.add(tag(n)); scene.add(g); return g; }
 let ws = null, online = 0;
+// positions travel in downtown's metres whatever town you're in (as in godot/scripts/net.gd), so nobody in Langley shows up on Granville
+const NET = [49.2833, -123.1187, Math.cos(49.2833 * Math.PI / 180) * 111320, 110540];
+const toNet = (x, z) => { const [lat, lon] = toLL(x, z); return [(lon - NET[1]) * NET[2], -(lat - NET[0]) * NET[3]]; }, fromNet = (x, z) => fromLL(NET[0] - z / NET[3], NET[1] + x / NET[2]);
 function connect() {
   try { ws = new WebSocket((location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/ws"); } catch { return; }
   ws.onmessage = e => { let m; try { m = JSON.parse(e.data); } catch { return; }
     if (m.t === "hello") online = m.players;
-    if (m.t === "p") { let o = others.get(m.id); if (!o) { o = { g: ghost(m.n || "Player"), x: m.x, z: m.z, a: m.a }; others.set(m.id, o); } Object.assign(o, { tx: m.x, tz: m.z, ta: m.a, seen: performance.now() }); }
+    if (m.t === "p") { [m.x, m.z] = fromNet(m.x, m.z); let o = others.get(m.id); if (!o) { o = { g: ghost(m.n || "Player"), x: m.x, z: m.z, a: m.a }; others.set(m.id, o); } Object.assign(o, { tx: m.x, tz: m.z, ta: m.a, seen: performance.now() }); }
     if (m.t === "bye") { const o = others.get(m.id); if (o) { scene.remove(o.g); others.delete(m.id); } } };
   ws.onclose = () => setTimeout(connect, 3000);
 }
 if (location.host) connect();
-setInterval(() => { if (ws?.readyState === 1) ws.send(JSON.stringify({ x: +S.p.x.toFixed(1), z: +S.p.y.toFixed(1), a: +S.a.toFixed(2), d: S.driving, n: NAME })); }, 100);
+setInterval(() => { if (ws?.readyState !== 1) return; const [x, z] = toNet(S.p.x, S.p.y); ws.send(JSON.stringify({ x: +x.toFixed(1), z: +z.toFixed(1), a: +S.a.toFixed(2), d: S.driving, n: NAME })); }, 100);
 function netTick() { const now = performance.now(); for (const [id, o] of others) { if (now - o.seen > 10000) { scene.remove(o.g); others.delete(id); continue; } o.x += ((o.tx ?? o.x) - o.x) * .2; o.z += ((o.tz ?? o.z) - o.z) * .2; o.a = o.ta ?? o.a; o.g.position.set(o.x, inRoom ? -100 : 0, o.z); o.g.rotation.y = -o.a; } }
 const cops = []; let copModel = null;
 gl.load(MODELS + "ferrari.glb", g => { copModel = g.scene; });

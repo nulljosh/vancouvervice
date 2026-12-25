@@ -291,6 +291,8 @@ func _draw() -> void:
 			if full or p.at.distance_to(here) < 600.0: _icon(_to_screen(p.at, here), Color(str(main.shops.LOOK[p.kind][3])), {"barber": "B", "cafe": "F", "pawn": "P"}[p.kind])
 		for st in main.shops.stores:
 			if full or st.at.distance_to(here) < 600.0: _icon(_to_screen(st.at, here), (Color("#ffd23f") if st.get("gas", false) else Color("#5fd35a")) if st.cool <= A.clock else Color("#6b7075"), "$")
+	for o in main.net.others.values():  # other players, teal
+		if full or o.to.distance_to(here) < 600.0: _dot(_to_screen(o.to, here), Color("#3fd9d0"), 5.0)
 	for c in A.cops:
 		var on := fmod(_blink, 0.5) < 0.25
 		_dot(_to_screen(Vector2(c.node.global_position.x, c.node.global_position.z), here), Color("#ff3b30") if on else Color("#2a6bff"), 5.0)
@@ -330,7 +332,7 @@ func _mission_card() -> void:
 	lines.append(["", 8, Color.WHITE, ui.body])
 	lines.append([A.story_line(), 13, Color(1, 1, 1, 0.6), ui.body])
 	lines.append(["", 8, Color.WHITE, ui.body])
-	for k in [["#ffd23f", "Job marker"], ["#ff4fd8", "Your route"], ["#ff3b30", "Targets and cops"], ["#ffffff", "You"]]:
+	for k in [["#ffd23f", "Job marker"], ["#ff4fd8", "Your route"], ["#ff3b30", "Targets and cops"], ["#ffffff", "You"]] + ([["#3fd9d0", "Other players"]] if main.settings.online else []):
 		lines.append(["●  " + k[1], 14, Color(k[0]), ui.body])
 	var h := 24.0
 	for l in lines: h += _wrap_h(l[3], l[0], l[1], w - 36.0) + 6.0

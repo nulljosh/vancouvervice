@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: play online. Turn on Settings > Game > Play online and you see the other players in the city, walking or driving with their names overhead, and as teal dots on the map. They see you too. It shares the city with the browser's real-streets map. It is off until you turn it on.
+Fix: on the browser's real-streets map, a player in another town no longer shows up on your street.
 New: aim from the car. Hold right-click or fire while you drive and the crosshair and your round count come up, and the camera stays where you point it instead of swinging back behind the car.
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
 Fix: when the game can't write a file (a full disk or blocked browser storage), changing towns or heroes still works, and the save buttons say the game was not saved.
