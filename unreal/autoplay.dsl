@@ -30,13 +30,24 @@
 (event EventTick (DeltaSeconds)
   (if (Variables|Default|GetAutoplayActive)
     (bind missions (Actor|GetActorOfClass :ActorClass "/Game/VancouverVice/BP_Missions.BP_Missions_C"))
-    (bind idx (Class|BP_Missions|GetIndex :self missions))
+    ; The app opens on the title screen and missions only count once Started is true, so start a new game the way
+    ; missions_graph.dsl does for an empty slot. Its own slot name keeps the pass from saving over Slot1 to Slot3.
+    (if (not (Class|BPMissions|GetStarted :self missions))
+      (Class|BPMissions|SetSlotName :self missions :SlotName "Autoplay")
+      (Class|BPMissions|SetIndex :self missions :Index 0)
+      (Class|BPMissions|SetTut :self missions :Tut 0)
+      (Class|BPMissions|SetTutPos :self missions :TutPos (Transformation|GetActorLocation :self self))
+      (Class|BPMissions|SetTutT :self missions :TutT 0.0)
+      (Class|BPMissions|SetStarted :self missions :Started true)
+      (Class|BPMissions|SetMenu :self missions :Menu false)
+      (Input|EnableInput :self self :PlayerController (Game|GetPlayerController 0)))
+    (bind idx (Class|BPMissions|GetIndex :self missions))
     (bind elapsed (- (Utilities|Time|GetGameTimeInSeconds) (Variables|Default|GetAutoplayStart)))
     (if (or (>= idx 1) (> elapsed 60.0))
       (bind passed (>= idx 1))
       (Custom|AutoplayFinish passed elapsed)
       (else
-        (bind targets (Class|BP_Missions|GetTargets :self missions))
+        (bind targets (Class|BPMissions|GetTargets :self missions))
         (bind target (Utilities|Array|Get(acopy) targets 0))
         (bind loc (Transformation|GetActorLocation :self self))
         (bind delta (Math|Vector|Subtract target loc))
@@ -53,12 +64,7 @@
   ; unreal/qa_app.sh finds the AUTOPLAY line there and writes Saved/Autoplay/result.txt from it.
   ; Print String reaches the log in Development builds (what package.sh makes), not in Shipping.
   (Development|PrintString (Utilities|String|Append "AUTOPLAY " line) :Duration 0.0)
-  ; UNCERTAIN: HighResShot is normally driven as a console command ("HighResShot 1920x1080"),
-  ; which doctor.sh's heal() already does from Python via execute_console_command. The Blueprint
-  ; equivalent is ExecuteConsoleCommand (UKismetSystemLibrary, category commonly just "Utilities"
-  ; or "Development|Editor" depending on UE version); confirm before applying.
-  (Development|Debug|ExecuteConsoleCommand :self self :Command "HighResShot 1920x1080" :SpecificPlayer (Game|GetPlayerController 0))
+  ; ExecuteConsoleCommand and QuitGame are written as in missions_graph.dsl.
+  (Development|ExecuteConsoleCommand :Command "HighResShot 1920x1080")
   (Utilities|FlowControl|Delay :Duration 1.0)  ; let the screenshot finish writing before quitting
-  ; QuitGame is a real, well-known UKismetSystemLibrary node (category "Game"), matching the
-  ; Game|GetPlayerPawn style already used in missions.dsl and qa_walk.py.
-  (Game|QuitGame :SpecificPlayerController (Game|GetPlayerController 0) :QuitPreference "Quit" :bIgnorePlatformRestrictions false))
+  (Game|QuitGame :SpecificPlayer (Game|GetPlayerController 0)))
