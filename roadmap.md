@@ -148,7 +148,6 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] (Note) "Game glitches and keeps falling through floor."
 - [ ] (Note) Wheels don't turn. They need a turning animation.
 - [ ] (Note) Ben's hat is still wrong: it sits over his eyes.
-- [x] (Note) You can drive on water. You shouldn't be able to. The shore stops your car now (`city.open_water`, checked by `_qa_shore`).
 - [ ] (Note) Flying through the windshield happens too easily. Only above about 50 mph.
 - [ ] (Note) M opens the map and it still doesn't show the Lower Mainland. The whole Lower Mainland should be mapped and drivable, out to Brookswood and beyond.
 - [ ] (Note) A little more traffic on the road.
