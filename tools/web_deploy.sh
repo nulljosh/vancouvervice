@@ -14,4 +14,8 @@ sed -i '' "s/\"executable\":\"index\"/\"executable\":\"index\",\"mainPack\":\"in
 grep -o '"mainPack":"[^"]*"' "$OUT/index.html"
 rm -rf "${TMP:?}"; ls -la "$OUT"
 npx -y wrangler deploy
+# Play has to work on the live site, not just upload: the page, the engine and the data must all be there.
+for f in "" index.js index.wasm "index.pck?v=$V"; do
+  c=$(curl -s -m 60 -r 0-99 -o /dev/null -w '%{http_code}' "https://vancouvervice.jaybulb.com/native/$f")
+  case "$c" in 200|206) echo "live /native/$f $c";; *) echo "BROKEN: /native/$f answers $c"; exit 1;; esac; done
 gh workflow run webproof.yml && echo "web proof started"

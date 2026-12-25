@@ -52,15 +52,14 @@ p.lead{font-size:20px;color:var(--dim);max-width:680px;margin:0 0 32px}
 .card img{width:100%;height:100%;object-fit:cover;display:block}
 .card .tag{position:absolute;left:24px;bottom:20px;font-size:clamp(40px,5vw,72px);text-shadow:0 4px 24px rgba(0,0,0,.6)}
 .card .tag small{display:block;font:700 14px/1.4 var(--vv-text);letter-spacing:.12em;margin-bottom:6px;color:var(--vv-paper)}
-.feats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
-.feats div{border-top:2px solid var(--red);padding-top:16px}.feats h3{margin:0 0 6px;font-size:18px}.feats p{margin:0;color:var(--dim);font-size:16px}
+.feats{display:grid;grid-template-columns:repeat(3,1fr);gap:48px}
+.feats h3{line-height:.98;margin:0 0 12px;font-size:clamp(34px,4vw,56px);color:var(--ink)}.feats p{margin:0;color:var(--dim);font-size:18px;max-width:34ch}
 .final{text-align:center;padding-bottom:24px}.final h2{transform-origin:center bottom;font-size:clamp(64px,12vw,180px)}
 
 .reveal{opacity:0;translate:0 40px;transition:opacity .8s,translate .8s}.reveal.in{opacity:1;translate:0 0}
-@media (max-width:820px){.feats{grid-template-columns:1fr 1fr}.member,.member.flip{grid-template-columns:1fr}.member img,.member.flip img{grid-column:1;grid-row:1;height:62vh}.member .bio,.member.flip .bio{grid-column:1;grid-row:2;padding:32px 24px 56px}.member .name{top:31vh}nav .links a:not(.play){display:none}.hero .copy{padding-bottom:48px}.btn{width:100%;margin-right:0}section{padding-top:88px}.scroll-cue{display:none}}
+@media (max-width:820px){.feats{grid-template-columns:1fr;gap:32px}.member,.member.flip{grid-template-columns:1fr}.member img,.member.flip img{grid-column:1;grid-row:1;height:62vh}.member .bio,.member.flip .bio{grid-column:1;grid-row:2;padding:32px 24px 56px}.member .name{top:31vh}nav .links a:not(.play){display:none}.hero .copy{padding-bottom:48px}.btn{width:100%;margin-right:0}section{padding-top:88px}.scroll-cue{display:none}}
 @media (prefers-reduced-motion:reduce){.hero{height:auto}.hero .stage{position:relative}.reveal{opacity:1;translate:none;transition:none}html{scroll-behavior:auto}}
 @media (prefers-reduced-transparency:reduce){nav{background:#0c0d10;backdrop-filter:none;-webkit-backdrop-filter:none}}
-.lp-rule{display:flex;justify-content:space-between;padding:10px 24px 0;font-size:11px;letter-spacing:.22em;text-transform:uppercase;font-weight:600;color:var(--dim);position:relative;z-index:10}
 nav{top:28px}
 .eyebrow{font-weight:800;text-transform:uppercase;letter-spacing:.22em;font-size:14px;color:var(--dim);margin:0 0 10px}
 .lp-cap{color:var(--dim);font-size:14px;margin:12px 0 0;text-align:center}
@@ -74,23 +73,24 @@ nav{top:28px}
 .faq{max-width:820px}.faq details{border-top:1px solid var(--line);padding:18px 0}.faq details:last-child{border-bottom:1px solid var(--line)}
 .faq summary{cursor:pointer;font-weight:700;font-size:19px;list-style:none;display:flex;justify-content:space-between;gap:16px}.faq summary::-webkit-details-marker{display:none}
 .faq summary::after{content:"+";color:var(--red)}.faq details[open] summary::after{content:"\2212"}.faq details p{margin:12px 0 0;color:var(--dim)}
-.foot{max-width:none;margin:140px 0 0;padding:64px 24px 24px;border-top:1px solid var(--line);overflow:hidden;color:var(--ink);font-size:15px}
-.foot-top{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;justify-content:space-between;gap:40px}
-.foot-brand{display:grid;gap:8px;align-content:start}.foot-brand img{border-radius:10px}.foot-brand b{font-size:44px;transform:var(--vv-slant)}.foot-brand b span{color:var(--red)}.foot-brand p{color:var(--dim);margin:0}
-.foot-cols{display:flex;flex-wrap:wrap;gap:48px}.foot-cols div{display:grid;gap:8px;align-content:start}.foot-cols .label{font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--red);margin:0 0 4px}
-.foot-cols a{text-decoration:none;color:var(--dim)}.foot-cols a:hover{color:var(--ink)}
-.word-band{color:var(--red);position:relative;width:100vw;margin:48px 0 0 calc(50% - 50vw);height:clamp(120px,16vw,220px)}.word-canvas{position:absolute;inset:0;width:100%;height:100%;display:none}.word-band.live .word-canvas{display:block}
+/* footer: the last word, a few links, then the city with a chase running through it (footer-band.js) */
+.foot{margin:140px 0 0;padding:120px 0 0;border-top:1px solid var(--line);overflow:hidden;font-size:15px}
+.foot-in{max-width:1200px;margin:0 auto;padding:0 24px}
+.foot h2{font-size:clamp(72px,15vw,220px);line-height:.98;margin:0 0 32px;transform:var(--vv-slant);transform-origin:left bottom}.foot h2 b{color:var(--red);font-weight:400}
+.foot .closing{font-size:20px;color:var(--dim);max-width:46ch;margin:0 0 72px}
+.foot-dir{display:grid;grid-template-columns:repeat(3,1fr);gap:32px 24px;padding-bottom:56px}
+.foot-dir h3{margin:0 0 8px;font-size:15px;font-weight:700}.foot-dir a{display:block;width:max-content;max-width:100%;padding:10px 0;color:var(--dim);text-decoration:none;font-size:17px}.foot-dir a:hover{color:var(--ink)}
+.legal{border-top:1px solid var(--line);padding-top:24px;margin:0;color:var(--dim);font-size:13px}
+.foot-city{height:clamp(320px,40vw,620px);margin-top:40px}.foot-city canvas{display:block;width:100%;height:100%;image-rendering:pixelated}
 .play-frame .btn{width:auto;margin:0 0 8px}.play-frame .cap{padding:0 16px;text-align:center}
-@media(max-width:820px){h2{line-height:.92}.foot{margin-top:88px}.faq{padding-bottom:0}}
+@media(max-width:820px){h2{line-height:.92}.foot{margin-top:88px;padding-top:72px}.foot-dir{grid-template-columns:1fr 1fr}.foot .closing{margin-bottom:48px}.faq{padding-bottom:0}}
 /* story posters: our own renders from docs/img, copied to img/story by the build step in wrangler.toml */
 .posters{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
 .posters figure{margin:0;background:var(--card);border-radius:16px;overflow:hidden}.posters img{display:block;width:100%;aspect-ratio:4/5;object-fit:cover}
 .posters figcaption{padding:24px;color:var(--dim);font-size:16px}.posters small{display:block;font-weight:800;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
 .posters h3{font-size:clamp(34px,5vw,68px);margin:12px 0 16px;color:var(--ink)}
 @media(max-width:820px){.posters{grid-template-columns:1fr 1fr}.posters figcaption{padding:16px}.posters h3{line-height:.92}}
-.legal{max-width:1200px;margin:16px auto 0;color:var(--dim);font-size:13px;text-align:center}.legal a{color:inherit}
 </style></head><body>
-<div class="lp-rule" aria-hidden="true"><span>Vancouver Vice</span><span><a href="https://github.com/nulljosh/vancouvervice">GitHub</a></span></div>
 <nav><a class="mark" href="#">VANCOUVER <b>VICE</b></a><div class="links"><a href="#trailer">Trailer</a><a href="#story">Story</a><a href="#try">Play</a><a href="#crew">The crew</a><a href="#city">The map</a><a class="play" href="#download">Download</a></div></nav>
 <header class="hero"><div class="stage">
   <img class="shot" src="img/key-art.png" alt="Vancouver Vice key art: Harbour Centre at sunset, a Burrard Bridge cop chase, a seagull hot dog heist at English Bay, the Gastown steam clock, SkyTrain surfing">
@@ -146,19 +146,9 @@ nav{top:28px}
 </section>
 <section>
   <div class="feats reveal">
-    <div><h3>Wanted stars</h3><p>Every crime adds heat. At four stars come roadblocks, and the cops shoot back.</p></div>
-    <div><h3>Real traffic</h3><p>Cars keep their lane, queue up, honk when you block them and give up their keys if you ask nicely.</p></div>
-    <div><h3>Every tower named</h3><p>Bentall, the Wall Centre, Royal Centre. Look through the windows, someone's home.</p></div>
-    <div><h3>Three heroes</h3><p>Joshua, Dad and Ben. Tab and the camera flies across the region to whoever's next.</p></div>
-    <div><h3>Guns on the street</h3><p>SMGs, shotguns, rifles, a sniper and a launcher, lying on sidewalks across the map. 1 to 6 to pick.</p></div>
-    <div><h3>Eat to heal</h3><p>Hot dogs, poutine and Nanaimo bars on green rings. They come back after a while.</p></div>
-    <div><h3>Crash it</h3><p>Cars crumple where you hit them, then smoke, burn and blow up.</p></div>
-    <div><h3>Sprint, then breathe</h3><p>Stamina runs down when you sprint and comes back when you walk.</p></div>
-    <div><h3>A whole story</h3><p>Fifteen missions across three heroes, from the Genius Bar to a rainy getaway out of Coal Harbour, where Dad drives and you ride shotgun. Mom calls during every one.</p></div>
-    <div><h3>SkyTrain and boats</h3><p>Race the Expo Line to Main Street, or take a charter boat down False Creek under the Cambie Bridge.</p></div>
-    <div><h3>An original score</h3><p>Cruising music in the car that turns into a chase as the stars go up.</p></div>
-    <div><h3>Runs on an old iMac</h3><p>Built for an 8 GB Mac from 2017, with a render scale for big screens.</p></div>
-    <div><h3>Every platform</h3><p>Mac, Windows and Linux, plus the browser version on phones. One free download.</p></div>
+    <div><h3 class="disp">Five stars</h3><p>Every crime adds heat. At four the roadblocks go up and the cops shoot back.</p></div>
+    <div><h3 class="disp">Race the SkyTrain</h3><p>Beat the Expo Line to Main Street, or take a boat down False Creek.</p></div>
+    <div><h3 class="disp">Wreck it</h3><p>Cars crumple where you hit them, then smoke, burn and blow up.</p></div>
   </div>
 </section>
 <section id="download" class="final reveal">
@@ -176,17 +166,17 @@ nav{top:28px}
   <details><summary>Who made it?</summary><p>Joshua Trommel in Vancouver, with Claude. The source is on GitHub.</p></details>
 </section>
 <footer class="foot">
-  <div class="foot-top">
-    <div class="foot-brand"><img src="icon.png" alt="" width="40" height="40"><b class="disp">Vancouver <span>Vice</span></b><p>Welcome to Vancouver. Don't get caught.</p></div>
-    <div class="foot-cols" role="navigation" aria-label="Footer">
-      <div><p class="label">Play</p><a href="#download">Download</a><a href="/native/">Play in your browser</a><a href="#trailer">Trailer</a><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a></div>
-      <div><p class="label">Game</p><a href="#crew">The crew</a><a href="#city">The map</a><a href="#faq">FAQ</a><a href="city.html?area=brookswood">Real streets</a></div>
-      <div><p class="label">Source</p><a href="https://github.com/nulljosh/vancouvervice">GitHub</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/CHANGELOG.md">Changelog</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/roadmap.md">Roadmap</a></div>
-      <div><p class="label">More</p><a href="mailto:info@jaybulb.com?subject=Vancouver%20Vice">Feedback</a><a href="https://jaybulb.com">More apps</a><a href="privacy.html">Privacy</a><a href="#top">Back to top</a></div>
+  <div class="foot-in">
+    <h2 class="disp">Dinner's<br>at <b>six.</b></h2>
+    <p class="closing">All of you. Wipe your feet. Mom doesn't care how many stars you have.</p>
+    <div class="foot-dir" role="navigation" aria-label="Footer">
+      <div><h3>Play</h3><a href="#download">Download</a><a href="/native/">Play in your browser</a><a href="city.html?area=brookswood">Walk the real streets</a></div>
+      <div><h3>The game</h3><a href="https://github.com/nulljosh/vancouvervice/releases">What's new</a><a href="https://github.com/nulljosh/vancouvervice/blob/main/roadmap.md">Roadmap</a><a href="https://github.com/nulljosh/vancouvervice">Source</a></div>
+      <div><h3>Say hi</h3><a href="mailto:info@jaybulb.com?subject=Vancouver%20Vice">Feedback</a><a href="https://jaybulb.com">More from Joshua</a><a href="privacy.html">Privacy</a></div>
     </div>
+    <p class="legal">&copy; 2026 Joshua Trommel &middot; Apache 2.0 &middot; Map data &copy; OpenStreetMap contributors &middot; Type: Anton, SIL Open Font License &middot; Made in Vancouver, BC</p>
   </div>
-  <div class="word-band" aria-hidden="true"><canvas class="word-canvas"></canvas></div>
-  <p class="legal">&copy; 2026 Joshua Trommel &middot; Apache 2.0 &middot; Map data &copy; OpenStreetMap contributors &middot; Display type: Anton, SIL Open Font License &middot; <a href="privacy.html">Privacy</a></p>
+  <div class="foot-city" aria-hidden="true"><canvas></canvas></div>
 </footer>
 <script>
 // one button, the right engine: computers download the native build for their OS, phones play in the browser
@@ -200,7 +190,12 @@ if (!matchMedia("(prefers-reduced-motion: reduce)").matches) addEventListener("s
 const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && (e.target.classList.add("in"), io.unobserve(e.target))), { threshold: .15 });
 document.querySelectorAll(".reveal").forEach(el => io.observe(el));
 // the browser game loads only when asked: it's a big download
-document.getElementById("playGo").onclick = () => { const f = document.createElement("iframe"); f.src = "/native/"; f.allow = "fullscreen; gamepad; autoplay"; f.title = "Vancouver Vice in the browser"; document.getElementById("playFrame").replaceChildren(f); f.focus(); };
+document.getElementById("playGo").onclick = async e => {
+  const b = e.currentTarget, box = document.getElementById("playFrame"); b.disabled = true; b.textContent = "Loading...";
+  const ok = await fetch("/native/", { method: "HEAD" }).then(r => r.ok, () => false);
+  if (!ok) { b.disabled = false; b.textContent = "Try again"; box.querySelector(".cap").textContent = "The browser version didn't load. Try again in a minute, or download the game below."; return; }
+  const f = document.createElement("iframe"); f.src = "/native/"; f.allow = "fullscreen; gamepad; autoplay"; f.title = "Vancouver Vice in the browser"; box.replaceChildren(f); f.focus();
+};
 </script>
-<script src="footer-band.js?v=1" defer></script>
+<script src="footer-band.js?v=2" defer></script>
 </body></html>
