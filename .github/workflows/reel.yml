@@ -33,7 +33,7 @@ jobs:
               - { name: 12-launch-party, args: "--demo --as Joshua --mission launch_party --hour 22.5" }  # club night
               - { name: 13-sliding-doors, args: "--demo --as Ben --mission sliding_doors --hour 15", timeout: 130 }
               - { name: 14-seagull-season, args: "--demo --as Brian --mission seagull_season --hour 12.5" }
-              - { name: 15-rainy-day, args: "--demo --as Brian --mission rainy_day --hour 17", timeout: 130 }  # the finale, in the rain
+              - { name: 15-rainy-day, args: "--demo --as Brian --mission rainy_day --hour 17", fps: 20, timeout: 130 }  # the finale, in the rain
               - { name: 16-demo-day, args: "--demo --as Joshua --mission demo_day --hour 10" }
               - { name: 17-spring-tension, args: "--demo --as Brian --mission spring_tension --hour 9" }
               - { name: 18-smart-garage, args: "--demo --as Ben --mission smart_garage --hour 14" }
@@ -48,7 +48,7 @@ jobs:
               - { name: 30-two-factor, args: "--demo --as Sarah --mission two_factor --hour 16.5" }
               - { name: 31-exit-interview, args: "--demo --as Sarah --mission exit_interview --hour 9.5" }
               - { name: 32-portrait-sarah, args: "--demo --as Sarah --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
-              - { name: 33-brookswood-streets, args: "--area brookswood --demo --as Brian --drive-to brookswood --hour 16", engine: "--quit-after 2400" }  # round Dad's streets at full speed
+              - { name: 33-brookswood-streets, args: "--area brookswood --demo --as Brian --drive-to langley --hour 16", engine: "--quit-after 3600" }  # round Dad's streets at full speed
               - { name: flyover, args: "--demo --flyover" }  # from here to the drive: the trailer's takes, no HUD, moving cameras (tools/make_trailer.py)
               - { name: Joshua, args: "--demo --as Joshua --nohud --cine" }
               - { name: Brian, args: "--demo --as Brian --nohud --cine --hour 17" }
@@ -58,7 +58,7 @@ jobs:
               - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 19" }
               - { name: Expo, args: "--demo --as Joshua --mission expo_line --nohud --cine --hour 16" }
               - { name: Boat, args: "--demo --as Joshua --mission false_creek --nohud --cine --hour 15" }
-              - { name: Finale, args: "--demo --as Brian --mission rainy_day --nohud --cine --hour 17" }
+              - { name: Brookswood, args: "--area brookswood --demo --as Brian --drive-to langley --nohud --cine --hour 16", engine: "--quit-after 2700" }
               - { name: 22-drive-to-brookswood, args: "--demo --as Joshua --drive-to brookswood --hour 15", fps: 10, speed: 8, timeout: 240 }  # coast to the valley: downtown, Highway 1, every handoff, into Brookswood; filmed at 10 fps, played 8x
               - { name: 27-look-now, args: "--demo --as Ben --hour 17.5", engine: "--quit-after 1500" }  # the same 50 s in the renderer we ship...
               - { name: 28-look-full, args: "--demo --as Ben --hour 17.5", engine: "--rendering-method forward_plus --quit-after 1500" }  # ...and in Godot's full one

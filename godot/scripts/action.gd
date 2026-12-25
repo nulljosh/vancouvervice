@@ -1309,7 +1309,7 @@ const MISSIONS := {
 			{"type": "chase", "at": "office", "text": "The boss is running with the server. Wreck the car", "say": ["HE'S RUNNING", "He put the whole server on the passenger seat. He buckled it in."]},
 			{"type": "kill", "at": "drop", "n": 1, "text": "He's out and shooting. Drop him", "say": ["HE'S OUT", "\"You're not eligible for rehire!\""]},
 			{"type": "pickup", "at": "drop", "color": "#9aa3ad", "text": "Grab the server"},
-			{"type": "stars", "n": 2, "text": "Lose the cops"},
+			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SARAH", "\"Please forward my last cheque.\""]},
 			{"type": "lose_stars", "at": "drop", "text": "Lose the cops"},
 		],
 	},

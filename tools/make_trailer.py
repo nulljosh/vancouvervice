@@ -3,7 +3,7 @@
 
   python3 tools/make_trailer.py <footage dir> [out.mp4] [anton.ttf]
 
-The footage dir holds <name>.mp4 (or .avi) and <name>.log for the takes in .github/workflows/trailer.yml. The logs carry
+The footage dir holds <name>.mp4 (or .avi) and <name>.log for the takes in .github/workflows/reel.yml (flyover to Brookswood in its clip list). The logs carry
 "MARK <event> <frame>" lines, so each shot is placed on an event, not by hand. The font is the landing page's own Anton
 (site/fonts/anton.woff2 unpacked to a .ttf). The score is godot/assets/audio/music_*.ogg with the game sound under it.
 """
@@ -30,18 +30,21 @@ ACT1 = [(None, "", 0, 0, 2, "", [(0, "This is", "small", .5, .5)]),
 ACT2 = [("Joshua", "start_Joshua", 0, 1.5, 3, "inset", [(0, "JOSHUA", "big", .5, .87)]),
         ("Ben", "start_Ben", 0, 1.0, 3, "inset", [(0, "BEN", "big", .5, .87)]),
         ("Brian", "step_kill", 0, 0.5, 3, "inset", [(0, "DAD", "big", .5, .87)]),
+        ("Sarah", "start_Sarah", 0, 1.0, 3, "inset", [(0, "SARAH", "big", .5, .87)]),
         (None, "", 0, 0, 1, "", [(0, "You can", "small", .5, .5)]),
         ("Joshua", "step_drive_to", 0, 25.0, 2, "full", [(0, "DRIVE", "big", .5, .5)]),
         ("Joshua", "step_kill", 0, 1.0, 2, "full", [(0, "FIGHT", "big", .5, .5)]),
         ("Expo", "step_foot_chase", 0, 0.5, 2, "full", [(0, "RUN", "big", .5, .5)]),
         ("crash", "crash", 0, -0.8, 2, "full", [(0, "CRASH", "red", .5, .5)]),
         ("Expo", "train", 0, 3.0, 4, "full", [(0, "race", "small", .3, .36), (1, "THE SKYTRAIN", "big", .5, .5)]),
-        ("Boat", "step_drive_to", 1, 6.0, 4, "full", [(0, "or take", "small", .37, .36), (1, "THE BOAT", "big", .5, .5)])]
+        ("Boat", "step_drive_to", 1, 6.0, 4, "full", [(0, "or take", "small", .37, .36), (1, "THE BOAT", "big", .5, .5)]),
+        ("Brookswood", "start_Brian", 0, 12.0, 4, "full", [(0, "all the way to", "small", .5, .36), (1, "BROOKSWOOD", "big", .5, .5)]),
+        ("Brookswood", "start_Brian", 0, 34.0, 2, "full", [])]
 ACT3 = [(None, "", 0, 0, 2, "", [(0, "until", "small", .5, .5)]),
         ("police", "police", 0, 2.0, 3, "doors", [(1, "THE COPS", "big", .5, .5)]),
         ("police", "shot_at", 0, -0.5, 2, "full", []), ("police", "roadblock", 0, 1.0, 2, "full", []),
-        ("Joshua", "step_chase", 0, 1.0, 2, "full", []), ("Brian", "ram", 0, -0.8, 2, "full", []),
-        ("police", "crash", 0, -0.6, 1, "full", []), ("Joshua", "kill_thief", 0, -1.0, 1, "full", []),
+        ("Joshua", "step_chase", 0, 1.0, 2, "full", []), ("Sarah", "step_chase", 0, 2.0, 2, "full", []), ("Brian", "ram", 0, -0.8, 2, "full", []),
+        ("police", "crash", 0, -0.6, 1, "full", []), ("Sarah", "step_kill", 0, 1.5, 1, "full", []), ("Joshua", "kill_thief", 0, -1.0, 1, "full", []),
         ("crash", "boom", 1, -0.4, 1, "full", []), ("Brian", "step_chase", 0, 2.0, 1, "full", []),
         ("police", "shot_at", 3, -0.5, 1, "full", []), ("Joshua", "ram", 0, -0.6, 1, "full", []),
         ("police", "canucked", 0, -0.6, 3, "full", [])]
