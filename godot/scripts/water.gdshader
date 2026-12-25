@@ -4,9 +4,9 @@ shader_type spatial;
 // and slow cloud-shadow mottling so a big bay doesn't read as one flat colour.
 render_mode cull_disabled, specular_schlick_ggx;
 #include "res://scripts/light.gdshaderinc"
-uniform vec3 deep : source_color = vec3(0.09, 0.19, 0.25);
-uniform vec3 mid : source_color = vec3(0.15, 0.28, 0.34);
-uniform vec3 sky : source_color = vec3(0.56, 0.66, 0.75);
+uniform vec3 deep = vec3(0.09, 0.19, 0.25);
+uniform vec3 mid = vec3(0.15, 0.28, 0.34);
+uniform vec3 sky = vec3(0.56, 0.66, 0.75);
 uniform float chop = 0.45;
 varying vec3 wp;
 
@@ -37,8 +37,8 @@ void fragment() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(n, 0.0)).xyz);
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 	float mott = vnoise(p * 0.012 + TIME * 0.01) * 0.5 + vnoise(p * 0.05 - TIME * 0.03) * 0.5;
-	vec3 body = mix(deep, mid, mott);
-	ALBEDO = mix(body, sky, clamp(fres * 0.7, 0.0, 0.7)) * LIT;
+	vec3 body = mix(lin(deep), lin(mid), mott);
+	ALBEDO = mix(body, lin(sky), clamp(fres * 0.7, 0.0, 0.7)) * LIT;
 	ROUGHNESS = mix(0.22, 0.10, calm);   // rougher far off, for the ripples too small to draw
 	SPECULAR = 0.7;
 	METALLIC = 0.0;

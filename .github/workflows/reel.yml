@@ -5,7 +5,7 @@ name: Reel
 on:
   workflow_dispatch:
     inputs:
-      only: { description: "clips to film, space separated (blank: all); streets: still pictures of downtown, next to origin/main's, on a Linux machine", required: false, default: "" }
+      only: { description: "clips to film, space separated (blank: all); streets: still pictures of downtown, next to origin/main's, on a Linux machine; streets-branch: without main's", required: false, default: "" }
 concurrency:
   group: reel-${{ github.ref }}
   cancel-in-progress: false
@@ -56,7 +56,7 @@ jobs:
               row = dict((k.strip(), v.strip().strip('"')) for k, v in re.findall(r'(\w+):\s*("[^"]*"|[^,]+)', body))
               row = {k: (int(v) if v.isdigit() else v) for k, v in row.items()}  # numbers stay numbers: timeout-minutes rejects a string
               rows.append(row)
-          asked = os.environ.get("ONLY", "").split(); only = [n for n in asked if n != "streets"]
+          asked = os.environ.get("ONLY", "").split(); only = [n for n in asked if n not in ["streets", "streets-branch"]]
           pick = [r for r in rows if not asked or r["name"] in only]
           pick.sort(key=lambda r: -int(r.get("timeout", 75)))  # longest first: the long missions start before the short clips fill the scarce macOS slots
           missing = [n for n in only if n not in [r["name"] for r in rows]]
@@ -72,7 +72,7 @@ jobs:
     timeout-minutes: 45
     strategy:
       fail-fast: false
-      matrix: { side: [main, branch] }
+      matrix: { side: "${{ fromJSON(contains(inputs.only, 'streets-branch') && '[\"branch\"]' || '[\"main\", \"branch\"]') }}" }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4

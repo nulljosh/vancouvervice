@@ -11,10 +11,11 @@ uniform float fine = 1.0;    // 0 on the low preset and phones: no brick, siding
 // grid fades to its average colour in the distance so it never shimmers.
 #include "res://scripts/light.gdshaderinc"
 varying vec3 wpos;
-varying vec3 wn;
-varying vec2 info;
+varying flat vec3 wn;     // flat: these feed hashes, and a hair of interpolation error turned whole panes to static
+varying flat vec2 info;
 varying vec2 edge;   // UV2: metres along the wall, wall length + 1000 per inside corner (see city.gd)
-void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; info = UV; edge = UV2; }
+varying flat float span;   // UV2.y again, the same for the whole wall
+void vertex() { wpos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; wn = NORMAL; info = UV; edge = UV2; span = UV2.y; }
 
 float h1(float x) { float y = fract(x * 0.1031); y *= y + 33.33; y *= y + y; return fract(y); }
 float h2(vec2 p) { vec3 q = fract(p.xyx * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }  // sin-free: sin() hash streaks 30+ km out (Langley)
@@ -106,13 +107,13 @@ void fragment() {
 		float fwy = fwidth(fy), fwx = fwidth(fx);
 		float ly = fract(fy), lx = fract(fx);
 		float win = band(ly, 0.5 - hfrac * 0.5 + 0.08, 0.5 + hfrac * 0.5 + 0.08, fwy) * band(lx, 0.5 - wfrac * 0.5, 0.5 + wfrac * 0.5, fwx);
-		float wl0 = mod(edge.y + 0.1, 1000.0) - 0.1;
+		float wl0 = mod(span + 0.1, 1000.0) - 0.1;
 		float door = house * step(5.0, wl0) * step(h1(floor(wl0 * 9.0) + seed * 50.0), 0.5) * (1.0 - step(0.62, abs(edge.x - wl0 * 0.38))) * step(y, 2.35);  // a front door, and clear wall around it
 		float low = mix(step(1.05 - tower * 0.6, y), step(fh, y), shop);  // no windows behind a shopfront
 		win *= low * (1.0 - house * step(5.0, wl0) * step(h1(floor(wl0 * 9.0) + seed * 50.0), 0.5) * step(abs(edge.x - wl0 * 0.38), 1.1) * step(y, 2.7));
 		win *= 1.0 - smoothstep(top - 0.9, top - 0.6, y);        // keep the cornice solid
 		// Corners: inside corners collect shadow, outside corners get a pier, and no window is cut in half by one.
-		float fl = floor(edge.y / 1000.0 + 0.0001); float wl = edge.y - fl * 1000.0;
+		float fl = floor(span / 1000.0 + 0.0001); float wl = span - fl * 1000.0;
 		float cs = mod(fl, 2.0), ce = step(1.5, fl);
 		float d0 = edge.x, d1 = wl - edge.x, dc = min(d0, d1);
 		float cfw = fwidth(edge.x);
@@ -185,8 +186,8 @@ void fragment() {
 			wall *= 1.0 - 0.22 * (1.0 - smoothstep(0.012, 0.012 + fwy, min(ly, 1.0 - ly))) * step(fh * 0.6, y);
 		}
 		if (fine > 0.5 && near > 0.01 && tower < 0.5) {  // rain runs off the sills and down the wall
-			float run = h2(vec2(floor(along / 0.11), seed)); float under = 1.0 - smoothstep(0.0, 0.9, abs(ly - (y0 - 0.02)) * fh * step(ly, y0) + step(y0, ly) * 9.0);
-			wall *= 1.0 - 0.28 * near * step(0.55, run) * under * band(u0, 0.0, 1.0, fu);
+			float run = h2(vec2(floor(along / 0.07), seed + floor(fy))); float under = 1.0 - smoothstep(0.0, 0.15 + 0.7 * fract(run * 17.0), abs(ly - (y0 - 0.02)) * fh * step(ly, y0) + step(y0, ly) * 9.0);
+			wall *= 1.0 - 0.16 * near * step(0.5, run) * under * band(u0, 0.0, 1.0, fu);
 		}
 		wall *= 0.94 + 0.1 * h2(vec2(floor(fy), seed));          // floor-to-floor weathering
 		float cornice = smoothstep(top - 0.9, top - 0.6, y) * step(y, top - 0.15);

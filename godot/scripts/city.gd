@@ -44,7 +44,7 @@ var _road_pts: Array[Vector2] = []  # midpoints of named drivable roads, for spa
 var _wall_mat: ShaderMaterial
 var named: Array = []                 # [name, sign spot Vector2, outward Vector2, height, wall length]: towers 18 m+ with a name, and Brookswood's low landmarks
 var brookswood := false               # this map is Brookswood: its schools, churches and halls wear their names
-var _flat_mat: StandardMaterial3D
+var _flat_mat: ShaderMaterial
 var stats := {}
 
 func clear() -> void:
@@ -60,8 +60,7 @@ func build(d: Dictionary) -> void:
 	for r in d.get("roads", []):
 		for q in r.p: span = maxf(span, maxf(absf(q[0]), absf(q[1])))
 	_wall_mat = ShaderMaterial.new(); _wall_mat.shader = load("res://scripts/building.gdshader")
-	_flat_mat = StandardMaterial3D.new(); _flat_mat.vertex_color_use_as_albedo = true; _flat_mat.vertex_color_is_srgb = true
-	_flat_mat.roughness = 0.92; _flat_mat.metallic_specular = 0.2
+	_flat_mat = paint()
 	_ground()
 	_mask(d)
 	_flats(d.get("fields", []), Color("#606b45"), Y_FIELD)   # farms, meadows, golf courses: a lighter, yellower green
@@ -84,11 +83,16 @@ func _key(x: float, z: float, size: float) -> Vector2i:
 
 var span := 10000.0  # furthest road from the origin, in metres: the ground plane covers it
 
+## One plain colour from the mesh's vertices or instances, the same in both renderers.
+static func paint(tone := Color.WHITE, shy := 0.0) -> ShaderMaterial:
+	var m := ShaderMaterial.new(); m.shader = preload("res://scripts/paint.gdshader")
+	m.set_shader_parameter("tone", Vector3(tone.r, tone.g, tone.b)); m.set_shader_parameter("shy", shy); return m
+
 func _ground() -> void:
 	var m := MeshInstance3D.new(); var p := PlaneMesh.new(); p.size = Vector2(1, 1) * maxf(20000.0, span * 2.0 + 4000.0)  # covers the whole map, corridor included
 	_land = ShaderMaterial.new(); _land.shader = load("res://scripts/ground.gdshader"); p.material = _land  # grass, not grey: fields, lawns and verges
 	_lawn = ShaderMaterial.new(); _lawn.shader = _land.shader  # parks: greener, and never paved
-	_lawn.set_shader_parameter("lush", Color("#3f5a34")); _lawn.set_shader_parameter("dry", Color("#566641"))
+	_lawn.set_shader_parameter("lush", Vector3(0.247, 0.353, 0.204)); _lawn.set_shader_parameter("dry", Vector3(0.337, 0.400, 0.255))
 	m.mesh = p; m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; add_child(m)
 	var body := StaticBody3D.new(); var s := CollisionShape3D.new(); s.shape = WorldBoundaryShape3D.new(); body.add_child(s); add_child(body)
 
@@ -772,7 +776,7 @@ func _buildings(list: Array) -> void:
 		if String(b.get("n", "")) in HALLS: _hall(poly, h, String(b.n)); continue  # walk-in landmarks get a hollow hall instead of a block
 		var area := 0.0
 		for i in poly.size(): area += poly[i].cross(poly[(i + 1) % poly.size()])
-		if absf(area) < 4.0 or (absf(area) < 50.0 and h > 9.0 and String(b.get("n", "")) == ""): stats.tiny = stats.get("tiny", 0) + 1; continue  # specks, and chimneys and stair shafts that stood in the street as pillars
+		if absf(area) < 4.0 or (absf(area) < 50.0 and h >= 9.0 and String(b.get("n", "")) == ""): stats.tiny = stats.get("tiny", 0) + 1; continue  # specks, and chimneys and stair shafts that stood in the street as pillars
 		# A low footprint sitting across a street (canopies, mis-tagged bridges) would wall the road off.
 		if h < 40.0 and _road_inside(poly) > 12.0: stats.over_road = stats.get("over_road", 0) + 1; continue
 		# Z-fighting: OSM often has the same footprint twice (building + building:part) and party walls shared by
@@ -1020,9 +1024,9 @@ func _dressing(fronts: Array) -> void:
 					bal[k].append(Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(Vector3(bw * 0.78, 1, 1)), Vector3(at.x, fl * fh + 0.02, at.y)))
 	# An awning: a 1.3 m deep canvas, hinged at the wall, scaled along the bay. A balcony: slab plus glass rail.
 	var am := BoxMesh.new(); am.size = Vector3(1.0, 0.06, 1.3)
-	var amat := StandardMaterial3D.new(); amat.vertex_color_use_as_albedo = true; amat.vertex_color_is_srgb = true; amat.roughness = 0.9; am.material = amat
+	am.material = paint()
 	var slab := BoxMesh.new(); slab.size = Vector3(1.0, 0.16, 1.1)
-	var smat := StandardMaterial3D.new(); smat.albedo_color = Color("#9aa0a6"); smat.roughness = 0.85; slab.material = smat
+	slab.material = paint(Color("#9aa0a6"))
 	var rail := BoxMesh.new(); rail.size = Vector3(1.0, 1.0, 0.04)
 	var rmat := StandardMaterial3D.new(); rmat.albedo_color = Color(0.55, 0.7, 0.78, 0.35); rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA; rmat.metallic_specular = 0.8; rmat.roughness = 0.1; rail.material = rmat
 	var bm := ArrayMesh.new()

@@ -6,6 +6,7 @@ const CHUNK := 250.0
 const SEE := 420.0
 const SIGN_COL := {"restaurant": Color("#ffd23f"), "cafe": Color("#ffb37a"), "fast_food": Color("#ff6b5e"), "bar": Color("#ff5fa2"), "pub": Color("#ff5fa2"), "grocery": Color("#8fe38a"), "pharmacy": Color("#7fd6ff"), "bank": Color("#9fb7ff")}
 
+const City := preload("res://scripts/city.gd")
 var pois: Array = []
 var signs: Array[Label3D] = []
 var towers: Array = []                # city.named: tower names, shown on the nearest ones
@@ -208,8 +209,7 @@ func _trunk(pit: bool) -> ArrayMesh:
 	for ring in [] if not pit else [[0.66, -1.196, Color("#6a6f74")], [0.56, -1.192, Color("#2b2622")]]:  # the pit it grows from: a stone edge round dark soil, flat on the sidewalk
 		var r: float = ring[0]; var y: float = ring[1]
 		for q in [Vector3(-r, y, -r), Vector3(r, y, -r), Vector3(r, y, r), Vector3(-r, y, -r), Vector3(r, y, r), Vector3(-r, y, r)]: st.set_color(ring[2]); st.set_normal(Vector3.UP); st.add_vertex(q)
-	var m := _mat(Color.WHITE); m.vertex_color_use_as_albedo = true; m.vertex_color_is_srgb = true
-	st.set_material(m); return st.commit()
+	st.set_material(City.paint(Color.WHITE, 2.4)); return st.commit()
 
 func _multi(mesh: Mesh, pts: Array, y: float, vary: bool, k: Vector2i, tint := false) -> void:
 	if pts.is_empty(): return
@@ -415,7 +415,7 @@ func _wood_mm(root: Node3D, mesh: Mesh, pts: Array, y: float, tint: bool) -> voi
 		var p: Vector2 = pts[i]; var h := absi(hash(Vector2i(roundi(p.x * 3.0), roundi(p.y * 3.0))))
 		var s := 0.75 + (h % 100) / 110.0
 		mm.set_instance_transform(i, Transform3D(Basis(Vector3.UP, (h % 628) / 100.0).scaled(Vector3.ONE * s), Vector3(p.x, y * s, p.y) - root.position))
-		if tint: mm.set_instance_color(i, Color(0.2 + (h % 7) / 40.0, (h % 13) / 12.0, 0.0) if mesh == _wcrown else Color.from_hsv(0.29 + (h % 9) / 200.0, 0.48, 0.30 + (h % 11) / 70.0).srgb_to_linear())
+		if tint: mm.set_instance_color(i, Color(0.2 + (h % 7) / 40.0, (h % 13) / 12.0, 0.0) if mesh == _wcrown else Color.from_hsv(0.29 + (h % 9) / 200.0, 0.48, 0.30 + (h % 11) / 70.0))
 	var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.visibility_range_end = WOOD_SEE; mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF; root.add_child(mi)  # woods are scenery past the shadow range
 
 ## A Douglas fir: three stacked cones on a short trunk, about 13 m tall at scale 1. Colour comes per tree.
@@ -429,8 +429,7 @@ func _fir() -> ArrayMesh:
 	var tr := CylinderMesh.new(); tr.top_radius = 0.18; tr.bottom_radius = 0.3; tr.height = 2.4; tr.radial_segments = 6; tr.rings = 1
 	var a2 := tr.get_mesh_arrays(); var v2: PackedVector3Array = a2[Mesh.ARRAY_VERTEX]; var n2: PackedVector3Array = a2[Mesh.ARRAY_NORMAL]; var i2: PackedInt32Array = a2[Mesh.ARRAY_INDEX]
 	for i in i2: st.set_color(Color(0.9, 0.7, 0.55)); st.set_normal(n2[i]); st.add_vertex(v2[i] + Vector3(0, 1.2, 0))
-	var m := StandardMaterial3D.new(); m.vertex_color_use_as_albedo = true; m.roughness = 0.95; m.metallic_specular = 0.15; _near_fade(m)
-	st.set_material(m); return st.commit()
+	st.set_material(City.paint(Color.WHITE, 3.0)); return st.commit()
 
 func _process(dt: float) -> void:
 	var cam := get_viewport().get_camera_3d()
