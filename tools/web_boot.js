@@ -55,6 +55,7 @@
   window.addEventListener("webglcontextlost", function (ev) {
     if (vv.lost) return;
     ev.stopImmediatePropagation(); ev.preventDefault(); stuck();
+    window.requestAnimationFrame = function () { return 0; }; // stop the engine: drawing with no graphics jams the page, and Try again with it
     var c = ev.target, mb = 0; vv.stages.forEach(function (s) { mb = s[2] || mb; });
     vv.lost = { at: Math.round(performance.now()), stage: stage, gap: vv.gap, canvas: [c.width, c.height], mb: mb };
     store.set("localStorage", "vvLite", "1"); store.set("sessionStorage", LIVE, null);
