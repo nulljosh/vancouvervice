@@ -155,7 +155,7 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 - [ ] (Note) Add Alex and Jayda as characters.
 
 ## Open after the 2026-12-13 night session (not fixed yet)
-- [ ] Driving hitch, part 2. Branch `perf/spread-spawns` spreads walker and car spawning over the second (the once-a-second 100 to 360 ms hitch on the 2017 iMac). Then: a QA driving benchmark that budgets the worst physics tick and frame (not the mean; Godot's TIME_PROCESS and TIME_PHYSICS_PROCESS report each second's worst frame), and pooled walkers and cars instead of instancing a GLB per spawn.
+- [ ] Driving hitch, part 2. Walkers and cars now spawn one at a time across the second, with their models kept loaded (aimed at the once-a-second 100 to 360 ms hitch on the 2017 iMac; not measured there yet). Left: a QA driving benchmark that budgets the worst physics tick and frame (not the mean; Godot's TIME_PROCESS and TIME_PHYSICS_PROCESS report each second's worst frame), and pooled walkers and cars instead of instancing a GLB per spawn.
 - [ ] Merge `feat/big-menu-fullscreen`: the desktop UI scales from 1280x720 (the menu was specks on a 5K iMac), poster-sized title type, true full screen by default, and mouse look on screen pixels.
 - [ ] Title and menu redesign beyond type size. Take the clean big-type calm of Firewatch's menus and GTA VI's sunset-pink poster energy, in our own art.
 - [ ] Watch mode: one session where the bot plays every mission in story order (today it is one app launch per mission via `--qa --demo`). Then put the full-story playthrough cutter (the scratchpad `playthrough.py`) in `tools/`.
