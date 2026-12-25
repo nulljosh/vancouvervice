@@ -26,6 +26,8 @@ check(open({ w: 393, h: 760, dpr: 3, ua: 'iPhone' }).win.devicePixelRatio === 1,
 
 imac.on.webglcontextlost({ target: { width: 2560, height: 1440 }, stopImmediatePropagation() {}, preventDefault() {} });
 check(imac.local.vvLite === '1' && /lighter/.test(imac.els.span.textContent) && /Longest stall/.test(imac.els.small.textContent), `lost graphics: says so and how ("${imac.els.small.textContent}")`);
+let drew = 0; imac.win.requestAnimationFrame?.(() => { drew++; });
+check(typeof imac.win.requestAnimationFrame === 'function' && imac.win.requestAnimationFrame() === 0 && !drew, 'lost graphics: the engine stops asking for frames');
 const again = open({ w: 2560, h: 1440, dpr: 2, local: imac.local, session: imac.session });
 check(again.win.vv.lite && again.px() <= 1600 * 900, `Try again: lighter, canvas ${again.px()} pixels`);
 const crashed = open({ w: 393, h: 760, dpr: 3, ua: 'iPhone', session: { vvLive: '1' } });
