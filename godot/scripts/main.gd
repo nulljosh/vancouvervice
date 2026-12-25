@@ -754,6 +754,9 @@ func _tour(dt: float) -> void:
 
 func _qa(dt: float) -> void:
 	if "--tour" in OS.get_cmdline_user_args(): _tour(dt); return
+	if "--streets" in OS.get_cmdline_user_args():  # fixed street views for before and after pictures (streetshots.gd drives itself)
+		if not has_node("Streets"): var sh: Node = load("res://scripts/streetshots.gd").new(); sh.name = "Streets"; sh.main = self; add_child(sh)
+		return
 	qa_t += minf(dt, 0.1)  # the first frame after loading can be seconds long
 	var headless := DisplayServer.get_name() == "headless"
 	var at := func(s: float) -> bool: return qa_t >= s and qa_t - minf(dt, 0.1) < s
