@@ -10,7 +10,7 @@ const HEROES := {
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
 	# Joshua's brother: Yaletown, grey hoodie, blue snapback (player._hat). Same rig, so Joshua's clips again.
 	"Ben": {"scene": "res://assets/ben.glb", "at": Vector2(-203, 978),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true, "hat_fit": Vector3(1.03, 1.0, 1.1), "hat_tilt": 0.24, "hat_ahead": -0.012, "hair_fit": 1.08}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true, "hat_fit": Vector3(0.885, 0.9, 0.955), "hat_tilt": 0.24, "hat_ahead": -0.012, "hair_fit": 1.08}},
 }
 # QA only (`--demo --as Ben`): Ben has no missions yet, so the demo drives him around on the step runner.
 var SAVE := "user://save.json"  # the current slot's file; QA runs use their own file so they never touch a real save
