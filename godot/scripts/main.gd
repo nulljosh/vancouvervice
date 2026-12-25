@@ -1778,6 +1778,11 @@ func _crash_demo(dt: float, check: Callable) -> void:
 func _qa_police(check: Callable) -> void:
 	var A: Node3D = action; var D: Node3D = A.D
 	check.call(props.signals > 50 and props.hydrants > 50, "street furniture: %d signal poles, %d hydrants" % [props.signals, props.hydrants])
+	check.call(city.crosswalks > 300 and city.corners.size() > 300 and city.stops.size() > 50 and props.kit_n > 2000, "streets are finished: %d crosswalks, %d junctions with rounded kerbs, %d stop signs, %d benches, bins, racks and meters" % [city.crosswalks, city.corners.size(), city.stops.size(), props.kit_n])
+	check.call(city.paved(Vector2(-83, 190)) and not city.paved(Vector2(-2600, -1600)), "the ground between shops is paved, Stanley Park's is not")
+	var hk: Vector2i = city._key(action.here().x, action.here().y, city.CHUNK)
+	for i in 9: city._footing(hk)  # one a frame in play
+	check.call(city._feet.size() > 0 and city._feet.size() <= 9 and city._feet.keys().all(func(k): return maxi(absi(k.x - hk.x), absi(k.y - hk.y)) <= 1), "walls near you stand on their own shade (%d pieces)" % city._feet.size())
 	var dressed := 0
 	for p in A.peds:
 		var mi = p.node.find_children("*", "MeshInstance3D", true, false)

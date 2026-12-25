@@ -74,7 +74,7 @@ func build(d: Dictionary) -> void:
 	_flats(d.get("parks", []), Color("#55804a"), Y_PARK, _lawn)
 	_street_mat = ShaderMaterial.new(); _street_mat.shader = load("res://scripts/street.gdshader")
 	_flats(d.get("lots", []), Color("#4b5056"), Y_LOT, _street_mat)   # no UVs: street.gdshader's bare asphalt
-	_roads(d.get("roads", []))
+	var t0 := Time.get_ticks_msec(); _roads(d.get("roads", [])); stats.roads_ms = Time.get_ticks_msec() - t0
 	_port_mann(d.get("roads", []))
 	_buildings(d.get("buildings", []))
 	print("city ", stats)
@@ -450,10 +450,22 @@ func _stretch(out: Array, a: float, b: float, hw: float, lanes: int, base: int, 
 	if ra: out.append([m1, e, rc, 1.0, 0.0])
 	out.append_array(tail)
 
-## One flat piece from t0 to t1 along `dir` from a, between two offsets across it (left is +).
+## One flat piece from t0 to t1 along `dir` from a, between two offsets across it (left is +). Written out flat: a big
+## town has 200,000 of these.
 func _strip(a: Vector2, dir: Vector2, left: float, right: float, t0: float, t1: float, dist: float, y: float, k0: float, k1: float, code: float) -> void:
-	var nrm := dir.orthogonal(); var p0 := a + dir * t0; var p1 := a + dir * t1; var s0 := dist + t0; var s1 := dist + t1
-	_face([p0 + nrm * left, p1 + nrm * left, p1 + nrm * right, p0 + nrm * right], [Vector2(left, s0), Vector2(left, s1), Vector2(right, s1), Vector2(right, s0)], y, [k0, k1, k1, k0], code)
+	var nx := dir.y; var nz := -dir.x  # dir.orthogonal()
+	var x0 := a.x + dir.x * t0; var z0 := a.y + dir.y * t0; var x1 := a.x + dir.x * t1; var z1 := a.y + dir.y * t1; var s0 := dist + t0; var s1 := dist + t1
+	var st: Array = _strip_cell(x0, z0); var n: int = st[0].size()
+	st[0].append_array(PackedVector3Array([Vector3(x0 + nx * left, y, z0 + nz * left), Vector3(x1 + nx * left, y, z1 + nz * left), Vector3(x1 + nx * right, y, z1 + nz * right), Vector3(x0 + nx * right, y, z0 + nz * right)]))
+	st[1].append_array(PackedVector2Array([Vector2(left, s0), Vector2(left, s1), Vector2(right, s1), Vector2(right, s0)]))
+	st[2].append_array(PackedVector2Array([Vector2(k0, code), Vector2(k1, code), Vector2(k1, code), Vector2(k0, code)]))
+	st[3].append_array(PackedInt32Array([n, n + 1, n + 2, n, n + 2, n + 3]))  # clockwise seen from above, Godot's front
+	street_quads += 1
+
+func _strip_cell(x: float, z: float) -> Array:
+	var key := _key(x, z, CHUNK * 2)
+	if not _strips.has(key): _strips[key] = [PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]
+	return _strips[key]
 
 ## The wedge outside a bend, on both sides, from r0 to r1 off the centre line.
 func _bend(c: Vector2, n0: Vector2, n1: Vector2, r0: float, r1: float, s: float, y: float, k: float, code: float) -> void:
@@ -461,9 +473,7 @@ func _bend(c: Vector2, n0: Vector2, n1: Vector2, r0: float, r1: float, s: float,
 		_face([c + n0 * r0 * sd, c + n0 * r1 * sd, c + n1 * r1 * sd, c + n1 * r0 * sd], [Vector2(r0 * sd, s), Vector2(r1 * sd, s), Vector2(r1 * sd, s), Vector2(r0 * sd, s)], y, [k, k, k, k], code)
 
 func _face(q: Array, uv: Array, y: float, k: Array, code: float) -> void:
-	var c: Vector2 = q[0]; var key := _key(c.x, c.y, CHUNK * 2)
-	if not _strips.has(key): _strips[key] = [PackedVector3Array(), PackedVector2Array(), PackedVector2Array(), PackedInt32Array()]
-	var st: Array = _strips[key]; var n: int = st[0].size()
+	var c: Vector2 = q[0]; var st: Array = _strip_cell(c.x, c.y); var n: int = st[0].size()
 	for i in 4:
 		var p: Vector2 = q[i]
 		st[0].append(Vector3(p.x, y, p.y)); st[1].append(uv[i]); st[2].append(Vector2(k[i], code))

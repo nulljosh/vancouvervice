@@ -28,9 +28,9 @@ func furniture(astar: AStar2D, city: Node) -> void:
 		if cn.size() < 3: continue
 		var c: Vector2 = astar.get_point_position(id); var g := Vector2i(floori(c.x / 30.0), floori(c.y / 30.0))
 		if seen.has(g): continue
-		seen[g] = true
 		var spots: Array = city.light_corners(c)
-		if spots.is_empty(): continue  # alleys and side streets: no signals hang there
+		if spots.is_empty(): continue  # alleys and side streets: no signals hang there, and traffic.sig_ref() skips them too
+		seen[g] = true
 		var first: Vector2 = spots[0][0]; var second := first
 		for q in spots:
 			if (q[0] as Vector2).distance_to(first) > second.distance_to(first): second = q[0]
