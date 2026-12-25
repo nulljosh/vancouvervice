@@ -45,7 +45,7 @@ jobs:
         working-directory: godot
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
-          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" ../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution 640x360 --fixed-fps 30 --quit-after 400 -- --qa /tmp/sh --rain --hour 21 --weblight > sh.log 2>&1 || true
+          timeout 480 xvfb-run -a -s "-screen 0 1280x720x24" ../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution 640x360 --fixed-fps 30 --quit-after 900 -- --qa /tmp/sh --rain --hour 21 --weblight > sh.log 2>&1 || true
           grep -iE "OpenGL API|shader error|compilation failed|error compiling|linking failed" sh.log | head -20 || true
           grep -q "OpenGL API" sh.log || { echo "no GL context: the check did not run"; exit 1; }
           if grep -qiE "shader error|compilation failed|error compiling|linking failed" sh.log; then exit 1; fi

@@ -3,6 +3,9 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+Fix: the browser game no longer gives up on big screens. It draws at up to 2560x1440 however large the display is, starts light and adds detail once it runs smoothly. If the browser still stops the graphics, Try again comes back lighter and the message says what happened.
+Fix: the browser game fits a phone. The title and buttons stay on the screen either way up, and New game starts the game instead of loading the page again.
+Fix: the title screen's pictures fill their panels in the browser instead of leaving white gaps.
 Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: the first mission from the main game on the real-streets map (city.html). Downtown Vancouver: a beacon shows up a few blocks away. Get in a car and drive it there to deliver it for $250. It's done once per browser.
 Fix: less stutter on the street. Walkers and cars now arrive one at a time instead of several in the same frame, and the desktop and phone apps load their models before play starts.

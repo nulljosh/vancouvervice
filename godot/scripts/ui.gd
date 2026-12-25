@@ -260,7 +260,9 @@ func _art(i: int) -> Texture2D:
 	if not _tex.has(key):
 		var t: Texture2D = load(a.tex)
 		if a.has("region"):
-			var at := AtlasTexture.new(); at.atlas = t; at.region = a.region; t = at
+			var k := t.get_width() / 3200.0  # the browser build ships this sheet smaller than its 3200 px original
+			var reg: Rect2 = a.region
+			var at := AtlasTexture.new(); at.atlas = t; at.region = Rect2(reg.position * k, reg.size * k); t = at
 		_tex[key] = t
 	return _tex[key]
 
