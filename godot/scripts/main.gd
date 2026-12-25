@@ -138,6 +138,7 @@ func _ready() -> void:
 func _sky() -> void:
 	env = Environment.new(); var sky := Sky.new(); var mat := ShaderMaterial.new(); mat.shader = preload("res://scripts/sky.gdshader")
 	sky.sky_material = mat; sky.radiance_size = Sky.RADIANCE_SIZE_256; env.background_mode = Environment.BG_SKY; env.sky = sky
+	sky.process_mode = Sky.PROCESS_MODE_INCREMENTAL  # _daylight changes the sky every 4 s: spread the light probe's redraw over several frames, not one long one
 	# The Mobile renderer only keeps light up to 2.0, so white has to sit at or under 2 or the image goes flat.
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY; env.tonemap_mode = Environment.TONE_MAPPER_ACES; env.tonemap_white = 2.0; env.tonemap_exposure = 0.78
 	env.adjustment_enabled = true; env.adjustment_contrast = 1.12; env.adjustment_saturation = 1.12
