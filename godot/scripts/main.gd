@@ -1356,6 +1356,13 @@ func _qa_online(check: Callable) -> void:
 	var o: Dictionary = net.others.get("qa1", {}); var body: Node3D = o.get("node")
 	var spot: Vector2 = net.convert_spot(Vector2(msg.x, msg.z), "downtown", area)
 	check.call(body != null and spot.distance_to(action.here()) > 2.0 and Vector2(body.position.x, body.position.z).distance_to(spot) < 0.1 and o.anim != null and body.find_children("*", "Label3D", true, false).any(func(l): return l.text == "Ben 12"), "another player stands where they say they are, name overhead")
+	var p0: Vector3 = player.global_position; var open := Vector3.ZERO  # a side with room to be pushed to
+	for d in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		if not city.blocked(Vector2(p0.x + d.x * 0.4, p0.z + d.z * 0.4)): open = d; break
+	body.global_position = Vector3(p0.x, 0.0, p0.z) - open * 0.3; net.keep_apart()
+	var apart := Vector2(player.global_position.x - body.global_position.x, player.global_position.z - body.global_position.z).length()
+	check.call(open != Vector3.ZERO and apart >= action.BUMP_R - 0.05, "you can't walk through another player (%.2f m apart)" % apart)
+	player.global_position = p0
 	msg.d = true; net.take(JSON.stringify(msg)); net.tick(0.1)
 	check.call(o.node != null and o.node != body and o.anim == null, "they get in a car and you see the car")
 	msg.x = w.x + 5000.0; net.take(JSON.stringify(msg)); net.tick(0.1)

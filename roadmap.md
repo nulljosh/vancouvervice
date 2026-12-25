@@ -132,7 +132,7 @@ Proposed order of majors from the research: 3.0 a city that notices, 4.0 money, 
 
 ## Still open from earlier lists
 - The rest of the City of Vancouver on the downtown map: run `tools/osm.py` for `hastings`, `eastvan`, `kerrisdale` and `pointgrey` (their boxes are set), then list each one in `JOINED` in `main.gd` and in `tools/godot_data.py`.
-- Online play, next steps: other players are only something you see (`godot/scripts/net.gd`). Then bumping into them, and races.
+- Online play, next steps: you see other players and can't walk through them (`godot/scripts/net.gd`). Then solid cars for them, and races.
 - A one-word name, then rename everywhere.
 - Parody brand names on towers and shops before selling (`docs/money.md`).
 - Signing for Windows, Mac notarisation and Android so the apps install without warnings (`apps/README.md`).

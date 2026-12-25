@@ -1,7 +1,8 @@
 extends Node3D
 ## Online play (Settings > Game > Play online, off until you turn it on): the same shared world the browser's real-streets
 ## map uses, one relay in worker.js. Ten times a second it sends where you are, which way you face and whether you drive;
-## everyone else in the city walks or drives past you with their name overhead. You can't bump, shoot or rob each other yet.
+## everyone else in the city walks or drives past you with their name overhead. On foot you can't walk through each other;
+## you can't shoot or rob each other yet, and other players' cars aren't solid.
 ## Positions travel in downtown's metres whatever map you're on, so two players meet only when they're in the same place.
 
 const URL := "wss://vancouvervice.jaybulb.com/ws"
@@ -33,6 +34,21 @@ func _process(dt: float) -> void:
 	while ws.get_available_packet_count() > 0: take(ws.get_packet().get_string_from_utf8())
 	_send -= dt
 	if _send <= 0.0: _send = 0.1; ws.send_text(JSON.stringify(mine()))
+
+func _physics_process(_dt: float) -> void:
+	if not others.is_empty() and main.state == "play": keep_apart()
+
+## On foot, another player is as solid as a walker (action._bump), but only you move: their game says where they stand.
+func keep_apart() -> void:
+	var A: Node3D = main.action; var h: CharacterBody3D = main.player
+	if A.car or A.entering or h.collision_layer == 0 or absf(h.global_position.y) > 50.0: return  # in a car, or in a store's room above the street
+	for o in others.values():
+		if o.node == null or o.drive: continue
+		var d: Vector3 = h.global_position - o.node.global_position; d.y = 0.0
+		var l := d.length()
+		if l >= A.BUMP_R or l < 0.001: continue
+		var to: Vector3 = h.global_position + d / l * (A.BUMP_R - l)
+		if not main.city.blocked(Vector2(to.x, to.z)): h.global_position = to  # never pushed into a wall
 
 func hang_up() -> void:
 	if ws: ws.close(); ws = null
