@@ -878,8 +878,8 @@ func _qa(dt: float) -> void:
 		check.call(not saved and Engine.get_meta("vv_handoff", {}) == {"area": "downtown", "cash": 5.0}, "a file that can't be written doesn't stop the game, and the next town still gets its handoff")
 		if Engine.has_meta("vv_handoff"): Engine.remove_meta("vv_handoff")
 		check.call(saved_town({"areas": {"Ben": "atlantis"}}, "Ben") == "downtown" and saved_town({"area": "lonsdale"}, "Ben") == "lonsdale", "a saved town this version doesn't have loads downtown")
-			var whole := "{\"origin\": [49.0, -123.0], \"buildings\": [], \"roads\": [], \"water\": [], \"parks\": []}"
-			check.call(["", "{\"origin\": [49.0", "<html></html>", "null", "{}"].all(func(t): return read_map(t).is_empty()) and not read_map(whole).is_empty(), "a missing or damaged town map is turned away, a whole one is read")
+		var whole := "{\"origin\": [49.0, -123.0], \"buildings\": [], \"roads\": [], \"water\": [], \"parks\": []}"
+		check.call(["", "{\"origin\": [49.0", "<html></html>", "null", "{}"].all(func(t): return read_map(t).is_empty()) and not read_map(whole).is_empty(), "a missing or damaged town map is turned away, a whole one is read")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
@@ -1392,7 +1392,7 @@ func _qa_jam(check: Callable) -> void:
 		var had: int = A.peds.size() + A.cars.size(); A._populate(1.0 / 60.0)
 		var more: int = A.peds.size() + A.cars.size() - had; most = maxi(most, more); made += maxi(0, more)
 	check.call(made > 0 and most == 1, "walkers and parked cars arrive one at a time, never a batch in one frame (%d made, %d at most in a tick)" % [made, most])
-	var mm :=InputEventMouseMotion.new(); mm.relative = Vector2(1, 0); mm.screen_relative = Vector2(4, 0); var y0: float = player.yaw; var pt0: float = player.pitch; var lt0: float = player.look_t; player.apply_look(mm); var dy: float = y0 - player.yaw; player.yaw = y0; player.pitch = pt0; player.look_t = lt0  # leave the camera exactly as it was: later checks aim off it
+	var mm := InputEventMouseMotion.new(); mm.relative = Vector2(1, 0); mm.screen_relative = Vector2(4, 0); var y0: float = player.yaw; var pt0: float = player.pitch; var lt0: float = player.look_t; player.apply_look(mm); var dy: float = y0 - player.yaw; player.yaw = y0; player.pitch = pt0; player.look_t = lt0  # leave the camera exactly as it was: later checks aim off it
 	check.call(is_equal_approx(dy, 4.0 * 0.004 * player.sens), "mouse look reads screen pixels, so the desktop UI scale doesn't slow the camera (%.4f rad for 4 px)" % dy)
 	player.global_position = hp0
 
