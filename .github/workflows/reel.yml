@@ -68,6 +68,13 @@ jobs:
               - { name: 27-look-now, args: "--demo --as Ben --hour 17.5", engine: "--quit-after 1500" }  # the same 50 s in the renderer we ship...
               - { name: 28-look-full, args: "--demo --as Ben --hour 17.5", engine: "--rendering-method forward_plus --quit-after 1500" }  # ...and in Godot's full one
               - { name: 7-compat-old-gpus, args: "", engine: "--rendering-method gl_compatibility --rendering-driver opengl3" }  # what old Macs, old PCs and the iOS simulator get
+              - { name: lp-mission, args: "--demo --as Joshua --hour 16.5", res: "1920x1080", crf: 16 }  # from here down: the let's play's takes, HUD on, 1080p (tools/guide cuts them to the voice)
+              - { name: lp-shops, args: "--demo --shops --hour 17", res: "1920x1080", crf: 16 }
+              - { name: lp-tab, args: "--demo --as Joshua --cross --hour 18.5", res: "1920x1080", crf: 16 }
+              - { name: lp-crash, args: "--demo --crash --hour 17.5", res: "1920x1080", crf: 16 }
+              - { name: lp-police, args: "--demo --as Joshua --police --hour 19", res: "1920x1080", crf: 16 }
+              - { name: lp-sarah, args: "--demo --as Sarah --mission guest_wifi --hour 14", res: "1920x1080", crf: 16 }
+              - { name: lp-highway, args: "--area corridor --demo --as Joshua --drive-to abbotsford --highway --hour 20.5", engine: "--quit-after 3600", res: "1920x1080", crf: 16 }
           CLIPS
           python3 - <<'PY'
           import json, os, re
@@ -147,7 +154,7 @@ jobs:
         run: |
           curl -sSLO https://github.com/godotengine/godot-builds/releases/download/$GV-stable/Godot_v$GV-stable_linux.x86_64.zip && unzip -q Godot_v$GV-stable_linux.x86_64.zip && mv Godot_v$GV-stable_linux.x86_64 godot-bin
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb ffmpeg libgl1-mesa-dri mesa-vulkan-drivers > /dev/null
-          echo 'exec xvfb-run -a -s "-screen 0 1280x1400x24" "'$PWD'/godot-bin" --rendering-method mobile --rendering-driver vulkan "$@"' > godot-film && chmod +x godot-film && sed -i '1i #!/bin/sh' godot-film
+          echo 'exec xvfb-run -a -s "-screen 0 1920x1400x24" "'$PWD'/godot-bin" --rendering-method mobile --rendering-driver vulkan "$@"' > godot-film && chmod +x godot-film && sed -i '1i #!/bin/sh' godot-film
           echo "FILM=$PWD/godot-film" >> $GITHUB_ENV; echo "IMPORT=$PWD/godot-bin" >> $GITHUB_ENV
       - name: Install Godot (Mac)
         if: runner.os == 'macOS'
@@ -164,7 +171,7 @@ jobs:
           date; $FILM ${{ matrix.engine }} --path . --resolution ${{ matrix.res || '1280x720' }} --fixed-fps ${{ matrix.fps || 30 }} --write-movie ../out/${{ matrix.name }}.avi -- --qa ../out/${{ matrix.name }} ${{ matrix.args }} > ../out/${{ matrix.name }}.log 2>&1 || true
           date; cd ../out
           SP=${{ matrix.speed || 1 }}
-          if [ "$SP" = 1 ]; then ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4
+          if [ "$SP" = 1 ]; then ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf ${{ matrix.crf || 21 }} -c:a aac -b:a 160k -movflags +faststart ${{ matrix.name }}.mp4
           else ffmpeg -loglevel error -y -i ${{ matrix.name }}.avi -vf "setpts=PTS/$SP,fps=30" -an -c:v libx264 -preset veryfast -pix_fmt yuv420p -crf 21 -movflags +faststart ${{ matrix.name }}.mp4; fi  # a time-lapse: no audio
           rm -f ${{ matrix.name }}.avi
           { echo "### ${{ matrix.name }}"; echo '```'; grep -E '^(PASS|FAIL)|QA ALL|QA FAILED|BENCH|SCRIPT ERROR|SHADER ERROR|boot ' ${{ matrix.name }}.log | head -150; echo '```'; } >> $GITHUB_STEP_SUMMARY

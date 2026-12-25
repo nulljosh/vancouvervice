@@ -1564,7 +1564,8 @@ func _qa_traffic(check: Callable) -> void:
 		elif c.get("queued", false): waiting += 1  # stopped at a red light, or in the queue behind one: working as meant
 		if city.blocked(p): inside += 1
 		for o in T.cars:
-			if o != c and Vector2(o.node.global_position.x, o.node.global_position.z).distance_to(p) < 2.2: close += 1
+			if o != c and Vector2(o.node.global_position.x, o.node.global_position.z).distance_to(p) < 2.2:
+				close += 1; print("  on top: ", p.round(), " going ", T._dir(c).snapped(Vector2(0.01, 0.01)), " at ", snappedf(c.v, 0.1), " m/s, moved ", snappedf(c.moved, 0.1), " m, edge ", c.a, ">", c.b, " and ", Vector2(o.node.global_position.x, o.node.global_position.z).round(), " going ", T._dir(o).snapped(Vector2(0.01, 0.01)), " edge ", o.a, ">", o.b, ", queued ", c.get("queued", false), "/", o.get("queued", false))  # this fails about one browser-mode run in several: say which two
 	check.call(n >= 8, "traffic spawns on the streets (%d cars)" % n)
 	check.call(moved + waiting >= ceili(n * 0.75), "traffic drives: %d of %d cars went 20 m+ in 10 s, %d more wait at a red" % [moved, n, waiting])
 	check.call(inside == 0, "no traffic car inside a building (%d)" % inside)
