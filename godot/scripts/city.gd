@@ -835,13 +835,14 @@ var _live := {}          # Vector2i -> [mesh, collision body], the chunks that a
 var _todo: Array[Vector2i] = []  # chunks to put up, nearest last
 var _at := Vector2i.MAX  # the camera's chunk when _todo was made
 var _view := 1800.0
+var eager := true        # a new view distance fills at once; off in a browser, where it streams in behind the game
 
 func _mid(k: Vector2i) -> Vector2: return (Vector2(k) + Vector2(0.5, 0.5)) * CHUNK
 
 ## Every frame, from main.gd: puts up the chunks coming into view and frees those well past it. The first call after a
 ## build (or a new view distance) fills the whole view at once, while the loading card is still up.
 func stream(eye: Vector2, hero: Vector2) -> void:
-	var first := _at == Vector2i.MAX; var t0 := Time.get_ticks_msec()
+	var first := _at == Vector2i.MAX and (eager or _live.is_empty()); var t0 := Time.get_ticks_msec()
 	near(hero); _footing(_key(hero.x, hero.y, CHUNK))
 	var c := _key(eye.x, eye.y, CHUNK)
 	if c != _at:

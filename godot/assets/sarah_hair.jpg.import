@@ -2,28 +2,31 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d386viw8m358u"
-path="res://.godot/imported/joshua_Image_3.webp-d3e9b4e5a5a905870999463444062171.ctex"
+uid="uid://xxclbsplyny4"
+path="res://.godot/imported/sarah_hair.jpg-a603fa5467da87a24dba5e02c291261d.ctex"
 metadata={
 "vram_texture": false
+}
+generator_parameters={
+"md5": "fe2db2d2869e33a25537da42d5042b3c"
 }
 
 [deps]
 
-source_file="res://assets/joshua_Image_3.webp"
-dest_files=["res://.godot/imported/joshua_Image_3.webp-d3e9b4e5a5a905870999463444062171.ctex"]
+source_file="res://assets/sarah_hair.jpg"
+dest_files=["res://.godot/imported/sarah_hair.jpg-a603fa5467da87a24dba5e02c291261d.ctex"]
 
 [params]
 
-compress/mode=1
+compress/mode=0
 compress/high_quality=false
-compress/lossy_quality=0.8
+compress/lossy_quality=0.7
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=false
+mipmaps/generate=true
 mipmaps/limit=-1
 roughness/mode=0
 roughness/src_normal=""

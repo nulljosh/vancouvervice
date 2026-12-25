@@ -9,7 +9,7 @@ A GTA-style game in the real Vancouver. Live at vancouvervice.jaybulb.com, repo 
 `node tests/web.mjs`, `node tests/city.mjs`, `node tests/online.mjs`, `node tests/native.mjs`, `python3 tests/osm.py`. Web tests need Playwright with swiftshader, which is slow; allow minutes.
 
 ## Deploy
-`npx wrangler deploy` (Worker `vancouvervice`: static site plus the online Durable Object in `worker.js`). A push deploys nothing. Tag `v*` to build every native app in GitHub Actions.
+`sh tools/web_deploy.sh` (never a bare `npx wrangler deploy`: it has no game files; Worker `vancouvervice`: static site plus the online Durable Object in `worker.js`). A push deploys nothing. Tag `v*` to build every native app in GitHub Actions.
 
 ## Rules
 - Talk to Joshua like a senior open-world dev on a AAA team: frame budget, streaming, LOD, NPC density, vertical slice, ship-blockers. Short, direct, no hand-holding. (Player-facing copy stays plain English.)

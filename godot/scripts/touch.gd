@@ -18,7 +18,8 @@ static func wanted() -> bool:
 		or OS.has_feature("web") and bool(JavaScriptBridge.eval("navigator.maxTouchPoints > 1 && /Mac/.test(navigator.platform)", true))  # iPadOS Safari says Mac
 
 func _ready() -> void:
-	set_anchors_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT); mouse_filter = Control.MOUSE_FILTER_IGNORE  # anchors alone keep the size at zero, and every button lands off the screen
+	resized.connect(queue_redraw)
 	Engine.set_meta("touch", true)
 	for ev in InputMap.action_get_events("shoot"):  # a tap anywhere would fire: on touch, only the FIRE button shoots
 		if ev is InputEventMouseButton: InputMap.action_erase_event("shoot", ev)
@@ -80,6 +81,16 @@ func _reset() -> void:
 	for i in held: _act(held[i], false)
 	held.clear(); stick_id = -1; look_id = -1; stick_v = Vector2.ZERO; _move(); queue_redraw()
 
+## The canvas a phone lays its menus and buttons out on: 480 units across the short side (720 on a tablet), whatever its pixels.
+static func fit(w: Window) -> void:
+	var short := minf(w.size.x, w.size.y) / maxf(DisplayServer.screen_get_scale(), 1.0); var n := 720 if short >= 700.0 else 480
+	w.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS; w.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND; w.content_scale_size = Vector2i(n, n)
+
+## QA: every button is whole and on the screen, and the buttons keep clear of the stick.
+func qa_on_screen() -> bool:
+	var all := Rect2(Vector2.ZERO, get_viewport_rect().size)
+	return size.is_equal_approx(all.size) and BTN.all(func(b): return all.encloses(Rect2(_btn_pos(b) - Vector2.ONE * _r() * b[4], Vector2.ONE * 2.0 * _r() * b[4])) and _btn_pos(b).x > size.x * 0.4)
+
 ## QA hook: push the stick as if a thumb held it.
 func qa_stick(v: Vector2) -> void:
 	stick_v = v.limit_length(1.0); _move(); queue_redraw()
@@ -93,7 +104,7 @@ func _process(_dt: float) -> void:
 func _draw() -> void:
 	var r := _r()
 	if on_map: _button(CLOSE, false); return
-	var base := stick_o if stick_id >= 0 else Vector2(r * 2.2, size.y - r * 2.2)
+	var base := stick_o if stick_id >= 0 else Vector2(r * 2.2, size.y - r * 2.2 - 150.0)  # above the radar
 	draw_circle(base, r * 1.4, Color(1, 1, 1, 0.10)); draw_arc(base, r * 1.4, 0, TAU, 48, Color(1, 1, 1, 0.35), 2.0, true)
 	draw_circle(base + stick_v * r * 1.4, r * 0.6, Color(1, 1, 1, 0.45))
 	for b in BTN: _button(b, b[1] in held.values())

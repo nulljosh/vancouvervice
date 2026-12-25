@@ -4,8 +4,10 @@ compatibility_date = "2026-09-01"
 routes = [{ pattern = "vancouvervice.jaybulb.com", custom_domain = true }, { pattern = "rainjack.jaybulb.com", custom_domain = true }]
 
 # The landing's story posters come from docs/img; copied before every deploy so there is one original of each.
+# The browser game (site/native/) isn't in git. A deploy without it takes Play down (white page, Dec 23), so refuse one:
+# deploy with `sh tools/web_deploy.sh`, which downloads it first.
 [build]
-command = "mkdir -p site/img/story && cp docs/img/render-*.jpg site/img/story/"
+command = "test -s site/native/index.wasm.part0 && test -s site/native/index.pck.part0 && mkdir -p site/img/story && cp docs/img/render-*.jpg site/img/story/"
 
 [assets]
 directory = "./site"

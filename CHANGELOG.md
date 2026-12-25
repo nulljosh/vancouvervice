@@ -3,6 +3,14 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New: Joshua looks like Joshua. His face is rebuilt from a photo, with brown eyes, his round tortoiseshell glasses and real hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.
+New: play as Sarah. Joshua's sister is the fourth hero on Tab, with her own face, long hair and a three-mission story: Guest Wi-Fi, Two-Factor and Exit Interview.
+New: the landing page is the game. It plays at the top of the page with no button to press first; downloads, the crew, the trailer and the missions are below it.
+New mission: The Favour. Joshua's sister Sarah is in the game. Pick her up by the Steam Clock and get her to a job interview on Burrard in five minutes. She won't get in with cops around, and two stars on the way loses her.
+Fix: Ben's cap. It had slid down over his eyes. It's a new cap now, deeper, with a half-moon opening and a curved strap, and it sits at his hairline. It's a normal size too, and his hair lies flat under it.
+Fix: the browser game no longer gives up on big screens. It draws at up to 2560x1440 however large the display is, starts light and adds detail once it runs smoothly. If the browser still stops the graphics, Try again comes back lighter and the message says what happened.
+Fix: the browser game fits a phone. The title and buttons stay on the screen either way up, and New game starts the game instead of loading the page again.
+Fix: the title screen's pictures fill their panels in the browser instead of leaving white gaps.
 New: streets that look like streets. Lane lines, stop bars and crosswalks where the real lanes are, rounded kerbs, gutters with drains, manholes, patched asphalt and slab sidewalks. Shopping streets are paved up to the shops, not edged with lawn.
 New: buildings have depth. Windows sit back in the wall, shops have their own painted front, a door and stock on the shelves, houses have lapped siding and a front door, flat roofs have a parapet and machinery, and glass towers mirror the sky and the block across the street.
 New: benches, bins, bike racks, parking meters, planters and paper boxes along the sidewalks. Traffic signals hang where big streets meet, and side streets get a stop sign instead of a signal at every alley.
