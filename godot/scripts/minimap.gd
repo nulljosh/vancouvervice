@@ -296,6 +296,9 @@ func _input(e: InputEvent) -> void:
 	else: used = false
 	if used: get_viewport().set_input_as_handled(); queue_redraw()
 
+## A controller has no pointer: the waypoint goes where the crosshair is, the middle of the map.
+func drop_pin() -> void: _set_waypoint(size * 0.5); queue_redraw()
+
 func zoom_by(f: float) -> void:
 	zoom = clampf(zoom * f, 250.0, 9000.0)
 
@@ -377,6 +380,12 @@ func _draw() -> void:
 	var tip := at + fwd * 11.0
 	draw_colored_polygon(PackedVector2Array([tip, at - fwd * 7.0 + side * 7.0, at - fwd * 3.0, at - fwd * 7.0 - side * 7.0]), Color.WHITE)
 	draw_polyline(PackedVector2Array([tip, at - fwd * 7.0 + side * 7.0, at - fwd * 3.0, at - fwd * 7.0 - side * 7.0, tip]), Color(0, 0, 0, 0.8), 1.5, true)
+	if full and main.pad and main.pad.on:
+		var c := size * 0.5
+		for d in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
+			draw_line(c + d * 7.0, c + d * 20.0, Color(0, 0, 0, 0.8), 5.0); draw_line(c + d * 8.0, c + d * 19.0, Color.WHITE, 2.0)
+		var hint: String = main.pad.names("{A} waypoint    {LT} {RT} zoom    {Y} next town    {B} close"); var hf: Font = main.ui.body
+		draw_string(hf, Vector2(40, size.y - 28), hint, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color.WHITE)
 	if full: _mission_card()
 
 ## The big map's side card: the job you're on (title, what it's about, the step you're at, the pay and how far by
@@ -390,7 +399,7 @@ func _mission_card() -> void:
 		lines.append([String(def.get("title", "JOB")), 30, Color("#ffd23f"), ui.display])
 		if def.get("sub", "") != "": lines.append([String(def.sub), 15, Color(1, 1, 1, 0.75), ui.body])
 		lines.append(["NOW  %d / %d" % [mini(int(m.step) + 1, steps.size()), steps.size()], 13, Color(1, 1, 1, 0.5), ui.body])
-		lines.append([A.objective(), 18, Color.WHITE, ui.body])
+		lines.append([main.pad.prompt(A.objective()) if main.pad else A.objective(), 18, Color.WHITE, ui.body])
 		if route.size() > 1:
 			var road := 0.0
 			for i in route.size() - 1: road += route[i].distance_to(route[i + 1])

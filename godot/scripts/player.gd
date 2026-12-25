@@ -30,6 +30,7 @@ var base_fov := 70.0
 var arm_len := ARM          # camera distance on foot (settings, mouse wheel)
 var look_t := 99.0          # seconds since the mouse last moved the camera
 var aiming := false         # right mouse, Q, or any shot: over the shoulder, tighter view, he faces where you look
+var pad_aim := false        # a controller's left trigger is down (pad.gd)
 var aim_lock := false       # Q toggles aiming (a Magic Mouse can't hold right and click left at once)
 var aim_t := 0.0            # a shot keeps the gun up this long
 var driving := false
@@ -426,15 +427,11 @@ func _process(dt: float) -> void:
 	p = Vector3(lerpf(p.x, target.x, minf(1.0, 16.0 * dt)), lerpf(p.y, target.y, minf(1.0, 8.0 * dt)), lerpf(p.z, target.z, minf(1.0, 16.0 * dt)))
 	if p.distance_to(target) > 6.0: p = target  # teleports and Tab swaps: cut, don't fly
 	cam_pivot.global_position = p
-	# gamepad right stick looks around too
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if stick.length() > 0.15:
-		yaw -= stick.x * 2.6 * sens * dt; pitch = clamp(pitch - stick.y * 1.8 * sens * dt * (-1.0 if inv else 1.0), -1.1, 0.35); look_t = 0.0
 	look_t += dt
 	aim_t = maxf(0.0, aim_t - dt)
-	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)): aim_t = 2.0  # shooting raises the gun on its own
+	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (Engine.get_meta("touch", false) or Engine.get_meta("pad", false))): aim_t = 2.0  # shooting raises the gun on its own
 	if driving: aim_lock = false
-	var gun_up: bool = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false))
+	var gun_up: bool = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or pad_aim or aim_t > 0.0) and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (Engine.get_meta("touch", false) or Engine.get_meta("pad", false)))
 	aiming = gun_up and not driving; driveby = gun_up and driving
 	var back := PI if Input.is_action_pressed("look_back") else 0.0
 	var want_len := 1.9 if aiming else (6.6 + speed_kick * 0.14 if driving else arm_len)  # pulls back as the car speeds up

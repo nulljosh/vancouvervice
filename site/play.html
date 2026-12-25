@@ -286,10 +286,13 @@ function ambient(dt, day) {
 const RAIN = { on: false, t: 1e9, snow: false, storm: false, live: null };
 async function liveWeather() {
   try {
-    const j = await fetch("https://api.open-meteo.com/v1/forecast?latitude=49.2827&longitude=-123.1207&current=temperature_2m,precipitation,weather_code&timezone=America%2FVancouver").then(r => r.json());
-    const c = j.current, code = c.weather_code; RAIN.live = { temp: Math.round(c.temperature_2m), text: WX[code] || "Weather", code };
-    RAIN.on = c.precipitation > 0 || (code >= 51 && code <= 99 && !(code >= 71 && code <= 77)) || (code >= 71 && code <= 77);
-    RAIN.snow = code >= 71 && code <= 77; RAIN.storm = code >= 95; RAIN.fog = code === 45 || code === 48;
+    // Data Source: Environment and Climate Change Canada
+    const c = (await fetch("https://api.weather.gc.ca/collections/citypageweather-realtime/items/bc-74?f=json").then(r => r.json())).properties.currentConditions;
+    const text = c.condition.en, sky = text.toLowerCase(), has = (...w) => w.some(x => sky.includes(x)); if (!text) throw 0;
+    RAIN.snow = has("snow", "flurr"); RAIN.storm = has("storm"); RAIN.fog = has("fog", "mist");
+    RAIN.on = RAIN.snow || RAIN.storm || has("rain", "drizzle", "shower", "sleet", "hail");
+    const code = RAIN.storm ? 95 : RAIN.snow ? 73 : RAIN.on ? (has("heavy") ? 65 : has("light", "drizzle") ? 61 : 63) : RAIN.fog ? 45 : 3;
+    RAIN.live = { temp: Math.round(c.temperature.value.en), text, code };
   } catch { RAIN.t = 40; } // offline: fall back to random showers
 }
 liveWeather(); setInterval(liveWeather, 600000);

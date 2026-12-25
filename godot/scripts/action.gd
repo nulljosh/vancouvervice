@@ -528,6 +528,7 @@ const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -1
 func hurt(n: float) -> void:
 	var soak := minf(main.armour, n); main.armour -= soak; n -= soak  # body armour takes it first
 	main.health = maxf(0.0, main.health - n)
+	if n > 1.0 and main.pad: main.pad.buzz(0.4, clampf(n / 30.0, 0.2, 1.0), 0.18)
 	if main.health > 0.0 or dying: return
 	_die()
 
@@ -649,6 +650,7 @@ func shoot() -> void:
 	if ammo <= 0: reload(); return
 	var W: Dictionary = WEAPONS[weapon]
 	cool = W.cool; ammo -= 1; owned[weapon] = ammo
+	if main.pad: main.pad.buzz(0.5, 0.15, 0.08)
 	react(hero().global_position, 35.0, 0.9)  # gunfire: people scatter
 	var h := hero()
 	var from: Vector3 = h.cam.global_position
@@ -987,6 +989,7 @@ func _car_audio_off() -> void:
 
 ## Both cars take the hit, the harder the faster: dents where they touched, sparks, glass, a crunch.
 func _crash(other: Node3D, at: Vector3, dir3: Vector3, sp: float) -> void:
+	if main.pad: main.pad.buzz(0.3, clampf(sp / 25.0, 0.2, 1.0), 0.25)
 	var dmg := maxf(3.0, (sp - 8.0) * 1.7)   # 20 m/s: about 20; three hard ones set it smoking, five burn it
 	D.hit(car, at, -dir3, dmg * 0.8); D.hit(other, at, dir3, dmg); D.crunch(at, sp)
 	if sp > 8.0: crime(0)
@@ -2017,7 +2020,7 @@ func _physics_process(dt: float) -> void:
 		reload_t -= dt
 		if reload_t <= 0.0: ammo = mag(); owned[weapon] = ammo
 	if Input.is_action_just_pressed("reload"): reload()
-	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)) or auto.get("shoot", false): shoot()
+	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (Engine.get_meta("touch", false) or Engine.get_meta("pad", false))) or auto.get("shoot", false): shoot()
 	if auto.get("use", false): auto.erase("use"); use()
 	_police(dt)
 	_mission(dt)

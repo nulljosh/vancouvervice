@@ -9,6 +9,7 @@ const UNREAL_APPS := ["/Applications/Vancouver Vice Unreal.app", "~/Applications
 func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	if "--engine=godot" in args or "--qa" in args or OS.get_name() != "macOS": return
+	if OS.get_environment("SteamAppId") != "" or OS.get_environment("SteamGameId") != "": return  # started from Steam: this is the game he bought, never open another app
 	var app := unreal_app()
 	if app != "" and can_run_unreal():
 		OS.create_process("/usr/bin/open", ["-a", app]); get_tree().quit()
