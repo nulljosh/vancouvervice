@@ -3,6 +3,8 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## Unreleased
+New mission: The Favour. Joshua's sister Sarah is in the game. Pick her up by the Steam Clock and get her to a job interview on Burrard in five minutes. She won't get in with cops around, and two stars on the way loses her.
+Fix: Ben's cap. It had slid down over his eyes. It's a new cap now, deeper, with a half-moon opening and a curved strap, and it sits at his hairline.
 Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: the first mission from the main game on the real-streets map (city.html). Downtown Vancouver: a beacon shows up a few blocks away. Get in a car and drive it there to deliver it for $250. It's done once per browser.
 Fix: less stutter on the street. Walkers and cars now arrive one at a time instead of several in the same frame, and the desktop and phone apps load their models before play starts.

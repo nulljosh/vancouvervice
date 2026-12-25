@@ -146,10 +146,20 @@ func _sky() -> void:
 	env.ambient_light_color = Color("#c9ccd0"); env.ambient_light_sky_contribution = 0.45; env.ambient_light_energy = 1.1
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.fog_enabled = true; env.fog_light_color = Color("#c4d4e4"); env.fog_density = 0.0008; env.fog_sky_affect = 0.2
+	if RenderingServer.get_current_rendering_method() == "forward_plus": _full_look()
 	var we := WorldEnvironment.new(); we.environment = env; add_child(we)
 	sun = DirectionalLight3D.new(); sun.rotation_degrees = Vector3(-40, -35, 0); sun.shadow_enabled = true
 	sun.directional_shadow_max_distance = 120.0; sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	sun.light_energy = 2.0; sun.shadow_bias = 0.08; sun.shadow_normal_bias = 2.5; add_child(sun)  # bias: bright facades showed shadow acne
+
+## Godot's full renderer (`--rendering-method forward_plus`): bounced light, reflections, soft contact shadows and air
+## you can see. Too heavy for the 8 GB iMac, so the game still ships on Mobile; the reel films both to compare.
+func _full_look() -> void:
+	env.sdfgi_enabled = true; env.sdfgi_use_occlusion = true; env.sdfgi_cascades = 4; env.sdfgi_min_cell_size = 0.4; env.sdfgi_energy = 1.0
+	env.ssao_enabled = true; env.ssao_radius = 1.6; env.ssao_intensity = 2.2; env.ssil_enabled = true
+	env.ssr_enabled = true; env.ssr_max_steps = 64
+	env.volumetric_fog_enabled = true; env.volumetric_fog_density = 0.004; env.volumetric_fog_length = 160.0; env.volumetric_fog_sky_affect = 0.2
+	env.tonemap_white = 6.0
 
 ## Day and night. `clock` is the hour (0-24); a whole day passes in 24 real minutes. Each key hour sets the sky,
 ## clouds, fog, sun (the moon at night), ambient light and `night` (0 day .. 1 night), a global the building
@@ -1083,6 +1093,18 @@ func _qa_runner(check: Callable) -> void:
 	check.call(shown.count("\n") == 1 and shown.begins_with("QA line") and "STORY" in shown, "the HUD shows every line under MISSION PASSED (%d lines)" % (shown.count("\n") + 1))
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
+	# a friend along for the ride (Sarah): she waits, won't get in with cops on you, hides in the car, gets out, and two stars lose her
+	A.run_mission({"title": "QA", "friend": ["res://assets/peds/ped_t.glb", "spot"], "places": {"spot": "here"}, "steps": [
+		{"type": "drive_to", "at": "spot", "r": 60.0, "board": true}, {"type": "drive_to", "at": "spot", "r": 60.0, "clean": 2, "alight": true}, {"type": "hold", "at": "spot", "r": 90.0, "s": 99.0}]})
+	var sis: Node3D = A.mission.get("friend"); A.wanted = 0; A._mission(0.1)
+	check.call(sis != null and sis.visible and A.mission.step == 0, "Sarah waits on the kerb and won't get in with no car")
+	var fc: Node3D = A.add_car(A.here(), Vector2(0, 1)); A.drive_now(fc, 0.0); A.wanted = 1; A._mission(0.1)
+	check.call(A.mission.step == 0, "nor with a star on you")
+	A.wanted = 0; A._mission(0.1); check.call(A.mission.step == 1 and not sis.visible, "Sarah gets in the car")
+	A.wanted = 2; A._mission(0.1); check.call(A.mission.fails == 1 and A.mission.step == 0 and A.mission.friend.visible, "two stars and she's out: back to step one, she's on the kerb again")
+	A.wanted = 0; A._mission(0.1); A._mission(0.1); var s0: Vector3 = A.mission.friend.global_position; A._mission(1.0)
+	check.call(A.mission.step == 2 and A.mission.friend.visible and A.mission.friend.global_position.distance_to(s0) > 1.0, "dropped off, she walks away down the pavement")
+	A.use(true); A.car = null; A.cars.erase(fc); fc.queue_free(); A.end_mission()
 	# a foot chase: he bolts up the street, tires, and you catch him; past 90 m he's gone
 	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "foot_chase", "at": "spot"}, {"type": "pickup", "at": "drop"}]})
 	var rr: Dictionary = A.mission.get("runner", {}); var rn0: Vector3 = rr.node.global_position if rr else Vector3.ZERO

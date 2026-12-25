@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="720" viewBox="0 0 1000 720" font-family="-apple-system, Helvetica, Arial, sans-serif">
-<rect width="1000" height="720" fill="#ffffff"/>
-<text x="500" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Vancouver Vice: the story (15 missions, 3 heroes)</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="800" viewBox="0 0 1000 800" font-family="-apple-system, Helvetica, Arial, sans-serif">
+<rect width="1000" height="800" fill="#ffffff"/>
+<text x="500" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Vancouver Vice: the story (16 missions, 3 heroes)</text>
 <text x="500" y="62" font-size="13" fill="#5d7489" text-anchor="middle">Each hero's missions unlock in order. Tab switches hero any time; play the chains in any mix.</text>
 <rect x="30" y="84" width="290" height="48" rx="12" fill="#1a0b3d"/>
 <text x="175" y="104" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">Joshua</text>
@@ -34,7 +34,12 @@
 <text x="60" y="572" font-size="11" fill="#5d7489">6</text>
 <text x="175" y="574" font-size="14.5" font-weight="600" fill="#111" text-anchor="middle">Expo Line</text>
 <text x="175" y="592" font-size="12" fill="#3f8a3a" text-anchor="middle">$3,000</text>
-<text x="175" y="638" font-size="12.5" fill="#111" text-anchor="middle">Chain pays $11,000</text>
+<path d="M175 604 L175 630" stroke="#b9c0c8" stroke-width="2"/>
+<rect x="45" y="630" width="260" height="54" rx="10" fill="#eef2f6" stroke="#5d7489" stroke-width="1.5"/>
+<text x="60" y="652" font-size="11" fill="#5d7489">7</text>
+<text x="175" y="654" font-size="14.5" font-weight="600" fill="#111" text-anchor="middle">The Favour</text>
+<text x="175" y="672" font-size="12" fill="#3f8a3a" text-anchor="middle">$1,000</text>
+<text x="175" y="718" font-size="12.5" fill="#111" text-anchor="middle">Chain pays $12,000</text>
 <rect x="340" y="84" width="290" height="48" rx="12" fill="#1a0b3d"/>
 <text x="485" y="104" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">Ben</text>
 <text x="485" y="123" font-size="11.5" fill="#c9c2e8" text-anchor="middle">Keep the garage door business alive</text>
@@ -86,5 +91,5 @@
 <text x="795" y="494" font-size="14.5" font-weight="600" fill="#111" text-anchor="middle">Rainy Day</text>
 <text x="795" y="512" font-size="12" fill="#3f8a3a" text-anchor="middle">$10,000  ·  finale</text>
 <text x="795" y="558" font-size="12.5" fill="#111" text-anchor="middle">Chain pays $12,250</text>
-<text x="500" y="698" font-size="12" fill="#5d7489" text-anchor="middle">Built from the mission table by tools/story_svg.py. Walkthrough: docs/guide.md</text>
+<text x="500" y="778" font-size="12" fill="#5d7489" text-anchor="middle">Built from the mission table by tools/story_svg.py. Walkthrough: docs/guide.md</text>
 </svg>

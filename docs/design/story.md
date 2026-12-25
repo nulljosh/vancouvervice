@@ -24,7 +24,7 @@ Harlan Vance (presale developer, Coal Harbour yacht). Christine, Mom (phone only
 Pierce's "community": guys in vests. The targets are always tech bros, developers and hired muscle; never the
 people the city is hardest on (CLAUDE.md rule).
 
-**Side jobs (built).** Demo Day (Joshua, convention centre pitch), Spring Tension (Brian, a Kits spring repair), Smart Garage (Ben, the Doorly.AI master remote in Gastown), Door Hangers (Ben, a foot chase after a growth hacker hanging fake flyers on Dad's customers' doors on Harwood Street). 15 missions in all.
+**Side jobs (built).** Demo Day (Joshua, convention centre pitch), Spring Tension (Brian, a Kits spring repair), Smart Garage (Ben, the Doorly.AI master remote in Gastown), Door Hangers (Ben, a foot chase after a growth hacker hanging fake flyers on Dad's customers' doors on Harwood Street), The Favour (Joshua drives his sister Sarah to an interview; she's the hacker he needs next, she never fights). 16 missions in all.
 
 **Mission intros (built).** `giver` on a mission def: the job opens on a letterboxed orbit (`ui.letterbox`, `player.cine_t`) and the giver phones the sub line in.
 
