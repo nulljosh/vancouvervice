@@ -70,7 +70,9 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/download-artifact@v4
         with: { name: web-build, path: web }
-      - run: node tests/web_boot.mjs && npm install --no-save playwright@1.63.0 && npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node tests/web_boot.mjs && npm install --no-save playwright@1.63.0
+      - name: Install the browser (its package mirror hangs now and then)
+        run: for i in 1 2 3; do timeout 240 npx playwright install --with-deps ${{ matrix.engine }} && exit 0; done; exit 1
       - run: WEB_ENGINE=${{ matrix.engine }} node tests/web_play.mjs out web ${{ matrix.screens }}
       - id: tag
         if: always()
