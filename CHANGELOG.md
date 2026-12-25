@@ -6,7 +6,10 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 Fix: when a town map is missing, damaged or fails to download, the game no longer sticks on the loading screen for good. It says the map could not be loaded and tries again every few seconds.
 New: the first mission from the main game on the real-streets map (city.html). Downtown Vancouver: a beacon shows up a few blocks away. Get in a car and drive it there to deliver it for $250. It's done once per browser.
 Fix: less stutter on the street. Walkers and cars now arrive one at a time instead of several in the same frame, and the desktop and phone apps load their models before play starts.
+New: play online. Turn on Settings > Game > Play online and you see the other players in the city, walking or driving with their names overhead, and as teal dots on the map. They see you too. It shares the city with the browser's real-streets map. It is off until you turn it on.
+Fix: on the browser's real-streets map, a player in another town no longer shows up on your street.
 New: aim from the car. Hold right-click or fire while you drive and the crosshair and your round count come up, and the camera stays where you point it instead of swinging back behind the car.
+Fix: shooting from the car hits what you aim at. A van or a walker behind your car, under the camera, no longer stops the shot.
 Fix: you can't drive on water. The shore stops a car the way it stops a boat; bridges still carry you across.
 Fix: when the game can't write a file (a full disk or blocked browser storage), changing towns or heroes still works, and the save buttons say the game was not saved.
 Fix: a saved game that names a town the game no longer has now loads that hero downtown.

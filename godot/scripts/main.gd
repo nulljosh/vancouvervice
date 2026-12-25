@@ -36,7 +36,7 @@ var who := "Joshua"
 var spots := {}
 var hero_areas := {}  # which town each hero is in (their spot is in that town's coordinates)
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true,
-	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false, "live_weather": true}
+	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false, "live_weather": true, "online": false}
 ## Graphics presets: render scale (0 = auto), anti-aliasing, shadows, view distance.
 const QUALITY := [{"scale": 0.67, "aa": 1, "shadows": false, "view": 1000.0}, {"scale": 0.0, "aa": 2, "shadows": true, "view": 1800.0}, {"scale": 1.0, "aa": 3, "shadows": true, "view": 2800.0}]
 var map: Control   # radar + big map (minimap.gd)
@@ -44,6 +44,7 @@ var props: Node3D  # props.gd: trees, lamps, signals, hydrants, signs
 var cash := 0      # dollars: mission rewards, saved with the game
 var armour := 0.0  # body armour from the gun store: soaks damage before health
 var shops: Node3D  # shops.gd: gun store, respray, cash drops (town maps only)
+var net: Node3D    # net.gd: other players, when Play online is on
 var outfits := {}  # hero -> cap colour bought at a clothes store ("" = bare head)
 var hair := {}     # hero -> haircut from the barber (a player.HAIR key, "" = his own)
 var garage := {}   # the car kept at a safehouse: {area, kind, paint, engine_lvl, plate, x, z, h}
@@ -121,6 +122,7 @@ func _ready() -> void:
 	print("boot loot ", Time.get_ticks_msec() - t0, " ms")
 	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self)
 	print("boot map ", Time.get_ticks_msec() - t0, " ms")
+	net = preload("res://scripts/net.gd").new(); net.main = self; add_child(net)
 	props.furniture(map.astar, city)
 	print("boot furniture ", Time.get_ticks_msec() - t0, " ms")
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
@@ -952,6 +954,7 @@ func _qa(dt: float) -> void:
 		_qa_damage(check)
 		_qa_police(check)
 		_qa_stores(check)
+		_qa_online(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
 		for f in ft: mean += f / ft.size(); peak = maxf(peak, f)
 		print("BENCH play frames %.1f ms mean, %.1f ms worst over %d frames (wall clock, headless: scripts and physics)" % [mean, peak, ft.size()])
@@ -1341,6 +1344,26 @@ func _qa_stores(check: Callable) -> void:
 	outfits.erase(who); hair.erase(who); player.set_hat(String(HEROES[who].anims.get("hat", "")))
 	A.owned = w0; A.pick_weapon(gun0); cash = c0; health = 100.0; player.global_position = p0; S._process(0.05)
 
+## Other players, with the relay's messages handed in by hand (QA never goes online).
+func _qa_online(check: Callable) -> void:
+	check.call(net.ws == null and net.others.is_empty(), "a test run never goes online")  # (the setting itself comes from this machine's settings file)
+	if not areas.has("downtown"): return
+	var there: Vector2 = net.convert_spot(Vector2(420.0, -310.0), area, "downtown")
+	check.call(net.convert_spot(there, "downtown", area).distance_to(Vector2(420.0, -310.0)) < 0.1 and absf(angle_difference(net.turn_heading(net.turn_heading(0.7)), 0.7)) < 0.001 and absf(net.turn_heading(0.0) + PI / 2.0) < 0.001, "a spot and a heading survive the trip to another player's map and back")
+	var w: Dictionary = net.mine()
+	var msg := {"t": "p", "id": "qa1", "x": w.x + 6.0, "z": w.z, "a": 0.0, "d": false, "n": "Ben 12"}
+	net.take(JSON.stringify(msg)); net.tick(0.1)
+	var o: Dictionary = net.others.get("qa1", {}); var body: Node3D = o.get("node")
+	var spot: Vector2 = net.convert_spot(Vector2(msg.x, msg.z), "downtown", area)
+	check.call(body != null and spot.distance_to(action.here()) > 2.0 and Vector2(body.position.x, body.position.z).distance_to(spot) < 0.1 and o.anim != null and body.find_children("*", "Label3D", true, false).any(func(l): return l.text == "Ben 12"), "another player stands where they say they are, name overhead")
+	msg.d = true; net.take(JSON.stringify(msg)); net.tick(0.1)
+	check.call(o.node != null and o.node != body and o.anim == null, "they get in a car and you see the car")
+	msg.x = w.x + 5000.0; net.take(JSON.stringify(msg)); net.tick(0.1)
+	check.call(o.node == null and net.others.size() == 1, "a player across town has no body")
+	for junk in ["{not json", "[1]", "{\"t\": \"p\", \"id\": \"qa2\", \"x\": null, \"z\": 1, \"a\": 0}"]: net.take(junk)
+	check.call(net.others.size() == 1, "broken messages are ignored")
+	net.take("{\"t\": \"bye\", \"id\": \"qa1\"}"); check.call(net.others.is_empty(), "a player who leaves is gone")
+
 ## The jam breaker: a traffic car stuck 8 s behind your car backs off to give you room; one stuck far away leaves.
 func _qa_jam(check: Callable) -> void:
 	var A: Node3D = action; var T: Node3D = A.traffic; var g: AStar2D = map.astar
@@ -1604,7 +1627,16 @@ func _qa_damage(check: Callable) -> void:
 	player.cam.global_position = a.global_position + Vector3(0, 2.6, 0); A.auto.aim = b.global_position + Vector3(0, 0.8, 0)
 	A.ammo = A.mag(); A.cool = 0.0; A.reload_t = 0.0; A.shoot()
 	check.call(up and held > 1.1 and D.hp(b) < hp_b and D.hp(a) == hp_own, "a drive-by: the view stays out the side (%.2f rad), and the round hits the other car (hp %.0f -> %.0f)" % [held, hp_b, D.hp(b)])
-	A.auto.erase("aim"); A.car = null; player.cam.position = cam_at; b.set_meta("hp", hp_b)
+	# a van on your tail, between the chase camera and your car, doesn't soak up the rounds you fire ahead
+	A.auto.erase("aim"); b.set_meta("hp", hp_b)
+	var cam_rot: Vector3 = player.cam.rotation; var ahead: Vector3 = b.global_position - a.global_position; ahead.y = 0.0; ahead = ahead.normalized()
+	var tail: Node3D = A.add_car(far, Vector2(ahead.x, ahead.z), "van"); tail.global_position = a.global_position - ahead * 6.0
+	player.cam.global_position = a.global_position - ahead * 9.5 + Vector3(0, 2.2, 0); player.cam.look_at(b.global_position + Vector3(0, 0.8, 0))
+	var blocked_view: bool = A.shot_ray(player.cam.global_position, -player.cam.global_transform.basis.z, 60.0).get("car") == tail
+	A.ammo = A.mag(); A.cool = 0.0; A.reload_t = 0.0; A.shoot()
+	check.call(blocked_view and D.hp(b) < hp_b and D.hp(tail) == 100.0, "a drive-by with a van on your tail: the round clears it and hits the car ahead (hp %.0f -> %.0f, van %.0f)" % [hp_b, D.hp(b), D.hp(tail)])
+	A.cars.erase(tail); tail.free()
+	A.car = null; player.cam.rotation = cam_rot; player.cam.position = cam_at; b.set_meta("hp", hp_b)
 	if not touch0: Engine.remove_meta("touch")
 	player.driving = was_driving; player.drive_car = null; player.aim_t = 0.0; player._process(0.0)
 	# 5. keep hurting it: smoke, fire, then it blows up and stays a wreck nobody can drive
