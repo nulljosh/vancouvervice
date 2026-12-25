@@ -2229,24 +2229,38 @@ func _cine(dt: float) -> void:
 	_cine_cam.global_position = views[k][0] if snap or not _cine_cam.current else _cine_cam.global_position.lerp(views[k][0], 1.0 - exp(-10.0 * dt))
 	_cine_cam.look_at(views[k][1], Vector3.UP); _cine_cam.current = true
 
-## The trailer's crew cards (--portrait --closeup): waist up, the street running away behind the hero, the camera easing in.
+## The trailer's crew cards (--portrait --closeup): the hero walks down the middle of the street at the camera, which
+## backs away in front, waist up. The sun is on the face where the street allows it, with a soft light by the lens.
 func _closeup(ph: CharacterBody3D) -> void:
-	var at: Vector3 = ph.global_position; var up := Vector3.UP
+	var up := Vector3.UP
 	if not _cine_cam:
-		_cine_cam = Camera3D.new(); _cine_cam.fov = 40.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
-		var st: Vector2 = action.street_dir(Vector2(at.x, at.z)); var best := -1.0
-		for i in 16:  # the way that is clear in front of him and furthest behind him, along the street if it can be
-			var d := Vector3(st.x, 0, st.y).rotated(up, TAU * i / 16.0); var far := 0.0
-			if not _cine_clear(at + d * 2.4 + up * 1.5, at + up * 1.4): continue
-			for m in [4.0, 9.0, 16.0, 30.0, 60.0]:
-				if city.blocked(Vector2(at.x - d.x * m, at.z - d.z * m)): break
-				far = m
-			if far > best: best = far; set_meta("card_dir", d)
+		_cine_cam = Camera3D.new(); _cine_cam.fov = 38.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
+		var fill := OmniLight3D.new(); fill.light_color = Color("#ffe9d2"); fill.light_energy = 0.9; fill.omni_range = 5.0; fill.shadow_enabled = false; fill.position = Vector3(-0.8, 0.5, 0.0); _cine_cam.add_child(fill)
+		var p := Vector2(ph.global_position.x, ph.global_position.z); var to_sun: Vector3 = sun.global_transform.basis.z; var best := -INF
+		var lane: Array = city.lane_near(p, Vector2(to_sun.x, to_sun.z), 90.0)
+		var a: Vector2 = lane[0] if lane.size() == 2 else p; var b: Vector2 = lane[1] if lane.size() == 2 else p + city.drive_dir(p) * 30.0
+		for n in 7:  # along the street, both ways: 18 m to walk and a long view behind, best with the sun in front
+			var at2 := a.lerp(b, 0.2 + 0.1 * n)
+			for way: float in [1.0, -1.0]:
+				var d := (b - a).normalized() * way; var far := 0.0; var room := 0.0
+				for m in range(2, 21, 2):
+					if city.blocked(at2 + d * m): break
+					room = m
+				for m in range(5, 125, 5):
+					if city.blocked(at2 - d * m): break
+					far = m
+				var score := minf(room, 18.0) * 6.0 + far + 25.0 * d.dot(Vector2(to_sun.x, to_sun.z).normalized())
+				if score > best: best = score; set_meta("card_dir", Vector3(d.x, 0, d.y)); set_meta("card_at", at2)
+		var start: Vector2 = get_meta("card_at"); ph.global_position = Vector3(start.x, 0.3, start.y); ph.reset_physics_interpolation()
+		if ph.gun: ph.gun.visible = false
 		mark("card")
-	var dir: Vector3 = get_meta("card_dir", Vector3(0, 0, 1)); var side := Vector3(-dir.z, 0, dir.x)
-	_cine_cam.global_position = at + dir * lerpf(2.5, 2.0, clampf(qa_t / 12.0, 0.0, 1.0)) + side * 0.45 + up * 1.42
-	_cine_cam.look_at(at + up * 1.40, up); _cine_cam.current = true
-	if ph.model: ph.model.rotation.y = atan2(dir.x + side.x * 0.18, dir.z + side.z * 0.18) + ph.turn + 0.22
+	var dir: Vector3 = get_meta("card_dir"); var side := Vector3(-dir.z, 0, dir.x); var at: Vector3 = ph.get_global_transform_interpolated().origin
+	ph.yaw = atan2(-dir.x, -dir.z); ph.qa_forward = true  # his own walk, not a pose
+	for n: Node3D in action.cars + action.traffic.cars.map(func(c: Dictionary) -> Node3D: return c.node) + action.peds.map(func(w: Dictionary) -> Node3D: return w.node):
+		if is_instance_valid(n) and n.global_position.distance_to(at) < (45.0 if get_meta("card_n", 0) < 3 else 7.0): n.visible = false  # the street is his
+	set_meta("card_n", int(get_meta("card_n", 0)) + 1)
+	_cine_cam.global_position = Vector3(at.x, 0, at.z) + dir * 2.7 + side * 0.35 + up * (at.y + 1.45)
+	_cine_cam.look_at(Vector3(at.x, at.y, at.z) + up * 1.36 + side * 0.08, up); _cine_cam.current = true
 
 var _cine_turn := -1
 ## Where the camera could stand and what it looks at. The first is the game's own camera.
@@ -2395,17 +2409,19 @@ func _demo(dt: float) -> void:
 		print("PASS " if ok else "FAIL ", what)
 		if not ok: set_meta("failed", true)
 	if "--portrait" in OS.get_cmdline_user_args() and demo_t >= 0.0:  # the landing's crew cards: once the demo has set him up (below), the hero stands on the street, turned three-quarters to the camera, no HUD
-		var ph: CharacterBody3D = player; ph.velocity = Vector3.ZERO; ph.arm_len = 2.4
+		var ph: CharacterBody3D = player; var walks := "--closeup" in OS.get_cmdline_user_args(); ph.arm_len = 2.4
+		if not walks: ph.velocity = Vector3.ZERO
 		var to_cam: Vector3 = (ph.arm.get_child(0) as Camera3D).global_position - ph.global_position
-		if ph.model: ph.model.rotation.y = atan2(to_cam.x, to_cam.z) + ph.turn + 0.35; ph._play("idle")  # the walk code's facing rule, pointed at the lens, a little off for three-quarters
+		if ph.model and not walks: ph.model.rotation.y = atan2(to_cam.x, to_cam.z) + ph.turn + 0.35; ph._play("idle")  # the walk code's facing rule, pointed at the lens, a little off for three-quarters
 		ui.hud.visible = false; map.visible = false; settings.minimap = false; action.banner_t = 0.0
 		var pcam: Camera3D = ph.arm.get_child(0)
 		if not pcam.current: pcam.current = true  # the hero switch leaves the fly-in camera up: the close shot is the player's own
 		if switching: switching = false; _freeze(false)  # and a frozen player never pulls the camera in
 		ph.arm.spring_length = 2.1
-		if "--closeup" in OS.get_cmdline_user_args(): _closeup(ph)
+		if walks: _closeup(ph)
 		if qa_t > 12.0:
-			check.call(ph.visible and not ui.hud.visible and not action.car and ((ph.arm.get_child(0) as Camera3D).current or (_cine_cam and _cine_cam.current)) and ph.arm.get_hit_length() < 2.6, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
+			if walks: check.call(ph.global_position.distance_to(Vector3(get_meta("card_at").x, 0, get_meta("card_at").y)) > 6.0 and _cine_cam.current, "%s walks at the camera (%.1f m so far)" % [who, ph.global_position.distance_to(Vector3(get_meta("card_at").x, 0, get_meta("card_at").y))])
+			check.call(ph.visible and not ui.hud.visible and not action.car and ((ph.arm.get_child(0) as Camera3D).current or (_cine_cam and _cine_cam.current)) and (walks or ph.arm.get_hit_length() < 2.6), "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s

@@ -22,24 +22,24 @@ SLOW, FAST = 60 / 90, 60 / 120   # one beat of the cruise cue and of the chase c
 
 # A shot: (source, event, nth, offset s, beats, look, words). source None = black. look: full, inset, doors (black opens onto it).
 # A word: (beat it lands on, text, style, x, y): big = Anton, red = Anton in red, small = Helvetica. x, y are the centre, 0 to 1.
-ACT1 = [(None, "", 0, 0, 2, "", [(0, "This is", "small", .5, .5)]),
+ACT1 = [(None, "", 0, 0, 1, "", [(0, "This is", "small", .5, .5)]),
         ("flyover", "title", 0, 3.0, 4, "doors", [(1, "VANCOUVER", "big", .5, .5)]),
-        ("Ben", "step_drive_to", 0, 6.0, 2, "full", [(0, "where", "small", .3, .5), (1, "RENT", "big", .52, .5)]),
+        ("Ben", "step_drive_to", 1, -14.2, 2, "full", [(0, "where", "small", .3, .36), (1, "RENT", "big", .5, .36)]),
         (None, "", 0, 0, 1, "", [(0, "costs more than", "small", .5, .5)]),
-        ("crash", "boom", 0, -0.3, 3, "full", [(0, "CRIME.", "red", .5, .5)]),
+        ("crash", "boom", 0, -0.3, 3, "full", [(0, "CRIME.", "red", .5, .82)]),
         (None, "", 0, 0, 2, "", [(0, "So one family", "small", .5, .44), (1, "went into business.", "small", .5, .54)])]
 ACT2 = [("Joshua", "boom", 0, 3.2, 3, "inset", [(0, "JOSHUA", "big", .5, .87)]),
-        ("Ben", "start_Ben", 0, 1.0, 3, "inset", [(0, "BEN", "big", .5, .87)]),
+        ("Ben", "step_pickup", 0, 0.2, 2, "inset", [(0, "BEN", "big", .5, .87)]),
         ("Brian", "step_kill", 0, 1.3, 3, "inset", [(0, "DAD", "big", .5, .87)]),
         ("Sarah", "step_pickup", 0, 0.05, 2, "inset", [(0, "SARAH", "big", .5, .87)]),
         (None, "", 0, 0, 1, "", [(0, "You can", "small", .5, .5)]),
-        ("Joshua", "step_drive_to", 0, 25.0, 2, "full", [(0, "DRIVE", "big", .5, .5)]),
-        ("Joshua", "kill_thief", 0, -0.9, 2, "full", [(0, "FIGHT", "big", .5, .5)]),
-        ("Expo", "step_foot_chase", 0, 0.5, 2, "full", [(0, "RUN", "big", .5, .5)]),
-        ("crash", "crash", 0, -0.8, 2, "full", [(0, "CRASH", "red", .5, .5)]),
-        ("Expo", "train", 0, 3.0, 4, "full", [(0, "race", "small", .3, .36), (1, "THE SKYTRAIN", "big", .5, .5)]),
-        ("Boat", "step_drive_to", 1, 6.0, 4, "full", [(0, "or take", "small", .37, .36), (1, "THE BOAT", "big", .5, .5)]),
-        ("Brookswood", "start_Brian", 0, 56.3, 4, "full", [(0, "all the way to", "small", .5, .36), (1, "BROOKSWOOD", "big", .5, .5)]),
+        ("Joshua", "step_drive_to", 0, 25.0, 2, "full", [(0, "DRIVE", "big", .5, .82)]),
+        ("Joshua", "kill_thief", 0, -0.9, 2, "full", [(0, "FIGHT", "big", .5, .84)]),
+        ("Expo", "step_foot_chase", 0, 3.2, 3, "full", [(0, "RUN", "big", .5, .84)]),
+        ("crash", "crash", 0, -0.8, 2, "full", [(0, "CRASH", "red", .5, .82)]),
+        ("Expo", "train", 0, 19.8, 4, "full", [(0, "race", "small", .5, .70), (1, "THE SKYTRAIN", "big", .5, .84)]),
+        ("Boat", "step_drive_to", 1, 5.4, 4, "full", [(0, "or take", "small", .5, .12), (1, "THE BOAT", "big", .5, .24)]),
+        ("Brookswood", "start_Brian", 0, 56.3, 4, "full", [(0, "all the way to", "small", .5, .13), (1, "BROOKSWOOD", "big", .5, .25)]),
         ("Brookswood", "start_Brian", 0, 79.0, 2, "full", [])]
 ACT3 = [(None, "", 0, 0, 2, "", [(0, "until", "small", .5, .5)]),
         ("police", "police", 0, 2.0, 3, "doors", [(1, "THE COPS", "big", .5, .5)]),
@@ -49,8 +49,8 @@ ACT3 = [(None, "", 0, 0, 2, "", [(0, "until", "small", .5, .5)]),
         ("crash", "boom", 1, -0.4, 1, "full", []), ("Brian", "step_chase", 0, 2.0, 1, "full", []),
         ("police", "shot_at", 3, -0.5, 1, "full", []), ("Joshua", "ram", 0, -0.6, 1, "full", []),
         ("police", "canucked", 0, -0.6, 3, "full", [])]
-END = [(None, "", 0, 0, 3, "", [(1, "Mom says", "small", .5, .5)]),
-       (None, "", 0, 0, 5, "", [(0, "DINNER'S", "big", .5, .36), (1, "AT SIX.", "red", .5, .62)]),
+END = [(None, "", 0, 0, 2, "", [(0, "Mom says", "small", .5, .5)]),
+       (None, "", 0, 0, 3, "", [(0, "DINNER'S", "big", .5, .36), (1, "AT SIX.", "red", .5, .62)]),
        ("flyover", "title", 0, 14.0, 7, "doors", [(1, "VANCOUVER VICE", "big", .5, .44), (3, "Free. Mac, Windows, Linux or your browser.", "small", .5, .62),
                                                   (4, "vancouvervice.jaybulb.com", "small", .5, .70)])]
 
