@@ -15,7 +15,8 @@ const CAR_TURN := -PI / 2     # the sedan's nose points down -X
 const BODIES := {"taxi": ["res://assets/cars/taxi.glb", 4.6, -PI / 2], "van": ["res://assets/cars/van.glb", 5.6, -PI / 2]}
 const MAX_PEDS := 32
 const MAX_CARS := 14
-const SPAWNS_PER_TICK := 3  # new walkers and new cars per _populate tick: a refill spreads over a few seconds, not one frame hitch
+const SPAWNS_PER_TICK := 3  # new walkers and new cars per _populate tick (a second): a refill spreads over a few seconds
+const SPAWN_GAP := 0.15     # seconds between two of them: building one is slow, so never two in a frame
 
 var main: Node
 var city: Node
@@ -29,6 +30,11 @@ var wanted_t := 0.0
 var kills := 0
 var cool := 0.0
 var spawn_t := 0.0
+var due := 0                  # walkers and cars still to make before the next _populate tick, one every SPAWN_GAP
+var due_t := 0.0
+var walk_spots: Array = []    # shuffled road points near you to make them at
+var park_spots: Array = []
+var _kept: Array = []         # the street's models, held so the last one leaving never means a read from disk mid-play
 var towed := 0                # cars towed off the carriageway (_populate)
 var shot_snd: AudioStreamPlayer3D
 var engine: AudioStreamPlayer3D
@@ -94,6 +100,9 @@ var searching := false        # stars are counting down: no cruiser close
 var heat := 0                 # bodies since the stars last cleared
 
 func _ready() -> void:
+	if not OS.has_feature("web"):  # behind the loading card (a phone browser is short of memory: there they load as they come)
+		for path in PEDS + [CAR, ANIMS] + BODIES.values().map(func(b): return b[0]):
+			if ResourceLoader.exists(path): _kept.append(load(path))
 	shot_snd = AudioStreamPlayer3D.new(); shot_snd.stream = load("res://assets/audio/gunshot.ogg"); shot_snd.bus = "SFX"; shot_snd.unit_size = 12.0; shot_snd.max_polyphony = 4; add_child(shot_snd)
 	var e: AudioStreamOggVorbis = load("res://assets/audio/engine.ogg"); e.loop = true
 	engine = AudioStreamPlayer3D.new(); engine.stream = e; engine.bus = "SFX"; engine.unit_size = 10.0; engine.volume_db = -8.0; add_child(engine)
@@ -117,7 +126,7 @@ func reset() -> void:
 	for c in cars: c.queue_free()
 	for c in cops: c.node.queue_free()
 	cops.clear(); blocks.clear(); cop_t = 0.0; block_t = 0.0
-	peds.clear(); cars.clear(); car = null; car_v = 0.0; wanted = 0; kills = 0; mission = {}; banner = ""
+	due = 0; peds.clear(); cars.clear(); car = null; car_v = 0.0; wanted = 0; kills = 0; mission = {}; banner = ""
 	_car_audio_off()
 
 func hero() -> CharacterBody3D: return main.player
@@ -131,8 +140,8 @@ func street_dir(p: Vector2) -> Vector2:
 
 func _populate(dt: float) -> void:
 	spawn_t -= dt
-	if spawn_t > 0.0: return
 	if main.shops and main.shops.inside != "": return  # in a store's room, high over its door: the street below keeps its people and cars
+	if spawn_t > 0.0: _spawn_due(dt); return
 	spawn_t = 1.0
 	var me := here()
 	for p in peds.duplicate():
@@ -151,24 +160,39 @@ func _populate(dt: float) -> void:
 		if city.road_dist(cp, 3.0) > 2.6: continue
 		var in_shot: bool = cam != null and cam.is_position_in_frustum(c.global_position)
 		if tt > 120.0 or tt > 20.0 and not in_shot: c.queue_free(); cars.erase(c); towed += 1
-	var near: Array = city.road_points_near(me, 70.0); near.shuffle()
-	var made := 0
-	for q in near:
-		if peds.size() >= MAX_PEDS or made >= SPAWNS_PER_TICK or "--nopeds" in OS.get_cmdline_user_args(): break  # --nopeds: route-only QA films
-		if q.distance_to(me) < 15.0: continue
+	walk_spots = city.road_points_near(me, 70.0); walk_spots.shuffle()
+	park_spots = city.road_points_near(me, 120.0); park_spots.shuffle()
+	due = SPAWNS_PER_TICK * 2; due_t = 0.0  # the first on the next physics step, so all six fit in the second
+
+## Between ticks: one walker, then one parked car, turn about, until the tick's share is made. Distances are checked
+## here, not when the spots were picked: you may have driven on (or switched hero) since.
+func _spawn_due(dt: float) -> void:
+	due_t -= dt
+	if due <= 0 or due_t > 0.0: return
+	due -= 1; due_t = SPAWN_GAP
+	if due % 2 == 1: _spawn_walker(here())
+	else: _spawn_parked(here())
+
+func _spawn_walker(me: Vector2) -> void:
+	if peds.size() >= MAX_PEDS or "--nopeds" in OS.get_cmdline_user_args(): return  # --nopeds: route-only QA films
+	while not walk_spots.is_empty():
+		var q: Vector2 = walk_spots.pop_back(); var d := q.distance_to(me)
+		if d < 15.0 or d > 110.0: continue
 		var s: Vector2 = preload("res://scripts/player.gd").curb(city, q)
-		if s != q: add_ped(s); made += 1
-	var far: Array = city.road_points_near(me, 120.0); far.shuffle()
-	made = 0
-	for q in far:
-		if cars.size() >= MAX_CARS or made >= SPAWNS_PER_TICK: break
-		if q.distance_to(me) < 8.0: continue
+		if s != q: add_ped(s); return
+
+func _spawn_parked(me: Vector2) -> void:
+	if cars.size() >= MAX_CARS: return
+	while not park_spots.is_empty():
+		var q: Vector2 = park_spots.pop_back(); var d := q.distance_to(me)
+		if d < 8.0 or d > 160.0: continue
 		var ok := true
 		for c in cars: if Vector2(c.global_position.x, c.global_position.z).distance_to(q) < 12.0: ok = false
 		if ok:
 			var roll := randf(); var kind := "taxi" if roll < 0.1 else ("van" if roll < 0.24 else "sedan")
-			var pc := add_car(q, street_dir(q), kind); made += 1
+			var pc := add_car(q, street_dir(q), kind)
 			if kind == "sedan": paint(pc, Color(traffic.PAINT[randi() % traffic.PAINT.size()]))
+			return
 
 func paint(n: Node3D, col: Color) -> void:
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
