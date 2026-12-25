@@ -12,7 +12,7 @@ const GONE := 10.0         # seconds without a word before a player is dropped
 var main: Node
 var ws: WebSocketPeer
 var others := {}           # id -> {to: Vector2, yaw, drive, name, quiet, node, anim}
-static var me := "%s %d" % [["Joshua", "Ben", "Dad", "Stranger"][Time.get_ticks_usec() % 4], 10 + Time.get_ticks_msec() % 90]  # kept from town to town; off the clock, so QA's seeded world stays the same
+static var me := "%s %d" % [["Joshua", "Ben", "Dad", "Sarah", "Stranger"][Time.get_ticks_usec() % 5], 10 + Time.get_ticks_msec() % 90]  # kept from town to town; off the clock, so QA's seeded world stays the same
 var _retry := 0.0
 var _send := 0.0
 

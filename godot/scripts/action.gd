@@ -63,6 +63,11 @@ const QUIPS := {
 		"stars": ["Oh, now they want to talk.", "Not today, officers.", "I have a service call at three."],
 		"lost": ["And they're gone.", "Back to work.", "Never saw me. Nobody ever does."],
 	},
+	"Sarah": {
+		"jack": ["You left it unlocked. That's on you.", "Finders, root access.", "I'll patch it later."],
+		"stars": ["That got logged.", "Okay, somebody read the alerts.", "I was never here."],
+		"lost": ["Connection closed.", "Logs deleted.", "And I'm a ghost again."],
+	},
 }
 var quip_t := 0.0
 var epilogue: Array = []  # the finale's closing lines, [title, line], played one at a time after MISSION PASSED
@@ -1256,6 +1261,56 @@ const MISSIONS := {
 			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "board": true, "text": "Pick up Sarah by the Steam Clock"},
 			{"type": "drive_to", "at": "office", "r": 16.0, "slow": 4.0, "time": 300.0, "clean": 2, "alight": true, "late": "She missed her interview", "text": "Get Sarah to her interview on Burrard. No cops", "say": ["SARAH", "\"On time. No cops. No stealing cars. ...Whose car is this?\""], "call": ["MOM", "Is your sister in the car? Drive like your sister is in the car."]},
 			{"type": "hold", "at": "office", "r": 25.0, "s": 8.0, "text": "Wait for Sarah", "say": ["SARAH", "\"How do I look? Don't answer that.\""]},
+		],
+	},
+	"guest_wifi": {
+		"giver": "JOSHUA", "hero": "Sarah", "title": "GUEST WI-FI", "sub": "You said you could get into FastFollow from the sidewalk. Prove it.",
+		"places": {"start": "home", "studio": [715, -129], "kerb": [715, -129, "curb"]},  # FastFollow by the Steam Clock
+		"car": ["start", "studio"], "reward": 900, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"Every email Pierce ever sent. He signs them 'Visionary'.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "studio", "r": 16.0, "slow": 4.0, "text": "Drive to FastFollow by the Steam Clock", "call": ["MOM", "Your brother says you're helping him with computers. That's nice. Did he eat?"]},
+			{"type": "walk_to", "at": "kerb", "r": 3.0, "text": "Get close enough for one bar of Wi-Fi"},
+			{"type": "hold", "at": "kerb", "r": 6.0, "s": 10.0, "text": "Guess the password. Stay in range", "say": ["SARAH", "\"It's 'password'. I'm almost insulted.\""]},
+			{"type": "kill", "at": "kerb", "n": 2, "text": "The vests want their Wi-Fi back (red tags)", "say": ["FASTFOLLOW", "\"Ma'am, that network is for guests.\""]},
+			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SARAH", "\"They called the cops over Wi-Fi.\""]},
+			{"type": "lose_stars", "at": "studio", "text": "Lose the cops"},
+		],
+	},
+	"two_factor": {
+		"giver": "BEN", "hero": "Sarah", "title": "TWO-FACTOR", "sub": "Vance's bank wants a code, and it goes to his bookkeeper's phone. He's on Harwood Street.",
+		"places": {"start": "home", "harwood": [-1038, 640, "curb"], "bank": [-893, 400, "curb"]},  # up the West End from her place, Vance's office at Davie and Burrard
+		"car": ["start", "bank"], "reward": 2200, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"His backup question was his mother's name. It's on the building.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "walk_to", "at": "harwood", "r": 20.0, "text": "Find the bookkeeper on Harwood Street"},
+			{"type": "foot_chase", "at": "harwood", "late": "The bookkeeper got away with the phone", "text": "He knows your face. Catch him (or drop him)", "say": ["THE BOOKKEEPER", "\"I just do the spreadsheets!\""]},
+			{"type": "pickup", "at": "drop", "color": "#3aa0ff", "text": "Grab the phone", "say": ["GOT IT", "41 percent battery and no passcode. A bookkeeper."]},
+			{"type": "steal", "text": "Get in a car (E)", "call": ["MOM", "I got a text with a code in it. Is that you? I sent it to your aunt."]},
+			{"type": "drive_to", "at": "bank", "r": 16.0, "slow": 4.0, "time": 240.0, "late": "The code expired", "text": "Get to Vance's office before the code runs out"},
+			{"type": "hold", "at": "bank", "r": 25.0, "s": 8.0, "text": "Move the deposits back where they came from", "say": ["SARAH", "\"Four hundred condos. Four hundred refunds.\""]},
+		],
+	},
+	"exit_interview": {
+		"giver": "SARAH", "hero": "Sarah", "title": "EXIT INTERVIEW", "sub": "The job I got? It's one of Vance's companies. Today's my first day. Also my last.",
+		"places": {"start": "home", "office": [-893, 400, "curb"]},  # where Joshua drove her in The Favour
+		"car": ["start", "office"], "reward": 4000, "film": 700.0, "limit": 1200.0,
+		"passed": "Sarah: \"One day of work. I'm putting it on my resume.\"",
+		"fail": ["CANUCKED", "BOOKED"],
+		"steps": [
+			{"type": "steal", "text": "Get in a car (E)"},
+			{"type": "drive_to", "at": "office", "r": 16.0, "slow": 4.0, "text": "Drive to work", "call": ["MOM", "First day! Did you bring a lunch? Be nice to everybody."]},
+			{"type": "walk_to", "at": "office", "r": 3.0, "text": "Badge in"},
+			{"type": "hold", "at": "office", "r": 6.0, "s": 8.0, "text": "Copy everything before the welcome lunch", "say": ["ORIENTATION", "\"We're a family here.\" There's a waiver."]},
+			{"type": "kill", "at": "office", "n": 2, "text": "Hand in your notice (red tags)", "say": ["SARAH", "\"I'd like to give two seconds' notice.\""]},
+			{"type": "chase", "at": "office", "text": "The boss is running with the server. Wreck the car", "say": ["HE'S RUNNING", "He put the whole server on the passenger seat. He buckled it in."]},
+			{"type": "kill", "at": "drop", "n": 1, "text": "He's out and shooting. Drop him", "say": ["HE'S OUT", "\"You're not eligible for rehire!\""]},
+			{"type": "pickup", "at": "drop", "color": "#9aa3ad", "text": "Grab the server"},
+			{"type": "stars", "n": 2, "text": "Lose the cops"},
+			{"type": "lose_stars", "at": "drop", "text": "Lose the cops"},
 		],
 	},
 	"dads_drive": {

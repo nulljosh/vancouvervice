@@ -7,6 +7,7 @@ body = src[src.index("const MISSIONS := {"):]; body = body[: body.index("\n}\n")
 b = re.split(r'\n\t"([a-z_]+)": \{', body)[1:]
 LANES = [("Joshua", "Joshua", "Get his MacBook back from Pierce and FastFollow"),
          ("Ben", "Ben", "Keep the garage door business alive"),
+         ("Sarah", "Sarah", "Hack the people who took it all"),
          ("Brian", "Dad", "Save the family business; ends on the finale")]
 chains = {k: [] for k, _, _ in LANES}
 for i in range(0, len(b), 2):
@@ -14,12 +15,12 @@ for i in range(0, len(b), 2):
     if '"steps"' not in t: continue
     h = re.search(r'"hero": "([A-Za-z]+)"', t); ti = re.search(r'"title": "([^"]*)"', t); r = re.search(r'"reward": (\d+)', t)
     if h and h.group(1) in chains: chains[h.group(1)].append((ti.group(1).title().replace("'S", "'s"), int(r.group(1)) if r else 0, b[i]))
-W, top, bh, gap = 1000, 150, 54, 26
+W, top, bh, gap = 1310, 150, 54, 26
 rows = max(len(c) for c in chains.values())
 H = top + rows * (bh + gap) + 90
 o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="-apple-system, Helvetica, Arial, sans-serif">',
      f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
-     f'<text x="{W//2}" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Vancouver Vice: the story ({sum(len(c) for c in chains.values())} missions, 3 heroes)</text>',
+     f'<text x="{W//2}" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Vancouver Vice: the story ({sum(len(c) for c in chains.values())} missions, {len(LANES)} heroes)</text>',
      f'<text x="{W//2}" y="62" font-size="13" fill="#5d7489" text-anchor="middle">Each hero\'s missions unlock in order. Tab switches hero any time; play the chains in any mix.</text>']
 cw = 290
 for li, (k, name, arc) in enumerate(LANES):

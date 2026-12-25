@@ -1,6 +1,6 @@
 # Vancouver Vice: the walkthrough
 
-Every story mission, hero by hero (Joshua, Ben, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.
+Every story mission, hero by hero (Joshua, Ben, Sarah, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.
 The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_demo`); `python3 tools/make_guide.py` rewrites this page from the mission table.
 
 ## Controls
@@ -177,7 +177,54 @@ Someone's hanging flyers on my customers' doors on Harwood. My logo, a QR code, 
 7. Drive: Get the list home to Yaletown
 
 
-## 12. DAD'S HARD DRIVE
+## 12. GUEST WI-FI
+
+**Sarah**, from Joshua. Pays $900.
+
+You said you could get into FastFollow from the sidewalk. Prove it.
+
+1. Get in: Get in a car (E)
+2. Drive: Drive to FastFollow by the Steam Clock
+3. Walk: Get close enough for one bar of Wi-Fi
+4. Hold: Guess the password. Stay in range
+5. Fight: The vests want their Wi-Fi back (red tags)
+6. Heat: Lose the cops
+7. Lose the cops: Lose the cops
+
+
+## 13. TWO-FACTOR
+
+**Sarah**, from Ben. Pays $2,200.
+
+Vance's bank wants a code, and it goes to his bookkeeper's phone. He's on Harwood Street.
+
+1. Walk: Find the bookkeeper on Harwood Street
+2. Foot Chase: He knows your face. Catch him (or drop him)
+3. Grab: Grab the phone
+4. Get in: Get in a car (E)
+5. Drive: Get to Vance's office before the code runs out
+6. Hold: Move the deposits back where they came from
+
+
+## 14. EXIT INTERVIEW
+
+**Sarah**, from Sarah. Pays $4,000.
+
+The job I got? It's one of Vance's companies. Today's my first day. Also my last.
+
+1. Get in: Get in a car (E)
+2. Drive: Drive to work
+3. Walk: Badge in
+4. Hold: Copy everything before the welcome lunch
+5. Fight: Hand in your notice (red tags)
+6. Chase: The boss is running with the server. Wreck the car
+7. Fight: He's out and shooting. Drop him
+8. Grab: Grab the server
+9. Heat: Lose the cops
+10. Lose the cops: Lose the cops
+
+
+## 15. DAD'S HARD DRIVE
 
 **Brian**, from Joshua. Pays $500.
 
@@ -194,7 +241,7 @@ Dad, someone pawned your hard drive. Every backup I own is on it. Get it back.
 
 Passed: Dad's hard drive is home
 
-## 13. REPO
+## 16. REPO
 
 **Brian**, from Ben. Pays $900.
 
@@ -207,7 +254,7 @@ Passed: Dad's hard drive is home
 7. Drive: Bring the van home to the garage
 
 
-## 14. SEAGULL SEASON
+## 17. SEAGULL SEASON
 
 **Brian**, from The Crew. Pays $600.
 
@@ -221,7 +268,7 @@ Dad keeps the backup USB in his fish and chips hand at Kits Beach. A seagull tak
 6. Drive: Get the backup home to the garage
 
 
-## 15. SPRING TENSION
+## 18. SPRING TENSION
 
 **Brian**, from Mom. Pays $250.
 
@@ -234,7 +281,7 @@ Dad keeps the backup USB in his fish and chips hand at Kits Beach. A seagull tak
 
 Passed: The Tesla owner offers to pay in exposure. Dad invoices him anyway.
 
-## 16. RAINY DAY
+## 19. RAINY DAY
 
 **Brian**, from Joshua. Pays $10,000.
 

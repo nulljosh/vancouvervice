@@ -104,6 +104,10 @@ jobs:
           - { hero: Brian, mission: spring_tension }
           - { hero: Ben, mission: smart_garage }
           - { hero: Ben, mission: door_hangers }
+          - { hero: Joshua, mission: the_favour }
+          - { hero: Sarah, mission: "" }
+          - { hero: Sarah, mission: two_factor }
+          - { hero: Sarah, mission: exit_interview }
     env: { GV: "4.7.2" }
     steps:
       - uses: actions/checkout@v4

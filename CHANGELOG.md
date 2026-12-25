@@ -4,7 +4,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 
 ## Unreleased
 New: Joshua looks like Joshua. His face is rebuilt from a photo, with brown eyes, his round tortoiseshell glasses and real hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.
-New: Sarah has her own face and long hair. She was a stand-in walker before.
+New: play as Sarah. Joshua's sister is the fourth hero on Tab, with her own face, long hair and a three-mission story: Guest Wi-Fi, Two-Factor and Exit Interview.
 New: the landing page is the game. It plays at the top of the page with no button to press first; downloads, the crew, the trailer and the missions are below it.
 New mission: The Favour. Joshua's sister Sarah is in the game. Pick her up by the Steam Clock and get her to a job interview on Burrard in five minutes. She won't get in with cops around, and two stars on the way loses her.
 Fix: Ben's cap. It had slid down over his eyes. It's a new cap now, deeper, with a half-moon opening and a curved strap, and it sits at his hairline. It's a normal size too, and his hair lies flat under it.

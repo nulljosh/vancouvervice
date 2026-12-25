@@ -11,6 +11,9 @@ const HEROES := {
 	# Joshua's brother: Yaletown, grey hoodie, blue snapback (player._hat). Same rig, so Joshua's clips again.
 	"Ben": {"scene": "res://assets/ben.glb", "at": Vector2(-203, 978),
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true, "hat_fit": Vector3(0.885, 0.9, 0.955), "hat_tilt": 0.24, "hat_ahead": -0.012, "hair_fit": 1.08}},
+	# Joshua's sister: the West End, long brown hair. Same rig again.
+	"Sarah": {"scene": "res://assets/sarah.glb", "at": Vector2(-959, 579),
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
 }
 # QA only (`--demo --as Ben`): Ben has no missions yet, so the demo drives him around on the step runner.
 var SAVE := "user://save.json"  # the current slot's file; QA runs use their own file so they never touch a real save
@@ -373,7 +376,7 @@ func _freeze(on: bool) -> void:
 	player.set_physics_process(not on and not (action and action.car)); player.set_process_unhandled_input(not on)
 	if player.anim: player.anim.speed_scale = 0.0 if on else 1.0
 
-## Tab order: Joshua, Dad, Ben, back to Joshua.
+## Tab order: Joshua, Dad, Ben, Sarah, back to Joshua.
 func next_hero() -> String:
 	var ks: Array = HEROES.keys()
 	return ks[(ks.find(who) + 1) % ks.size()]
@@ -954,7 +957,9 @@ func _qa(dt: float) -> void:
 		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face
 		var hat: Node = player.model.find_child("Hat", true, false) if player.model else null
 		check.call(who == "Ben" and player.model != null and hat != null, "Ben plays, in his blue snapback")
-		check.call(next_hero() == "Joshua", "Tab goes from Ben back to Joshua")
+		check.call(next_hero() == "Sarah", "Tab goes from Ben to Sarah")
+		_become("Sarah"); check.call(player.model != null and player.anim != null and player.anim.has_animation("Run_02") and player.gun != null, "Sarah plays, with the moves and the gun of the others")
+		check.call(next_hero() == "Joshua", "Tab goes from Sarah back to Joshua"); _become("Ben")
 	if at.call(11.6):
 		shot.call("_8.png"); Input.action_release("look_back"); player.arm_len = get_meta("arm")
 		_become("Brian"); check.call(who == "Brian" and player.model != null, "Tab switches to Dad")
@@ -1174,6 +1179,7 @@ func _qa_runner(check: Callable) -> void:
 	check.call(odd.is_empty(), "every mission step is a known kind at a named place (%d missions%s)" % [A.MISSIONS.size(), (": " + ", ".join(odd)) if odd else ""])
 	var d1: Array = A.done.duplicate(); A.done = ["no_pay_no_door", "sliding_doors", "smart_garage"]
 	check.call(A.next_for("Ben") == "door_hangers", "Ben's fourth job comes after Smart Garage (%s)" % A.next_for("Ben"))
+	A.done = []; check.call(A.next_for("Sarah") == "guest_wifi", "Sarah's story starts with Guest Wi-Fi (%s)" % A.next_for("Sarah"))
 	A.done = d1
 	A._mission(0.6); check.call(A.mission.step == 0 and A.objective() == "Hold the spot  1s", "hold counts down in the objective (%s)" % A.objective())
 	A._mission(0.6); check.call(A.mission.step == 1, "hold: 1 s inside the marker finishes the step")
@@ -2191,7 +2197,7 @@ func _stash_handoff(out: Dictionary) -> void:
 	var text := JSON.stringify(out)
 	if not write_file(HANDOFF, text): Engine.set_meta("vv_handoff", JSON.parse_string(text))  # parsed, so it reads like the file
 
-## The crew's state rides along on every reload: spots and towns of all three heroes.
+## The crew's state rides along on every reload: spots and towns of every hero.
 func _carry(out: Dictionary, live := true) -> void:
 	if live:  # mid-game: where the hero stands now (not when resuming a save from the title)
 		if player: spots[who] = Vector2(player.global_position.x, player.global_position.z)

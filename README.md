@@ -23,7 +23,7 @@ The map is the real city from OpenStreetMap. The desktop game covers the whole L
 </p>
 
 ## The game
-Sixteen story missions for Joshua, Ben and their dad, Brian, then side jobs. Fists and guns, cars that blow up, five-star cops, live weather and radio. Mom calls at terrible moments.
+Nineteen story missions for Joshua, Ben, their sister Sarah and their dad, Brian, then side jobs. Fists and guns, cars that blow up, five-star cops, live weather and radio. Mom calls at terrible moments.
 
 ## Play
 Free for Mac, Windows, Linux and Android from [releases](https://github.com/nulljosh/vancouvervice/releases/latest). Play in the browser on a computer or phone at [vancouvervice.jaybulb.com/play](https://vancouvervice.jaybulb.com/play). The iPhone and iPad app is next.
@@ -31,7 +31,7 @@ Free for Mac, Windows, Linux and Android from [releases](https://github.com/null
 The [player guide](docs/guide.md) has the main controls and every story mission. All the keys are in Settings > Controls.
 
 ## Timeline
-<img src="docs/story.svg" alt="The story: 16 missions across Joshua, Ben and Dad" width="100%">
+<img src="docs/story.svg" alt="The story: 19 missions across Joshua, Ben, Sarah and Dad" width="100%">
 
 Every version, shipped and planned, with dates: see the [roadmap](roadmap.md#timeline). Every release is in the [changelog](CHANGELOG.md).
 
