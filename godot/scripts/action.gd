@@ -619,7 +619,8 @@ func shoot() -> void:
 	var from: Vector3 = h.cam.global_position
 	var fwd: Vector3 = -h.cam.global_transform.basis.z
 	if auto.has("aim"): fwd = (auto.aim - from).normalized()
-	elif assist and car == null:  # aim assist: a round that would just miss someone close to the crosshair finds them
+	elif car: from += fwd * maxf(0.0, (car.global_position + Vector3(0, 1.6, 0) - from).dot(fwd))  # a drive-by: the chase camera hangs well back, so the round starts level with your car, not in whatever is behind it
+	elif assist:  # aim assist: a round that would just miss someone close to the crosshair finds them
 		var best := 0.07; var snap := fwd
 		for p in peds:
 			if p.dead: continue

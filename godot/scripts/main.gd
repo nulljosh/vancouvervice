@@ -1584,7 +1584,16 @@ func _qa_damage(check: Callable) -> void:
 	player.cam.global_position = a.global_position + Vector3(0, 2.6, 0); A.auto.aim = b.global_position + Vector3(0, 0.8, 0)
 	A.ammo = A.mag(); A.cool = 0.0; A.reload_t = 0.0; A.shoot()
 	check.call(up and held > 1.1 and D.hp(b) < hp_b and D.hp(a) == hp_own, "a drive-by: the view stays out the side (%.2f rad), and the round hits the other car (hp %.0f -> %.0f)" % [held, hp_b, D.hp(b)])
-	A.auto.erase("aim"); A.car = null; player.cam.position = cam_at; b.set_meta("hp", hp_b)
+	# a van on your tail, between the chase camera and your car, doesn't soak up the rounds you fire ahead
+	A.auto.erase("aim"); b.set_meta("hp", hp_b)
+	var cam_rot: Vector3 = player.cam.rotation; var ahead: Vector3 = b.global_position - a.global_position; ahead.y = 0.0; ahead = ahead.normalized()
+	var tail: Node3D = A.add_car(far, Vector2(ahead.x, ahead.z), "van"); tail.global_position = a.global_position - ahead * 6.0
+	player.cam.global_position = a.global_position - ahead * 9.5 + Vector3(0, 2.2, 0); player.cam.look_at(b.global_position + Vector3(0, 0.8, 0))
+	var blocked_view: bool = A.shot_ray(player.cam.global_position, -player.cam.global_transform.basis.z, 60.0).get("car") == tail
+	A.ammo = A.mag(); A.cool = 0.0; A.reload_t = 0.0; A.shoot()
+	check.call(blocked_view and D.hp(b) < hp_b and D.hp(tail) == 100.0, "a drive-by with a van on your tail: the round clears it and hits the car ahead (hp %.0f -> %.0f, van %.0f)" % [hp_b, D.hp(b), D.hp(tail)])
+	A.cars.erase(tail); tail.free()
+	A.car = null; player.cam.rotation = cam_rot; player.cam.position = cam_at; b.set_meta("hp", hp_b)
 	if not touch0: Engine.remove_meta("touch")
 	player.driving = was_driving; player.drive_car = null; player.aim_t = 0.0; player._process(0.0)
 	# 5. keep hurting it: smoke, fire, then it blows up and stays a wreck nobody can drive
