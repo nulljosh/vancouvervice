@@ -47,8 +47,11 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
   const until = async (ok, secs) => { const t = Date.now(); let s; do { s = await look(); if (s.vv.lost || log.some((l) => /^\[crash\]|Aborted|RuntimeError/.test(l))) return null; if (ok(s)) return s; await page.waitForTimeout(500); } while (Date.now() - t < secs * 1000); return null; };
   const tap = (x, y) => (touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   const finger = (type, x, y) => page.evaluate(([type, x, y]) => {
-    const c = document.querySelector('canvas'), t = new Touch({ identifier: 7, target: c, clientX: x, clientY: y, pageX: x, pageY: y }), l = type === 'touchend' ? [] : [t];
-    c.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: l, targetTouches: l, changedTouches: [t] }));
+    const c = document.querySelector('canvas'), at = { identifier: 7, target: c, clientX: x, clientY: y, pageX: x, pageY: y }, how = { bubbles: true, cancelable: true };
+    let t, e;
+    try { t = new Touch(at); const l = type === 'touchend' ? [] : [t]; e = new TouchEvent(type, { ...how, touches: l, targetTouches: l, changedTouches: [t] }); }
+    catch { t = at; const l = type === 'touchend' ? [] : [t]; e = Object.assign(new Event(type, how), { touches: l, targetTouches: l, changedTouches: [t] }); }  // WebKit on Linux will not make a Touch
+    c.dispatchEvent(e);
   }, [type, x, y]);
 
   let s = null;
@@ -92,9 +95,9 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
     await page.evaluate(() => { const g = document.querySelector('canvas').getContext('webgl2'); g.getExtension('WEBGL_lose_context').loseContext(); });
     await page.waitForSelector('text=Try again', { timeout: 60000 }).catch(() => {}); await shot('5_lost');
     if (check(await page.locator('text=Try again').count(), 'a lost context gets a clear message')) {
-      await page.click('text=Try again'); await page.waitForFunction(() => window.vv && !vv.lost, null, { timeout: 60000 }).catch(() => {});  // the new page, not the one with the message on it
+      const before = log.splice(0); await page.click('text=Try again'); await page.waitForFunction(() => window.vv && !vv.lost, null, { timeout: 60000 }).catch(() => {});  // the new page, not the one with the message on it
       s = await until((s) => s.vv.lite && ['intro', 'title'].includes(s.p.state), PLAYABLE_S);
-      check(s && s.gl[0] * s.gl[1] <= 1600 * 900, `Try again comes back lighter (canvas ${s?.gl.join('x')})`); await shot('6_again');
+      check(s && s.gl[0] * s.gl[1] <= 1600 * 900, `Try again comes back lighter (canvas ${s?.gl.join('x')})`); await shot('6_again'); log.unshift(...before);
     }
   }
   writeFileSync(join(out, `${wk ? 'webkit' : 'chromium'}_${name}.txt`), log.join('\n'));
