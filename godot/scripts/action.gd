@@ -584,7 +584,7 @@ func _home(p: Vector2) -> Vector2: return p if main.area == "downtown" else city
 const VPD := Vector2(269.0, 2013.0)    # 2120 Cambie St, 49.2652, -123.1150
 var book_t := 0.0
 func booked() -> void:
-	book_t = 0.0; _respawn(_home(VPD), 200, "BOOKED", "Released from VPD on Cambie. -$200" if main.area == "downtown" else "Released from the RCMP detachment. -$200")
+	book_t = 0.0; _respawn(_home(VPD), 200, "BOOKED", "Released from the station on Cambie. -$200" if main.area == "downtown" else "Released from the local detachment. -$200")
 
 var lives := 0
 func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:

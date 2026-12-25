@@ -11,7 +11,7 @@
 
 <p align="center"><img src="docs/img/render-getaway.jpg" alt="Crimecouver key art: three people in a speedboat race under a bridge at night, police lights above them and downtown behind"></p>
 
-Rent is four grand and it rains nine months a year. Steal a car on Granville, rob the 7-Eleven, lose the cops on the Burrard Bridge.
+It rains nine months a year. Steal a car on Granville, rob the 6-Twelve, lose the cops on the Burrard Bridge.
 
 The map is the real city from OpenStreetMap. The desktop game covers the whole Lower Mainland, out Highway 1 to Chilliwack.
 
