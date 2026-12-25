@@ -1,0 +1,5 @@
+# The browser game's big files are asked for by version (?v=, tools/web_boot.js), so browsers can keep them for good.
+/native/*.pck
+  Cache-Control: public, max-age=31536000, immutable
+/native/maps/*
+  Cache-Control: public, max-age=31536000, immutable

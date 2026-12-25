@@ -28,18 +28,24 @@ jobs:
           sh ../tools/web_textures.sh
           ../godot-bin --headless --import . 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && exit 1 || true
           ../godot-bin --headless --export-release "Web" export/web/index.html
-          cp ../tools/web_boot.js export/web/boot.js
+          sed "s/var V = \"dev\"/var V = \"${GITHUB_SHA::7}\"/" ../tools/web_boot.js > export/web/boot.js; grep -q "var V = \"${GITHUB_SHA::7}\"" export/web/boot.js
+          ../godot-bin --headless --path . -s ../tools/web_packs.gd -- export/web 2>&1 | tee packs.log; if grep -qE "^FAIL|ERROR" packs.log; then exit 1; fi
+          ../godot-bin --headless --path . -s ../tools/web_maps.gd -- export/web/maps 2>&1 | tee maps.log; if grep -q "ERROR" maps.log; then exit 1; fi
+          for n in street heroes art music; do test -s export/web/$n.pck; done; test -s export/web/maps/downtown.start.json
+          node ../tests/web_size.mjs export/web
           ls -la export/web
       - name: Headless QA (gates the deploy; any engine ERROR fails it too)
         working-directory: godot
         run: |
           timeout 150 ../godot-bin --headless --path . -- --qa /tmp/qa 2>&1 | tee qa.log; grep -q "QA ALL PASS" qa.log
-          ! grep -E "^(SCRIPT )?ERROR" qa.log | grep -v "resources still in use at exit"  # runtime errors only: the shutdown leak report varies run to run
+          # and the same checks on a city that grew in behind the start streets, as in a browser
+          timeout 240 ../godot-bin --headless --path . -- --qa /tmp/qaw --weblight > qaw.log 2>&1 || true; grep -E "^FAIL|^grow|^whole city|browser|QA A|QA F|ERROR" qaw.log | head -40; grep -q "QA ALL PASS" qaw.log
+          for l in qa.log qaw.log; do if grep -E "^(SCRIPT )?ERROR" $l | grep -v "resources still in use at exit"; then exit 1; fi; done  # runtime errors only: the shutdown leak report varies run to run
       - name: Shaders compile in the browser's renderer (gates the deploy; headless QA never compiles a shader)
         working-directory: godot
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri > /dev/null
-          timeout 300 xvfb-run -a -s "-screen 0 1280x720x24" ../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution 640x360 --fixed-fps 30 --quit-after 400 -- --qa /tmp/sh --rain --hour 21 --weblight > sh.log 2>&1 || true
+          timeout 480 xvfb-run -a -s "-screen 0 1280x720x24" ../godot-bin --rendering-method gl_compatibility --rendering-driver opengl3 --path . --resolution 640x360 --fixed-fps 30 --quit-after 900 -- --qa /tmp/sh --rain --hour 21 --weblight > sh.log 2>&1 || true
           grep -iE "OpenGL API|shader error|compilation failed|error compiling|linking failed" sh.log | head -20 || true
           grep -q "OpenGL API" sh.log || { echo "no GL context: the check did not run"; exit 1; }
           if grep -qiE "shader error|compilation failed|error compiling|linking failed" sh.log; then exit 1; fi
@@ -63,7 +69,7 @@ jobs:
     needs: export
     runs-on: ubuntu-24.04
     timeout-minutes: 45
-    strategy: { fail-fast: false, matrix: { engine: [chromium, webkit], screens: ["imac laptop", "upright sideways"] } }
+    strategy: { fail-fast: false, matrix: { engine: [chromium, webkit], screens: ["imac laptop laptop+play", "imac+play laptop+page", "upright sideways", "upright+play sideways+play upright+page"] } }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,7 +82,7 @@ jobs:
       - run: WEB_ENGINE=${{ matrix.engine }} node tests/web_play.mjs out web ${{ matrix.screens }}
       - id: tag
         if: always()
-        run: echo "n=$(echo '${{ matrix.screens }}' | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+        run: echo "n=$(echo '${{ matrix.screens }}' | cut -d' ' -f1 | tr + _)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "play-${{ matrix.engine }}-${{ steps.tag.outputs.n }}", path: out/, retention-days: 7 }

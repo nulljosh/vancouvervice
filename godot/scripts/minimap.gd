@@ -3,6 +3,7 @@ extends Control
 ## map data); the radar is a round window onto it that turns with the camera, the big map (M, or Map in the pause menu)
 ## is the same texture flat, north up, with wheel zoom and drag. Overlays: you, the objective, cops and targets.
 
+const Slice := preload("res://scripts/slice.gd")
 const MPP := 2.5                       # metres per map pixel (more on big maps, so the texture stays under 8192 px)
 var mpp := MPP
 const LAND := Color("#2a2f35")
@@ -35,6 +36,7 @@ void fragment() {
 """
 
 var main: Node
+var land: Node   # the city this map is of, while it is still being built behind the one you are in (web.gd)
 var origin := Vector2.ZERO             # world x, z of map pixel (0, 0)
 var size_px := Vector2i.ONE
 var tex: Texture2D
@@ -58,18 +60,23 @@ func build(data: Dictionary, host: Node) -> void:
 	main = host
 	var lo := Vector2(INF, INF); var hi := Vector2(-INF, -INF)
 	for r in data.get("roads", []):
+		if Slice.due(): await Slice.rest()
 		for q in r.p: lo = lo.min(Vector2(q[0], q[1])); hi = hi.max(Vector2(q[0], q[1]))
 	lo -= Vector2(300, 300); hi += Vector2(300, 300)
 	mpp = maxf(MPP, maxf(hi.x - lo.x, hi.y - lo.y) / 8000.0)
 	origin = lo; size_px = Vector2i(ceili((hi.x - lo.x) / mpp), ceili((hi.y - lo.y) / mpp))
 	var vp := SubViewport.new(); vp.size = size_px; vp.disable_3d = true; vp.transparent_bg = false
-	vp.render_target_update_mode = SubViewport.UPDATE_ONCE; add_child(vp)
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED; add_child(vp)
 	var bg := ColorRect.new(); bg.color = LAND; bg.size = Vector2(size_px); vp.add_child(bg)
-	var tri := MeshInstance2D.new(); tri.mesh = _fills(data); vp.add_child(tri)
-	var lines := Node2D.new(); vp.add_child(lines)
-	lines.draw.connect(_roads.bind(lines, data.get("roads", [])))
+	var tri := MeshInstance2D.new(); tri.mesh = await _fills(data); vp.add_child(tri)
+	var roads: Array = data.get("roads", []); var some := roads.size() if Slice.share == 0 else 1500
+	for major in [false, true]:
+		for i in range(0, roads.size(), maxi(some, 1)):  # sliced, a batch of streets is drawn each frame
+			var lines := Node2D.new(); vp.add_child(lines); lines.draw.connect(_roads.bind(lines, roads.slice(i, i + some), major))
+			if Slice.share > 0: await Slice.rest()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE  # drawn once, when every street is in
 	tex = vp.get_texture()
-	_graph(data.get("roads", []))
+	await _graph(roads)
 	mat = ShaderMaterial.new(); mat.shader = Shader.new(); mat.shader.code = SHADER
 	mat.set_shader_parameter("map", tex); mat.set_shader_parameter("map_m", Vector2(size_px) * mpp)
 	disc = ColorRect.new(); disc.material = mat; disc.show_behind_parent = true; disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -85,6 +92,7 @@ func _fills(data: Dictionary) -> ArrayMesh:
 	var v := PackedVector2Array(); var c := PackedColorArray()
 	for layer in [["water", WATER], ["parks", PARK], ["buildings", BLDG]]:
 		for poly in data.get(layer[0], []):
+			if Slice.due(): await Slice.rest()
 			var ring: Array = poly.p if poly is Dictionary else poly
 			if ring.size() < 3: continue
 			var pts := PackedVector2Array()
@@ -97,19 +105,19 @@ func _fills(data: Dictionary) -> ArrayMesh:
 	return m
 
 ## Streets drawn at their real width; the wide arterials and highways in yellow, like a road atlas.
-func _roads(n: Node2D, roads: Array) -> void:
-	for major in [false, true]:
-		for r in roads:
-			var w: float = r.get("w", 8.0)
-			if (w >= 15.0) != major: continue
-			var pts := PackedVector2Array()
-			for q in r.p: pts.append(_px(q[0], q[1]))
-			if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / mpp, 1.6), true)
+func _roads(n: Node2D, roads: Array, major: bool) -> void:
+	for r in roads:
+		var w: float = r.get("w", 8.0)
+		if (w >= 15.0) != major: continue
+		var pts := PackedVector2Array()
+		for q in r.p: pts.append(_px(q[0], q[1]))
+		if pts.size() > 1: n.draw_polyline(pts, MAJOR if major else ROAD, maxf(w / mpp, 1.6), true)
 
 ## Streets as a graph: OSM roads share their junction points, so equal coordinates join up. Pieces through buildings are left out.
 func _graph(roads: Array) -> void:
 	var ids := {}
 	for r in roads:
+		if Slice.due(): await Slice.rest()
 		if not (r.get("k", "") in DRIVE): continue
 		var prev := -1
 		for q in r.p:
@@ -125,12 +133,14 @@ func _graph(roads: Array) -> void:
 		if comp.has(id): continue
 		var c := comp.size(); var todo := [id]; var n := 0; comp[id] = c
 		while not todo.is_empty():
+			if Slice.due(): await Slice.rest()
 			var u: int = todo.pop_back(); n += 1
 			for v in astar.get_point_connections(u):
 				if not comp.has(v): comp[v] = c; todo.append(v)
 		if n > best_n: best_n = n; best_c = c
 	_cell_ids.clear()
 	for id in astar.get_point_ids():
+		if Slice.due(): await Slice.rest()
 		if comp[id] != best_c: astar.set_point_disabled(id, true); continue
 		var q := astar.get_point_position(id); var k := Vector2i(floori(q.x / CELL), floori(q.y / CELL))
 		if not _cell_ids.has(k): _cell_ids[k] = PackedInt32Array()
@@ -161,7 +171,7 @@ func nearest(p: Vector2) -> int:
 func _clear(a: Vector2, b: Vector2) -> bool:
 	var n := maxi(1, ceili(a.distance_to(b) / 5.0))
 	for i in range(1, n):
-		if main.city.blocked(a.lerp(b, float(i) / n)): return false
+		if (land if land else main.city).blocked(a.lerp(b, float(i) / n)): return false
 	return true
 
 func _set_waypoint(screen: Vector2) -> void:

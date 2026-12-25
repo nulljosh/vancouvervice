@@ -2,6 +2,7 @@ extends Node3D
 ## Street furniture: trees and lamp posts along every sidewalk, drawn as MultiMeshes in 250 m chunks so far ones cull.
 ## Positions come from city.kerb_pts (just behind the kerb, clear of junctions); anything inside a building is skipped.
 
+const Slice := preload("res://scripts/slice.gd")
 const CHUNK := 250.0
 const SEE := 420.0
 const SIGN_COL := {"restaurant": Color("#ffd23f"), "cafe": Color("#ffb37a"), "fast_food": Color("#ff6b5e"), "bar": Color("#ff5fa2"), "pub": Color("#ff5fa2"), "grocery": Color("#8fe38a"), "pharmacy": Color("#7fd6ff"), "bank": Color("#9fb7ff")}
@@ -25,6 +26,7 @@ static func at(lat: float, lon: float) -> Vector3:
 func furniture(astar: AStar2D, city: Node) -> void:
 	var poles := []; var arms := []; var heads := []; var lamps := []; var seen := {}
 	for id in astar.get_point_ids():
+		if Slice.due(): await Slice.rest()
 		var cn := astar.get_point_connections(id)
 		if cn.size() < 3: continue
 		var c: Vector2 = astar.get_point_position(id); var g := Vector2i(floori(c.x / 30.0), floori(c.y / 30.0))
@@ -47,6 +49,7 @@ func furniture(astar: AStar2D, city: Node) -> void:
 			lamps.append([Transform3D(bs, p3 + t3 * 3.6 + Vector3(0, 4.75, 0)), Color(preload("res://scripts/traffic.gd").sig_off(c), float(k), 0, 0)])  # pole k shows axis k
 	var hyd := []
 	for q in city.kerb_pts:
+		if Slice.due(): await Slice.rest()
 		if hash(Vector2i(roundi(q.x), roundi(q.y))) % 29 == 7 and not city.blocked(q): hyd.append(Transform3D(Basis(), Vector3(q.x, 0.36, q.y)))
 	var pm := CylinderMesh.new(); pm.top_radius = 0.08; pm.bottom_radius = 0.11; pm.height = 5.4; pm.radial_segments = 6; pm.rings = 1; pm.material = _mat(Color("#2b2e33"))
 	var am := BoxMesh.new(); am.size = Vector3(3.8, 0.12, 0.12); am.material = pm.material
@@ -140,6 +143,7 @@ func build(city: Node) -> void:
 	var i := 0
 	for p in city.kerb_pts:
 		i += 1
+		if Slice.due(): await Slice.rest()
 		if city.blocked(p): continue
 		var k := Vector2i(floori(p.x / CHUNK), floori(p.y / CHUNK))
 		if not cells.has(k): cells[k] = {"trees": [], "lamps": []}
@@ -155,6 +159,7 @@ func build(city: Node) -> void:
 	var hm := _mat(Color("#fff1c9")); hm.emission_enabled = true; hm.emission = Color("#ffe6a0"); hm.emission_energy_multiplier = 1.2; head.material = hm; lamp_mat = hm
 	var n := 0
 	for k in cells:
+		if Slice.due(): await Slice.rest()
 		var c: Dictionary = cells[k]
 		_multi(trunk, c.trees, 1.3, true, k); _multi(crown, c.trees, 3.2, true, k, true)
 		_multi(pole, c.lamps, 3.0, false, k); _multi(head, c.lamps, 6.0, false, k)

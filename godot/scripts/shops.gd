@@ -13,6 +13,7 @@ extends Node3D
 ## on the pad is kept in the save (kind, paint, upgrades) and waits there next time. The respray also sells upgrades
 ## while you sit in the bay: engine (two levels, +15% top speed and +25% pickup each) and armour plating (half damage).
 
+const Slice := preload("res://scripts/slice.gd")
 const GOODS := [["smg", 300], ["shotgun", 500], ["rifle", 1000], ["sniper", 1500], ["launcher", 3000], ["armour", 250]]
 const SPRAY := 100
 const PAINTS := ["#b3122e", "#0f3d8c", "#e8e8ea", "#1b1c1f", "#2f6f4e", "#c9a227", "#5b2a6e", "#7f8c99"]
@@ -107,6 +108,7 @@ func build(pois: Array) -> void:
 		if p[2] in ["grocery", "pharmacy", "convenience"]: cand.append(Vector2(p[0], p[1]))
 	cand.sort_custom(func(x: Vector2, y: Vector2): return x.length() < y.length())
 	for q: Vector2 in cand:  # nearest the middle of town first, 150 m apart, clear of the gun store
+		if Slice.due(): await Slice.rest()
 		var at := _kerb(q)
 		if at.distance_to(gun_at) < 60.0 or at.distance_to(q) > 40.0: continue
 		var ok := true
@@ -118,12 +120,14 @@ func build(pois: Array) -> void:
 	cl.sort_custom(func(x: Vector2, y: Vector2): return x.length() < y.length())
 	for q: Vector2 in cl:  # nearest the middle first, 250 m apart, clear of the gun store and the 24/7s
 		if threads.size() >= 4: break
+		if Slice.due(): await Slice.rest()
 		var at := _kerb(q); var ok := at.distance_to(q) < 40.0 and at.distance_to(gun_at) > 60.0
 		for t in threads: if t.distance_to(at) < 250.0: ok = false
 		for st in stores: if st.at.distance_to(at) < 30.0: ok = false
 		if ok: threads.append(at); _store(at, "THREADS", Color("#c9a0ff"))
 	for e in city.big_kerb:  # gas: a clear 11 x 12 m lot behind the kerb, 500 m apart, clear of the other shops
 		if gas.size() >= 3: break
+		if Slice.due(): await Slice.rest()
 		var kp: Vector2 = e[0]; var out: Vector2 = e[1]; var along := out.orthogonal(); var ok := true
 		for g in gas: if g.at.distance_to(kp) < 500.0: ok = false
 		for st in stores: if st.at.distance_to(kp) < 80.0: ok = false
@@ -137,6 +141,7 @@ func build(pois: Array) -> void:
 	if main.area == "downtown": for h in main.HEROES: hp.append(main.HEROES[h].at)
 	else: hp.append(city.open_spot(Vector2(90, 90)))
 	for p: Vector2 in hp:
+		if Slice.due(): await Slice.rest()
 		var at := _kerb(p); var pad := at; var hd := INF
 		for q: Vector2 in city.road_points_near(at, 80.0):
 			if q.distance_to(at) > 6.0 and q.distance_to(at) < hd: hd = q.distance_to(at); pad = q
@@ -152,6 +157,7 @@ func build(pois: Array) -> void:
 			ps.sort_custom(func(x: Vector2, y: Vector2): return x.length() < y.length())
 			for q: Vector2 in ps:
 				if left <= 0: break
+				if Slice.due(): await Slice.rest()
 				var at := _kerb(q)
 				if at.distance_to(q) > 40.0 or not _apart(at, w[0]): continue
 				parlours.append({"kind": w[0], "at": at}); left -= 1; _store(at, w[2], Color(str(LOOK[w[0]][3])))
@@ -267,7 +273,7 @@ func _furnish() -> void:
 
 ## Someone behind the counter: a walker model standing still.
 func _clerk(k: int) -> void:
-	var path: String = action.PEDS[k]; var n: Node3D = (load(path) as PackedScene).instantiate(); _room.add_child(n); n.position = Vector3(0, 0, -2.3)
+	var path: String = action.PEDS[action.who(k)]; var n: Node3D = (load(path) as PackedScene).instantiate(); _room.add_child(n); n.position = Vector3(0, 0, -2.3)
 	action._dress(n, 0.6, action.PED_TOP.get(path.get_file().get_basename(), ""))
 	var f := n.find_children("*", "AnimationPlayer", true, false)
 	if f.is_empty(): return
@@ -444,11 +450,21 @@ func _rob_end() -> void:
 	main.mark("robbed"); _show()
 
 func _kerb(p: Vector2) -> Vector2:
-	var best := p; var bd := INF
-	for q in city.kerb_pts:
-		var d: float = q.distance_squared_to(p)
-		if d < bd and not city.blocked(q): bd = d; best = q
+	if _kerbs.is_empty():  # by 50 m cell: this is asked for every shop, and there are 80,000 kerb spots downtown
+		for q in city.kerb_pts:
+			var k := Vector2i(floori(q.x / 50.0), floori(q.y / 50.0))
+			if not _kerbs.has(k): _kerbs[k] = []
+			_kerbs[k].append(q)
+	var best := p; var bd := INF; var c := Vector2i(floori(p.x / 50.0), floori(p.y / 50.0))
+	for r in 200:
+		if bd <= pow((r - 1) * 50.0, 2) and r > 0: break
+		for cell in city._ring(c, r):
+			for q: Vector2 in _kerbs.get(cell, []):
+				var d := q.distance_squared_to(p)
+				if d < bd and not city.blocked(q): bd = d; best = q
 	return best
+
+var _kerbs := {}
 
 func _gun_store() -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.05; tm.outer_radius = 1.25
