@@ -85,18 +85,23 @@ func _ready() -> void:
 		await RenderingServer.frame_post_draw; get_viewport().get_texture().get_image().save_png(qa + "_0.png")
 	if OS.has_feature("web") and not FileAccess.file_exists("res://data/areas.json"): _web_areas = await _web_text("/data/areas.json")
 	_pick_area()
-	var text: String = await _map_text(area)
+	var map_data := read_map(await _map_text(area))
+	while map_data.is_empty():  # no file, half a file or a failed download: say so and try again, the save and handoff stay as they are
+		print("FAIL the map of ", area, " is missing or damaged")
+		if qa != "": get_tree().quit(1); return
+		ui.say("Could not load the map. Trying again.")
+		await get_tree().create_timer(5.0).timeout
+		map_data = read_map(await _map_text(area))
 	var joins: Array = JOINED[area].maps if area in JOINED else []
 	var more := []
-	for j in joins: more.append(await _map_text(j.map))
+	for j in joins: more.append(read_map(await _map_text(j.map)))
 	var t0 := Time.get_ticks_msec()
 	city = preload("res://scripts/city.gd").new(); add_child(city)
-	var map_data: Dictionary = JSON.parse_string(text)
 	# the export stops at 123.30 W: open strait beyond it, up to 49.31 N (short of Bowen Island) and clear of Galiano
 	if area == "corridor": map_data.water.append([[-31000, -12950], [-23014, -12950], [-23014, 4184], [-31000, 4184]])
 	var covered: Array = [JOINED[area].own] if area in JOINED else []
 	for n in joins.size():
-		if more[n] != "": _join(map_data, JSON.parse_string(more[n]), covered, joins[n].get("sea", [])); covered.append(joins[n].box)
+		if not more[n].is_empty(): _join(map_data, more[n], covered, joins[n].get("sea", [])); covered.append(joins[n].box)
 	city.build(map_data)
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
@@ -406,6 +411,13 @@ func _become(name: String, keep := true) -> void:
 static func read_json(path: String) -> Dictionary:
 	var js := JSON.new(); if js.parse(FileAccess.get_file_as_string(path)) != OK: return {}  # (parse_string prints an engine error, and those fail the web build)
 	return js.data if js.data is Dictionary else {}
+
+## A town map from its JSON text, {} when it isn't a whole map.
+static func read_map(text: String) -> Dictionary:
+	var js := JSON.new(); if js.parse(text) != OK or not js.data is Dictionary: return {}
+	for k in ["origin", "buildings", "roads", "water", "parks"]:
+		if not js.data.get(k) is Array: return {}
+	return js.data
 
 ## Writes a user:// file. False when it can't (a full or locked disk, browser storage blocked): writing to the
 ## missing file would stop the script halfway.
@@ -866,6 +878,8 @@ func _qa(dt: float) -> void:
 		check.call(not saved and Engine.get_meta("vv_handoff", {}) == {"area": "downtown", "cash": 5.0}, "a file that can't be written doesn't stop the game, and the next town still gets its handoff")
 		if Engine.has_meta("vv_handoff"): Engine.remove_meta("vv_handoff")
 		check.call(saved_town({"areas": {"Ben": "atlantis"}}, "Ben") == "downtown" and saved_town({"area": "lonsdale"}, "Ben") == "lonsdale", "a saved town this version doesn't have loads downtown")
+			var whole := "{\"origin\": [49.0, -123.0], \"buildings\": [], \"roads\": [], \"water\": [], \"parks\": []}"
+			check.call(["", "{\"origin\": [49.0", "<html></html>", "null", "{}"].all(func(t): return read_map(t).is_empty()) and not read_map(whole).is_empty(), "a missing or damaged town map is turned away, a whole one is read")
 	if at.call(14.0):
 		check.call(player.global_position == get_meta("p1") and ui.mode == "pause", "pause freezes the player")
 		shot.call("_6.png"); resume(); to_title(); continue_game()
