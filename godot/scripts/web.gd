@@ -20,7 +20,9 @@ const ROOM := 400000           # the start streets reach as far as this much tex
 const NEAR := 500.0            # but never less than this many metres round the hero
 const TITLE := 700.0           # (the title sees further)
 const SHARE := 6000            # microseconds a frame for building the rest while you play, at the least (_pace)
-const RUSH := 60000            # and at the most, or when somebody is waiting for it
+const RUSH := 60000            # and at the most, when nobody is playing (the title, a pause)
+const PLAY := 9000             # at the most while you play: the rest of the city never costs you the frame rate
+const EDGE := 16000            # and when you are driving off the start streets
 const PACKS := ["street", "heroes", "art", "music"]  # in the order they come (tools/web_packs.gd says what is in each)
 
 var main: Node
@@ -36,6 +38,8 @@ var rush := false              # somebody is waiting for it
 var _calm := 16667.0           # microseconds a frame took just before the building began
 var _most := RUSH              # the share that still left the frames alone
 var fresh := false             # a new game began on the part map: the others' spots are worked out again on the whole one
+var met := {}                  # heroes played on the part map: they stay where you left them
+var moved := {}                # and those who came to the start streets for it, with the spot they came from
 var mid := Vector2.ZERO
 var reach := 0.0
 var have := {}                 # packs that are in
@@ -126,7 +130,7 @@ static func cut(d: Dictionary, p: Vector2, r: float) -> Dictionary:
 func grow() -> void:
 	if not part or growing: return
 	growing = true; rough = 0.0
-	var t0 := Time.get_ticks_msec(); _since = t0; var m := main; Slice.start(RUSH if rush else _least())
+	var t0 := Time.get_ticks_msec(); _since = t0; var m := main; Slice.start(_top() if rush else _least())
 	var d := _whole
 	if OS.has_feature("web"):
 		var i := 0
@@ -203,18 +207,31 @@ func _swap(c: Node3D, p: Node3D, l: Node, s: Node, mp: Control, cells: Dictionar
 	p.set_night(maxf(m.night, m.rain * 0.35)); if full: mp.show_full(true)
 	part = false; _whole = {}
 	if m.area == "downtown" and fresh:
-		for h in m.HEROES: if h != m.who: m.spots[h] = preload("res://scripts/player.gd").curb(c, c.open_spot(m.HEROES[h].at))
+		for h in m.HEROES: if h != m.who and (moved.has(h) or not met.has(h)): m.spots[h] = preload("res://scripts/player.gd").curb(c, c.open_spot(m.HEROES[h].at))
+	elif not fresh:
+		for h in moved: if h != m.who: m.spots[h] = moved[h]
+	met = {}; moved = {}
 	_job()
 
 ## A save whose hero stands off the start streets starts over on his own, like one in another town.
 func far(p: Vector2) -> bool: return part and p.distance_to(mid) > reach * 0.6
 
-## Waits for a hero's model, and to `swap` to him for the whole city: the camera crosses it. False: something else happened meanwhile.
+## Tab works before the whole city is up: a hero whose own street isn't built yet comes to the start streets, a block or so
+## from the middle. Once the city is up and you have switched away again, he is back where he was (_swap).
+func place(hero: String) -> void:
+	if not part: return
+	met[main.who] = true; met[hero] = true
+	if not far(main.spots[hero]): return
+	var i: int = main.HEROES.keys().find(hero); var at: Vector2 = main.city.open_spot(mid + Vector2.from_angle(TAU * (i + 0.5) / main.HEROES.size()) * minf(140.0, reach * 0.3))
+	if not moved.has(hero): moved[hero] = main.spots[hero]
+	main.spots[hero] = preload("res://scripts/player.gd").curb(main.city, at)
+
+## Waits for a hero's model, which is a download of its own. False: something else happened meanwhile.
 func ready_for(hero: String, swap: bool) -> bool:
-	var need := func() -> bool: return ResourceLoader.exists(main.HEROES[hero].scene) and not (part and swap)
+	var need := func() -> bool: return ResourceLoader.exists(main.HEROES[hero].scene)
 	if need.call(): return true
 	var was: String = main.state; var before: String = main.who; var said := 0.0; var line := "Getting %s ready" % ("Dad" if hero == "Brian" else hero)
-	late(); hurry(); js("vvPacks.first('heroes')"); js("vvSay('%s')" % line)
+	late(); js("vvPacks.first('heroes')"); js("vvSay('%s')" % line)
 	while not need.call():
 		if said <= 0.0: said = 3.0; main.ui.say(line + ".")
 		await get_tree().process_frame
@@ -224,14 +241,20 @@ func ready_for(hero: String, swap: bool) -> bool:
 
 ## A new game on the start streets: the others are at home, which isn't up yet. _swap finds each a proper spot there.
 func new_game() -> void:
-	fresh = true
+	fresh = true; met = {}; moved = {}
 	if part and main.area == "downtown":
 		for h in main.HEROES: if h != "Joshua": main.spots[h] = main.HEROES[h].at
 
-## Somebody is waiting for the rest: give it most of the frame.
+## You are about to drive off the start streets: a bigger share, still a playable one.
 func hurry() -> void:
 	rush = true
-	if growing and Slice.share > 0: Slice.share = RUSH
+	if growing and Slice.share > 0: Slice.share = _top()
+
+## The most of a frame the building may have right now. (Under 4 frames a second nobody is playing anyway, a test machine
+## with no graphics card: half of each, or the city would never come.)
+func _top() -> int:
+	if main.state != "play" or main.qa != "": return RUSH
+	return maxi(EDGE if rush else PLAY, int(_calm * 0.5) if _calm > 250000.0 else 0)
 
 ## No job until the whole city is up, everything but the music is in, and somebody is playing.
 func hold_missions() -> bool: return part or asleep or not PACKS.all(func(n): return n == "music" or have.has(n))
@@ -255,8 +278,16 @@ func _packs() -> void:
 		have[n] = true; Engine.set_meta("vv_packs", have); stage("pack " + n)
 		if n == "music": main.audio.tune_in()
 		if n == "art": art()
+		if n == "heroes" and asleep: _dress()
 		_job()
 	if have.size() < PACKS.size() and bool(js("vvPacks.trouble()")): print("web: a download failed, told the player"); main.ui.say("Still fetching the rest of the game. Trying again.")
+
+## Reads the other heroes' models before the first click, so the first Tab doesn't stop to do it.
+var _crew := []
+func _dress() -> void:
+	for h in main.HEROES:
+		await get_tree().process_frame
+		if asleep: _crew.append(load(main.HEROES[h].scene))
 
 ## The menus' pictures. One that is still on its way shows the downtown panel and turns into itself when it lands. The comic
 ## sheet's panels are measured on the 3200 px original, and the browser's copy is smaller (tools/web_textures.sh).
@@ -274,6 +305,7 @@ func start() -> void:
 	if lvl < STEPS.size() - 1:
 		for k in LIGHT: if STEPS.find(k) > lvl: use(k, minf(LIGHT[k], main.settings[k]) if k == "view" else LIGHT[k])
 		main._render_scale()
+	if OS.has_feature("web"): js("vvPacks.start()")  # the other heroes and the cars download while the shaders compile
 	await _warm()
 	if OS.has_feature("web"): _packs()  # the art comes with the first download when there's a title to show
 	var h: Dictionary = main.handoff
@@ -351,38 +383,46 @@ func _process(dt: float) -> void:
 		_pack_t -= dt; if _pack_t <= 0.0: _pack_t = 0.3; _packs()
 	if part and not rush and main.player and Vector2(main.player.global_position.x, main.player.global_position.z).distance_to(mid) > reach - 200.0: hurry()  # driving off the start streets
 	if OS.has_feature("web"): _rest()
-	step(dt)
+	if main.qa == "": step(dt)
 	if _probe: _report(dt)
 
 ## A second of play (or of the opening) before the rest starts, so the first steps are smooth.
 var _wait_t := 0.0; var _wait_n := 0
 func _wait(dt: float) -> bool:
 	if _wait_n == 0: _wait_n = 1; return false  # the long frame after loading
-	_wait_t += dt; _wait_n += 1; _calm = _wait_t * 1000000.0 / (_wait_n - 1); return _wait_t > 1.0 and _wait_n > 4
+	_wait_t += dt; _wait_n += 1; _calm = _wait_t * 1000000.0 / (_wait_n - 1); return _wait_t > 1.0 and (_wait_n > 20 or _wait_t > 5.0)
 
 ## How much of a frame the building gets: a little more for as long as frames keep their time, less once one runs long. A
 ## machine that draws slowly gives an eighth of its frame, or the city would take minutes there.
-## And the longer it goes on the more it gets, up to half: a slow machine still has the whole city within a few minutes.
+## And the longer it goes on the more it gets, up to half, but never more than _top: with no such limit a machine at 15
+## frames a second gave it 30 ms of each, which kept it at 15 (Joshua's iMac, 2026-12-25).
 var _since := 0
 func _least() -> int:
-	var part_of := minf(0.5, 0.125 * (1.0 + (Time.get_ticks_msec() - _since) / 30000.0)); return clampi(int(_calm * part_of), SHARE, maxi(RUSH, int(_calm * 0.5)))
+	var part_of := minf(0.5, 0.125 * (1.0 + (Time.get_ticks_msec() - _since) / 30000.0)); return clampi(int(_calm * part_of), SHARE, _top())
 func _pace(took: int) -> void:
-	if rush or Slice.share == 0: return
+	if Slice.share == 0: return
+	if rush: Slice.share = _top(); return
 	if took > _calm * 1.3: _most = maxi(_least(), Slice.share * 7 / 10); Slice.share = _most
-	else: _most = maxi(mini(_most + 20, RUSH), _least()); Slice.share = clampi(Slice.share * 11 / 10, _least(), _most)
+	else: _most = maxi(mini(_most + 20, _top()), _least()); Slice.share = clampi(Slice.share * 11 / 10, _least(), _most)
 
-## One step up after WAIT seconds of steady frames; a step that costs the frame rate is taken back and ends the climb.
+## One step up after WAIT seconds of steady frames. A step that costs the frame rate is taken back and ends the climb, and
+## so is the last one whenever the game stays under 45 frames a second for three looks in a row.
+var _low := 0; var _new := false
 func step(dt: float) -> void:
-	if hold or away or ((part or growing) and lvl >= 1) or lvl >= STEPS.size() - 1 or not main.state in ["title", "play"]: _t = 0.0; _n = 0; _worst = 0.0; return
+	if away or ((part or growing) and lvl >= 1) or not main.state in ["title", "play"]: _t = 0.0; _n = 0; _worst = 0.0; return
 	_t += dt; _n += 1; _worst = maxf(_worst, dt)
 	if _t < WAIT: return
 	var fps := _n / _t; var worst := _worst; _t = 0.0; _n = 0; _worst = 0.0
-	if fps < 30.0 and lvl >= 3:  # shadows or anti-aliasing were too much here
-		use(STEPS[lvl], LIGHT[STEPS[lvl]]); hold = true; print("web graphics: back to step ", lvl - 1, " (", int(fps), " fps)"); return
-	if fps < 45.0 or worst > 0.2: return
+	if fps >= 45.0: _low = 0; _new = _new and worst > 0.2
+	elif lvl >= 2:  # a longer view, shadows or anti-aliasing were too much here
+		_low += 1
+		if not _new and _low < 3 and fps >= 30.0: return
+		use(STEPS[lvl], minf(LIGHT.view, main.settings.view) if STEPS[lvl] == "view" else LIGHT[STEPS[lvl]]); lvl -= 1; Engine.set_meta("vv_web_lvl", lvl); hold = true; _low = 0; _new = false
+		print("web graphics: back to step ", lvl, " (", int(fps), " fps)"); return
+	if hold or lvl >= STEPS.size() - 1 or fps < 45.0 or worst > 0.2: return
 	var k: String = STEPS[lvl + 1]
 	if k in ["shadows", "aa"] and slow > 3000: hold = true; print("web graphics: stays at step ", lvl, " (shaders take ", slow, " ms each here)"); return
-	lvl += 1; Engine.set_meta("vv_web_lvl", lvl)
+	lvl += 1; Engine.set_meta("vv_web_lvl", lvl); _new = true
 	if k == "scale": main.dyn_s = 0.0
 	use(k, main.settings[k]); print("web graphics: step ", lvl, " ", k)
 
@@ -394,7 +434,7 @@ func _report(dt: float) -> void:
 		if b.is_visible_in_tree(): var at := b.get_global_rect().get_center() / room; btn.append([b.text, at.x, at.y])
 	var mb := func(what: int) -> float: return snappedf(RenderingServer.get_rendering_info(what) / 1048576.0, 0.1)
 	js("window.vvProbe=" + JSON.stringify({"state": main.state, "x": P.global_position.x if P else 0.0, "y": P.global_position.y if P else 0.0, "z": P.global_position.z if P else 0.0, "fps": Engine.get_frames_per_second(), "lvl": lvl, "scale": get_viewport().scaling_3d_scale, "who": main.who,
-		"part": part, "asleep": asleep, "paused": get_tree().paused, "muted": AudioServer.is_bus_mute(0), "mouse": Input.mouse_mode, "packs": have.keys(), "job": main.action.mission.get("id", "") if main.action else "",
+		"part": part, "share": Slice.share, "asleep": asleep, "paused": get_tree().paused, "muted": AudioServer.is_bus_mute(0), "mouse": Input.mouse_mode, "packs": have.keys(), "job": main.action.mission.get("id", "") if main.action else "",
 		"textures": mb.call(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), "buffers": mb.call(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED), "total": mb.call(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED), "heap": int(OS.get_static_memory_usage() / 1048576), "buttons": btn}))
 
 ## Headless QA with --weblight, from main._qa.
@@ -405,5 +445,16 @@ func qa(check: Callable) -> void:
 	for i in 4: _t = WAIT; _n = 300; _worst = 0.0; step(0.0)
 	check.call(lvl == 4 and m.sun.shadow_enabled == s.shadows and m.city._view == s.view and m.get_viewport().msaa_3d == Viewport.MSAA_2X, "steady frames step a browser up to full graphics")
 	lvl = 3; _t = WAIT; _n = 40; step(0.0); check.call(hold and not m.sun.shadow_enabled, "a step that costs the frame rate is taken back")
-	lvl = 4; hold = false; for k in LIGHT: use(k, s[k])
+	hold = false; lvl = 4; use("aa", s.aa); _new = true; _t = WAIT; _n = 100; step(0.0); check.call(hold and lvl == 3 and m.get_viewport().msaa_3d == Viewport.MSAA_DISABLED, "and so is the last one (25 fps)")
+	_t = WAIT; _n = 160; step(0.0); var kept := lvl == 3; for i in 2: _t = WAIT; _n = 160; step(0.0)
+	check.call(kept and lvl == 2 and not m.sun.shadow_enabled, "40 frames a second for a while gives up one more")
+	# Tab before the whole city is up
+	var was := [part, mid, reach, m.spots.duplicate(), m.state, m.qa, rush, _calm]
+	part = true; mid = Vector2(m.player.global_position.x, m.player.global_position.z); reach = NEAR; m.spots["Brian"] = mid + Vector2(2600, 0); place("Brian")
+	check.call(m.spots.Brian.distance_to(mid) < 300.0 and not far(m.spots.Brian) and moved.has("Brian"), "a hero whose street isn't up yet comes to the start streets (%d m off)" % int(m.spots.Brian.distance_to(mid)))
+	m.state = "play"; m.qa = ""; var tops := []
+	for r in [false, true]: for c in [16667.0, 66000.0]: rush = r; _calm = c; tops.append(_top())
+	part = was[0]; mid = was[1]; reach = was[2]; m.spots = was[3]; m.state = was[4]; m.qa = was[5]; rush = was[6]; _calm = was[7]; met = {}; moved = {}
+	check.call(tops == [PLAY, PLAY, EDGE, EDGE], "building the rest never takes more than %d ms of a frame you play, on a slow machine too" % (EDGE / 1000))
+	lvl = 4; Engine.set_meta("vv_web_lvl", 4); hold = false; _low = 0; _new = false; for k in LIGHT: use(k, s[k])
 	m.city.eager = true

@@ -96,6 +96,15 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
       check(s = await until((s) => !s.p.asleep && !s.p.muted, 30), 'a click wakes it');
       s ||= await look();
     }
+    // Tab works off the jump, long before the whole city is up: round all four heroes and back to Joshua.
+    if (name === 'laptop+play') {
+      for (const next of ['Brian', 'Ben', 'Sarah', 'Joshua']) {
+        const before = (await look()).p, t = Date.now(); let n = null;
+        for (let i = 0; i < 3 && !n; i++) { await page.keyboard.press('Tab'); n = await until((s) => s.p.who === next, mac ? 12 : 90); }
+        check(n, `Tab: ${next} after ${((Date.now() - t) / 1000).toFixed(1)} s, ${before.part ? 'on the start streets' : 'with the whole city up'}`);
+        await page.waitForTimeout(mac ? 3500 : 30000); await shot(`2_tab_${next}`);
+      }
+    }
     await page.waitForTimeout(3000); await shot('3_street');
     const p0 = (await look()).p, sx = vp.width * 0.2, sy = vp.height * 0.62, far = (a) => Math.hypot(a.x - p0.x, a.z - p0.z);
     if (touch) { await finger('touchstart', sx, sy); await finger('touchmove', sx, sy - 70); } else await page.keyboard.down('w');
@@ -108,8 +117,10 @@ for (const name of only.length ? only : Object.keys(SCREENS)) {
     if (touch) await finger('touchend', sx, sy); else { await page.keyboard.up('w'); await page.keyboard.up('s'); }
     check(w, `he walks (${w ? far(w.p).toFixed(1) : 0} m)`);
     // The rest arrives behind him: the whole city, the late packs, and his first job.
-    s = await until((s) => !s.p.part && s.p.packs?.length === 4, mac ? 120 : 900);  // no graphics card on the Linux runners: at 2560x1440 the city took 562 s there
+    const rate = [];  // frames a second while it is built
+    s = await until((s) => { if (s.p.part) rate.push(s.p.fps); return !s.p.part && s.p.packs?.length === 4; }, mac ? 180 : 900);  // no graphics card on the Linux runners: at 2560x1440 the city took 562 s there
     check(s, 'the whole city and the late packs arrive while he plays');
+    rate.sort((a, b) => a - b); console.log(`fps while the city is built: middle ${rate[rate.length >> 1]}, lowest ${rate[0]}, ${rate.length} looks`);
     if (log.some((l) => /street\.pck failed/.test(l))) check(s && log.some((l) => /told the player/.test(l)), 'a pack that failed to download: the game says so and fetches it again');
     if (s && !touch) check(await until((s) => s.p.job === 'genius_bar' || s.p.state !== 'play', 30), 'his first job starts');
     await page.waitForTimeout(2000); await shot('4b_whole_city');

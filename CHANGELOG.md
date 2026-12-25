@@ -4,6 +4,8 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 
 ## 6.0.0: Sarah
 New: the browser game starts on the streets round you in seconds, and the rest of the city builds behind you while you play.
+Fix: in the browser you can switch to anyone with Tab as soon as you're in the street. It used to wait for the whole city to finish building.
+Fix: the browser game no longer lags while the rest of the city builds behind you, and it gives back a graphics step that a computer can't keep up with.
 New: Joshua looks like Joshua. Brown eyes, round tortoiseshell glasses, and real ginger hair in place of the painted cap. His sweater and jeans no longer look splashed with orange paint.
 New: play as Sarah. Joshua's sister is the fourth hero on Tab, with her own face, long hair and a three-mission story: Guest Wi-Fi, Two-Factor and Exit Interview.
 New: the landing page is the game. It plays at the top of the page with no button to press first; downloads, the crew, the trailer and the missions are below it.

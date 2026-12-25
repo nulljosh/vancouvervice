@@ -386,6 +386,7 @@ func switch_to(name: String) -> void:
 	if qa != "" and Engine.get_write_movie_path() == "":
 		if hero_areas.get(name, area) != area: _reload_to({"area": hero_areas[name], "switch": name}); return
 		_become(name); return
+	if web and hero_areas.get(name, area) == area: web.place(name)
 	switching = true; _freeze(true)
 	var cam: Camera3D = get_viewport().get_camera_3d()
 	var from: Transform3D = cam.global_transform if cam else drone.global_transform
@@ -580,7 +581,7 @@ func _dyn_res(dt: float) -> void:
 	var top := _dyn_top(); var lo := clampf(720.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.25, 1.0)
 	if dyn_s <= 0.0 or dyn_s > top: dyn_s = top
 	var cap: float = float(Engine.max_fps) if Engine.max_fps > 0 else 60.0
-	if fps < minf(50.0, cap * 0.85) and dyn_s > lo: dyn_s = maxf(lo, dyn_s - 0.05)
+	if fps < minf(50.0, cap * 0.85) and dyn_s > lo: dyn_s = maxf(lo, dyn_s - (0.05 if fps > cap * 0.65 else 0.15))
 	elif fps > minf(70.0, cap * 0.97) and dyn_s < top: dyn_s = minf(top, dyn_s + 0.05)
 	else: return
 	var vp := get_viewport(); vp.scaling_3d_scale = dyn_s

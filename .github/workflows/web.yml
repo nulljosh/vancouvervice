@@ -3,6 +3,7 @@ name: Web build
 on:
   workflow_dispatch:
     inputs:
+      mac: { type: boolean, default: false, description: "Play it on a Mac with a graphics card too (Safari's engine and Chrome's)" }
       missions: { type: boolean, default: true, description: "Play every story mission too" }
   push:
     branches: [main]
@@ -86,6 +87,23 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "play-${{ matrix.engine }}-${{ steps.tag.outputs.n }}", path: out/, retention-days: 7 }
+  play-mac:
+    if: inputs.mac
+    needs: export
+    runs-on: macos-15
+    timeout-minutes: 30
+    strategy: { fail-fast: false, matrix: { engine: [chromium, webkit] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: web-build, path: web }
+      - run: npm install --no-save playwright@1.63.0 && npx playwright install ${{ matrix.engine }}
+      - run: WEB_ENGINE=${{ matrix.engine }} PLAYABLE_S=150 node tests/web_play.mjs out web laptop+play imac+play
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "play-mac-${{ matrix.engine }}", path: out/, retention-days: 7 }
   missions:
     if: github.event_name == 'push' || inputs.missions
     # Every hero's story mission played by the demo bot, headless (fast, no GPU): the filmed Reel runs are an hour, this is minutes.

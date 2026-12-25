@@ -144,7 +144,7 @@
 
   // The late packs (other heroes, walkers, cars, art, music): one after another, straight into the engine's files once it's up.
   // The title shows the art, so that one comes along with the first download when there is a title.
-  var packs = {}, going = false, queue = ["street", "heroes", "art", "music"], held = [];
+  var packs = {}, going = false, queue = ["heroes", "street", "art", "music"], held = [];
   function pack(name, done) {
     get(name + ".pck", "arrayBuffer", function put(b) {
       if (stage === "open") { held.push(function () { put(b); }); return; }
