@@ -1247,7 +1247,7 @@ const MISSIONS := {
 	"the_favour": {
 		"giver": "SARAH", "hero": "Joshua", "title": "THE FAVOUR", "sub": "You need a hacker. I'm the best one you know, so you owe me. Drive me to my interview.",
 		"places": {"start": "home", "clock": [715, -129, "curb"], "office": [-893, 400, "curb"]},  # Joshua's sister by the Steam Clock, her interview on Burrard at Davie
-		"friend": ["res://assets/peds/ped_t.glb", "clock"],  # stand-in until her own model is built
+		"friend": ["res://assets/sarah.glb", "clock"],  # her own model: tools notes in docs/tech/assets.md
 		"car": ["start", "clock"], "reward": 1000, "film": 700.0, "limit": 1200.0,
 		"passed": "Sarah: \"They offered me the job. I said I'd think about it. What do you need hacked?\"",
 		"fail": ["CANUCKED", "BOOKED"],

@@ -1094,10 +1094,12 @@ func _qa_runner(check: Callable) -> void:
 	check.call(res.begins_with("MISSION PASSED") and "0:03" in res and "1 retry" in res and ("STORY %d / %d" % [A.done.size(), A.MISSIONS.size()]) in res, "a pass shows the results line (%s)" % res.replace("\n", " | "))
 	A.end_mission()
 	# a friend along for the ride (Sarah): she waits, won't get in with cops on you, hides in the car, gets out, and two stars lose her
-	A.run_mission({"title": "QA", "friend": ["res://assets/peds/ped_t.glb", "spot"], "places": {"spot": "here"}, "steps": [
+	A.run_mission({"title": "QA", "friend": ["res://assets/sarah.glb", "spot"], "places": {"spot": "here"}, "steps": [
 		{"type": "drive_to", "at": "spot", "r": 60.0, "board": true}, {"type": "drive_to", "at": "spot", "r": 60.0, "clean": 2, "alight": true}, {"type": "hold", "at": "spot", "r": 90.0, "s": 99.0}]})
 	var sis: Node3D = A.mission.get("friend"); A.wanted = 0; A._mission(0.1)
 	check.call(sis != null and sis.visible and A.mission.step == 0, "Sarah waits on the kerb and won't get in with no car")
+	var sis_mesh: Array = sis.find_children("*", "MeshInstance3D", true, false) if sis else []; var sis_ap: Array = sis.find_children("*", "AnimationPlayer", true, false) if sis else []
+	check.call(sis_mesh.size() > 0 and (sis_mesh[0] as MeshInstance3D).mesh.get_surface_count() == 3 and sis_ap.size() > 0 and (sis_ap[0] as AnimationPlayer).has_animation("Casual_Walk"), "Sarah is her own model: body, face and hair, with the borrowed walk")
 	var fc: Node3D = A.add_car(A.here(), Vector2(0, 1)); A.drive_now(fc, 0.0); A.wanted = 1; A._mission(0.1)
 	check.call(A.mission.step == 0, "nor with a star on you")
 	A.wanted = 0; A._mission(0.1); check.call(A.mission.step == 1 and not sis.visible, "Sarah gets in the car")
