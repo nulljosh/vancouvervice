@@ -1,13 +1,14 @@
 ; Draft only, not yet applied via apply_missions.py. In-game self-test for the packaged .app:
 ; launch with -autoplay, it walks the player toward mission one's target (same idea as
 ; unreal/qa_walk.py's Python driver, but running inside the packaged game instead of the editor),
-; writes PASS/FAIL plus a timestamp to Saved/Autoplay/result.txt, takes a HighResShot, then quits.
+; logs PASS/FAIL plus a timestamp (qa_app.sh saves it to Saved/Autoplay/result.txt), takes a
+; HighResShot, then quits.
 ;
 ; Put on BP_ThirdPersonCharacter (has Tick already, and is the actor whose movement we're driving)
 ; or a small new BP_Autoplay actor placed in the level; either works, comments below assume the
 ; character. Node names below follow the "Category|Subcategory|Function" style used across the
 ; other .dsl files in this folder (missions.dsl, heat.dsl, fasttravel.dsl, controller.dsl), which
-; all read as the Blueprint node's real category/display name. The four marked UNCERTAIN below have
+; all read as the Blueprint node's real category/display name. The ones marked UNCERTAIN below have
 ; no precedent anywhere in this repo's existing .dsl files, so the exact category path is a
 ; best guess from the underlying UFUNCTION (UKismetSystemLibrary etc) and should be checked
 ; against the real node picker in the editor before this gets applied.
@@ -42,22 +43,16 @@
         (bind dir (Math|Vector|Normal2D delta))
         (Pawn|AddMovementInput :self self :WorldDirection dir :ScaleValue 1.0)))))
 
-; Writes the result file, screenshots, and quits. Runs once (AutoplayActive guards re-entry).
+; Logs the result, screenshots, and quits. Runs once (AutoplayActive guards re-entry).
 (event Custom|AutoplayFinish (Passed Elapsed)
   (Variables|Default|SetAutoplayActive false)
   (bind stamp (Utilities|Time|Now))
   (bind status (select Passed "PASS" "FAIL"))
   (bind line (Utilities|String|Append status (Utilities|String|Append " " (Utilities|String|Append (Utilities|Text|ToString stamp) (Utilities|String|Append " elapsed=" (Utilities|Conversions|FloatToString Elapsed))))))
-  ; UNCERTAIN: no plain "write text file" node exists in a packaged game without a plugin.
-  ; UKismetSystemLibrary has no Blueprint-exposed SaveStringToFile at runtime; the Editor
-  ; Scripting Utilities plugin's "Save String To Text File" is editor-only and would not run in
-  ; the packaged .app. Two real options, pick one when this gets applied:
-  ;   (a) enable the small "Text IO" style plugin or add one BlueprintCallable C++ helper that
-  ;       wraps FFileHelper::SaveStringToFile(String, *(FPaths::ProjectSavedDir() / "Autoplay" / "result.txt"))
-  ;   (b) if only a plugin-provided node is available, its category will differ from the guess below.
-  ; Node path assumed here mirrors the "Utilities|File|..." shape the DSL uses elsewhere for
-  ; casting/utility calls; confirm the actual name in the node picker before applying.
-  (Utilities|File|SaveStringToFile :self self :SaveDirectory (Utilities|Paths|ProjectSavedDir) :FileName "Autoplay/result.txt" :SaveText line)
+  ; A packaged game has no built-in "write text file" node, so print the result to the app's log.
+  ; unreal/qa_app.sh finds the AUTOPLAY line there and writes Saved/Autoplay/result.txt from it.
+  ; Print String reaches the log in Development builds (what package.sh makes), not in Shipping.
+  (Development|PrintString (Utilities|String|Append "AUTOPLAY " line) :Duration 0.0)
   ; UNCERTAIN: HighResShot is normally driven as a console command ("HighResShot 1920x1080"),
   ; which doctor.sh's heal() already does from Python via execute_console_command. The Blueprint
   ; equivalent is ExecuteConsoleCommand (UKismetSystemLibrary, category commonly just "Utilities"

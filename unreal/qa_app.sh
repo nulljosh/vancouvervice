@@ -1,6 +1,7 @@
 #!/bin/sh
 # Milestone QA on the packaged app, never the editor's Play. Run after `sh unreal/package.sh`, editor closed.
-# Launches the .app with -autoplay and waits for the self-test (unreal/autoplay.dsl) to write its result.
+# Launches the .app with -autoplay, waits for the self-test (unreal/autoplay.dsl) to log its AUTOPLAY line,
+# and saves that line as the result.
 #   sh unreal/qa_app.sh [seconds]      default 240 (load time plus the 60 s walk)
 # Passes only on a PASS line with a timestamp. A crash, an early quit or no result is a FAIL.
 set -eu
@@ -25,13 +26,16 @@ mkdir -p "$OUT"
 echo "testing $APP"
 echo "output: $OUT"
 
-"$BIN" -autoplay -userdir="$OUT" -abslog="$LOG" >/dev/null 2>&1 &
+"$BIN" -autoplay -userdir="$OUT" -abslog="$LOG" -forcelogflush >/dev/null 2>&1 &
 PID=$!
 trap 'kill -9 "$PID" 2>/dev/null || true' EXIT
 trap 'exit 1' INT TERM
 
 i=0
-while [ "$i" -lt "$SECS" ] && [ ! -s "$RESULT" ] && kill -0 "$PID" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+while [ "$i" -lt "$SECS" ] && ! grep -Eq 'AUTOPLAY (PASS|FAIL) ' "$LOG" 2>/dev/null && kill -0 "$PID" 2>/dev/null; do sleep 1; i=$((i + 1)); done
+
+mkdir -p "$(dirname "$RESULT")"
+sed -nE 's/.*AUTOPLAY ((PASS|FAIL) .*)/\1/p' "$LOG" >"$RESULT" 2>/dev/null || true
 
 if [ ! -s "$RESULT" ]; then
   if kill -0 "$PID" 2>/dev/null; then
