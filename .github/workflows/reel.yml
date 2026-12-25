@@ -50,11 +50,15 @@ jobs:
               - { name: 34-sarah-first-look, args: "--demo --as Sarah --mission exit_interview --hour 15", engine: "--quit-after 3300" }  # her last job alone, without the checks after it
               - { name: 32-portrait-sarah, args: "--demo --as Sarah --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
               - { name: 33-brookswood-streets, args: "--area brookswood --demo --as Brian --drive-to langley --hour 16", engine: "--quit-after 3600" }  # round Dad's streets at full speed
+              - { name: card-Joshua, args: "--demo --as Joshua --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: card-Dad, args: "--demo --as Brian --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: card-Ben, args: "--demo --as Ben --portrait --closeup --hour 17.5", timeout: 40 }
+              - { name: card-Sarah, args: "--demo --as Sarah --portrait --closeup --hour 17.5", timeout: 40 }
               - { name: flyover, args: "--demo --flyover" }  # from here to the drive: the trailer's takes, no HUD, moving cameras (tools/make_trailer.py)
-              - { name: Joshua, args: "--demo --as Joshua --nohud --cine" }
+              - { name: Joshua, args: "--demo --as Joshua --nohud --cine --hour 16.5" }
               - { name: Brian, args: "--demo --as Brian --nohud --cine --hour 17" }
-              - { name: Ben, args: "--demo --as Ben --nohud --cine --hour 18.5" }
-              - { name: Sarah, args: "--demo --as Sarah --mission exit_interview --nohud --cine --hour 15" }
+              - { name: Ben, args: "--demo --as Ben --nohud --cine --hour 17.5" }
+              - { name: Sarah, args: "--demo --as Sarah --mission exit_interview --nohud --cine --hour 17" }
               - { name: crash, args: "--demo --crash --nohud --cine --hour 19.5 --rain" }
               - { name: police, args: "--demo --as Joshua --police --nohud --cine --hour 19" }
               - { name: Expo, args: "--demo --as Joshua --mission expo_line --nohud --cine --hour 16" }

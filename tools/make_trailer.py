@@ -28,19 +28,19 @@ ACT1 = [(None, "", 0, 0, 2, "", [(0, "This is", "small", .5, .5)]),
         (None, "", 0, 0, 1, "", [(0, "costs more than", "small", .5, .5)]),
         ("crash", "boom", 0, -0.3, 3, "full", [(0, "CRIME.", "red", .5, .5)]),
         (None, "", 0, 0, 2, "", [(0, "So one family", "small", .5, .44), (1, "went into business.", "small", .5, .54)])]
-ACT2 = [("Joshua", "start_Joshua", 0, 1.5, 3, "inset", [(0, "JOSHUA", "big", .5, .87)]),
+ACT2 = [("Joshua", "boom", 0, 3.2, 3, "inset", [(0, "JOSHUA", "big", .5, .87)]),
         ("Ben", "start_Ben", 0, 1.0, 3, "inset", [(0, "BEN", "big", .5, .87)]),
-        ("Brian", "step_kill", 0, 0.5, 3, "inset", [(0, "DAD", "big", .5, .87)]),
-        ("Sarah", "start_Sarah", 0, 1.0, 3, "inset", [(0, "SARAH", "big", .5, .87)]),
+        ("Brian", "step_kill", 0, 1.3, 3, "inset", [(0, "DAD", "big", .5, .87)]),
+        ("Sarah", "step_pickup", 0, 0.05, 2, "inset", [(0, "SARAH", "big", .5, .87)]),
         (None, "", 0, 0, 1, "", [(0, "You can", "small", .5, .5)]),
         ("Joshua", "step_drive_to", 0, 25.0, 2, "full", [(0, "DRIVE", "big", .5, .5)]),
-        ("Joshua", "step_kill", 0, 1.0, 2, "full", [(0, "FIGHT", "big", .5, .5)]),
+        ("Joshua", "kill_thief", 0, -0.9, 2, "full", [(0, "FIGHT", "big", .5, .5)]),
         ("Expo", "step_foot_chase", 0, 0.5, 2, "full", [(0, "RUN", "big", .5, .5)]),
         ("crash", "crash", 0, -0.8, 2, "full", [(0, "CRASH", "red", .5, .5)]),
         ("Expo", "train", 0, 3.0, 4, "full", [(0, "race", "small", .3, .36), (1, "THE SKYTRAIN", "big", .5, .5)]),
         ("Boat", "step_drive_to", 1, 6.0, 4, "full", [(0, "or take", "small", .37, .36), (1, "THE BOAT", "big", .5, .5)]),
-        ("Brookswood", "start_Brian", 0, 12.0, 4, "full", [(0, "all the way to", "small", .5, .36), (1, "BROOKSWOOD", "big", .5, .5)]),
-        ("Brookswood", "start_Brian", 0, 34.0, 2, "full", [])]
+        ("Brookswood", "start_Brian", 0, 56.3, 4, "full", [(0, "all the way to", "small", .5, .36), (1, "BROOKSWOOD", "big", .5, .5)]),
+        ("Brookswood", "start_Brian", 0, 79.0, 2, "full", [])]
 ACT3 = [(None, "", 0, 0, 2, "", [(0, "until", "small", .5, .5)]),
         ("police", "police", 0, 2.0, 3, "doors", [(1, "THE COPS", "big", .5, .5)]),
         ("police", "shot_at", 0, -0.5, 2, "full", []), ("police", "roadblock", 0, 1.0, 2, "full", []),
@@ -68,8 +68,11 @@ def marks(src):
         for m in re.finditer(r"^MARK (\S+) (\d+)", open(p).read(), re.M): out.setdefault(m.group(1), []).append(int(m.group(2)) / FPS)
     return out
 
-if HAVE:  # a first cut from the takes that are in: shots with no footage are dropped, not left black
-    for act in (ACT1, ACT2, ACT3, END): act[:] = [(("Joshua", "step_drive_to", 0, 12.0) + s[4:]) if s[0] == "flyover" and not take("flyover") else s for s in act if not s[0] or s[0] == "flyover" or take(s[0])]
+if HAVE:  # a first cut from the takes that are in: a line whose take is missing borrows another shot, the rest are dropped
+    SPARE = {("Ben", "step_drive_to"): ("Joshua", "start_Joshua", 0, 7.0), ("crash", "boom"): ("Joshua", "boom", 0, -0.7)}
+    for act in (ACT1, ACT2, ACT3, END):
+        act[:] = [SPARE[s[:2]] + s[4:] if s[0] and not take(s[0]) and s[:2] in SPARE and s[6] else s for s in act if not s[0] or take(s[0]) or (s[:2] in SPARE and s[6])]
+    if not take("police"): ACT3.pop(0)  # "until" leads into the cops
 
 def length(path):
     r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True)

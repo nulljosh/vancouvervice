@@ -1855,7 +1855,9 @@ func _qa_police(check: Callable) -> void:
 		if not A.blocks.is_empty(): break
 	A.hero().global_position = was
 	check.call(A.blocks.size() == 2, "4 stars: a roadblock of 2 cruisers goes up ahead (%d)" % A.blocks.size())
-	A.car = null; A.cars.erase(tc); tc.queue_free()
+	A.car = null; var beside: Vector3 = tc.global_position
+	check.call(not _cine_clear(beside + Vector3(0, 1.0, 1.0), beside + Vector3(0, 1.0, 9.0)), "the trailer camera never sits inside a car")
+	A.cars.erase(tc); tc.queue_free()
 	var s0: int = A.shots_at_hero; var c0: Node3D = A.cops[0].node
 	c0.global_position = player.global_position + Vector3(12, 0, 0)
 	for k in 10: A.fire_at_hero(c0.global_position + Vector3(0, 1.4, 0), 0.3, 6.0)
@@ -2199,38 +2201,76 @@ func _from_handoff() -> void:
 
 ## Trailer footage (--cine): every 7 s the camera takes another angle, like a trailer's second unit. In a car: the game's
 ## chase cam, a low tracking shot ahead of the bonnet looking back, a side dolly at wheel height, a high crane. On foot:
-## the game cam, low in front looking up at him, over the shoulder. Each change prints MARK cam, so make_trailer.py
-## never cuts across one. A shot that would sit inside a wall falls back to the game cam.
+## low in front looking up at him, a close-up, over the shoulder. Each change prints MARK cam, so make_trailer.py
+## never cuts across one. It moves to another angle when a wall, a car or a passer-by is in the way (_cine_clear).
 var _cine_cam: Camera3D
 var _cine_k := -1
 func _cine(dt: float) -> void:
 	if not player or switching: return
 	if not _cine_cam:
 		_cine_cam = Camera3D.new(); _cine_cam.fov = 52.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
-	var k := int(demo_t / 7.0) % 4
-	var snap := k != _cine_k
+	var A: Node3D = action; var at: Vector3 = A.car.global_position if A.car else player.global_position
+	var h: float = A.car_h if A.car else player.yaw; var turn := int(demo_t / 7.0) * 4 + (0 if A.car else 1)
+	var fw := Vector3(-sin(h), 0, -cos(h)); var rt := Vector3(-fw.z, 0, fw.x); var views := _cine_views(at, fw, rt, A.car != null)
+	var k := _cine_k; var snap := false
+	if turn != _cine_turn or k < 0 or (k > 0 and not _cine_clear(views[k][0], views[k][1])):  # time for another angle, or something got in the way of this one
+		k = int(demo_t / 7.0) % views.size() if turn != _cine_turn else (k + 1) % views.size()
+		for n in views.size():  # the first angle from there on with nothing in front of it
+			if k == 0 or _cine_clear(views[k][0], views[k][1]): break
+			k = (k + 1) % views.size()
+		if k == 0 and not A.car:  # on foot the game's own camera only shows his back: it's the last resort
+			for n in range(1, views.size()): if _cine_clear(views[n][0], views[n][1]): k = n; break
+		snap = k != _cine_k or turn != _cine_turn; _cine_turn = turn
 	if snap: _cine_k = k; mark("cam")
-	var A: Node3D = action; var at: Vector3; var fw: Vector3; var want := Vector3.INF; var look: Vector3
-	if A.car:
-		at = A.car.global_position; fw = Vector3(-sin(A.car_h), 0, -cos(A.car_h))
-	else:
-		at = player.global_position; fw = Vector3(-sin(player.yaw), 0, -cos(player.yaw))
-	var rt := Vector3(-fw.z, 0, fw.x)
-	if A.car:
-		match k:
-			1: want = at + fw * 7.0 + rt * 2.6 + Vector3(0, 0.7, 0); look = at + Vector3(0, 0.9, 0)
-			2: want = at + rt * 5.5 + fw * 1.5 + Vector3(0, 1.0, 0); look = at + fw * 1.5 + Vector3(0, 0.8, 0)
-			3: want = at - fw * 9.0 + Vector3(0, 10.0, 0); look = at + fw * 10.0
-	else:
-		match k:
-			1, 3: want = at + fw * 3.2 + rt * 1.0 + Vector3(0, 0.55, 0); look = at + Vector3(0, 1.5, 0)
-			2: want = at - fw * 1.7 + rt * 0.75 + Vector3(0, 1.75, 0); look = at + fw * 12.0 + Vector3(0, 1.4, 0)
-	if want == Vector3.INF or city.blocked(Vector2(want.x, want.z)):
+	if k == 0:
 		var cam: Camera3D = player.arm.get_child(0)
 		if not cam.current and drone and not drone.current: cam.current = true
 		return
-	_cine_cam.global_position = want if snap or not _cine_cam.current else _cine_cam.global_position.lerp(want, 1.0 - exp(-10.0 * dt))
-	_cine_cam.look_at(look, Vector3.UP); _cine_cam.current = true
+	_cine_cam.global_position = views[k][0] if snap or not _cine_cam.current else _cine_cam.global_position.lerp(views[k][0], 1.0 - exp(-10.0 * dt))
+	_cine_cam.look_at(views[k][1], Vector3.UP); _cine_cam.current = true
+
+## The trailer's crew cards (--portrait --closeup): waist up, the street running away behind the hero, the camera easing in.
+func _closeup(ph: CharacterBody3D) -> void:
+	var at: Vector3 = ph.global_position; var up := Vector3.UP
+	if not _cine_cam:
+		_cine_cam = Camera3D.new(); _cine_cam.fov = 40.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
+		var st: Vector2 = action.street_dir(Vector2(at.x, at.z)); var best := -1.0
+		for i in 16:  # the way that is clear in front of him and furthest behind him, along the street if it can be
+			var d := Vector3(st.x, 0, st.y).rotated(up, TAU * i / 16.0); var far := 0.0
+			if not _cine_clear(at + d * 2.4 + up * 1.5, at + up * 1.4): continue
+			for m in [4.0, 9.0, 16.0, 30.0, 60.0]:
+				if city.blocked(Vector2(at.x - d.x * m, at.z - d.z * m)): break
+				far = m
+			if far > best: best = far; set_meta("card_dir", d)
+		mark("card")
+	var dir: Vector3 = get_meta("card_dir", Vector3(0, 0, 1)); var side := Vector3(-dir.z, 0, dir.x)
+	_cine_cam.global_position = at + dir * lerpf(2.5, 2.0, clampf(qa_t / 12.0, 0.0, 1.0)) + side * 0.45 + up * 1.42
+	_cine_cam.look_at(at + up * 1.40, up); _cine_cam.current = true
+	if ph.model: ph.model.rotation.y = atan2(dir.x + side.x * 0.18, dir.z + side.z * 0.18) + ph.turn + 0.22
+
+var _cine_turn := -1
+## Where the camera could stand and what it looks at. The first is the game's own camera.
+func _cine_views(at: Vector3, fw: Vector3, rt: Vector3, driving: bool) -> Array:
+	var up := Vector3.UP
+	if driving: return [[Vector3.INF, at], [at + fw * 7.0 + rt * 2.6 + up * 0.7, at + up * 0.9], [at + rt * 5.5 + fw * 1.5 + up, at + fw * 1.5 + up * 0.8], [at - fw * 9.0 + up * 10.0, at + fw * 10.0], [at + fw * 7.0 - rt * 2.6 + up * 1.3, at + up * 0.9]]
+	return [[Vector3.INF, at], [at + fw * 3.2 + rt * 1.0 + up * 0.55, at + up * 1.5], [at + fw * 2.1 - rt * 0.9 + up * 1.55, at + up * 1.5], [at + fw * 2.6 + rt * 1.5 + up * 1.2, at + up * 1.35], [at - fw * 1.7 + rt * 0.75 + up * 1.75, at + fw * 12.0 + up * 1.4]]
+
+## Can the camera stand at p and see what it's looking at: no wall, fence, car or passer-by there or in between.
+func _cine_clear(p: Vector3, look: Vector3) -> bool:
+	if p == Vector3.INF or city.blocked(Vector2(p.x, p.z)): return false
+	var A: Node3D = action; var to := p + (look - p).limit_length(9.0)
+	var q := PhysicsRayQueryParameters3D.create(to, p); q.exclude = [player.get_rid()]; q.collision_mask = 1; q.hit_from_inside = false
+	if not get_world_3d().direct_space_state.intersect_ray(q).is_empty(): return false
+	var a := Vector2(p.x, p.z); var b := Vector2(to.x, to.z); var low := p.y < 3.5
+	for n: Node3D in A.cars + A.traffic.cars.map(func(c: Dictionary) -> Node3D: return c.node) + A.cops.map(func(c: Dictionary) -> Node3D: return c.node):
+		if n == A.car or not is_instance_valid(n) or not low: continue
+		var c := Vector2(n.global_position.x, n.global_position.z); var on := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if c.distance_to(a) < 3.6 or (c.distance_to(on) < 2.0 and on.distance_to(b) > 1.5): return false
+	for w: Dictionary in A.peds:
+		if not is_instance_valid(w.node) or w.dead or not low: continue
+		var c := Vector2(w.node.global_position.x, w.node.global_position.z); var on := Geometry2D.get_closest_point_to_segment(c, a, b)
+		if c.distance_to(a) < 1.5 or (c.distance_to(on) < 0.55 and on.distance_to(b) > 0.8): return false
+	return true
 
 ## Trailer cut points: with --write-movie, events print the movie frame they happen on (tools/make_trailer.py reads them).
 func mark(what: String) -> void:
@@ -2363,8 +2403,9 @@ func _demo(dt: float) -> void:
 		if not pcam.current: pcam.current = true  # the hero switch leaves the fly-in camera up: the close shot is the player's own
 		if switching: switching = false; _freeze(false)  # and a frozen player never pulls the camera in
 		ph.arm.spring_length = 2.1
+		if "--closeup" in OS.get_cmdline_user_args(): _closeup(ph)
 		if qa_t > 12.0:
-			check.call(ph.visible and not ui.hud.visible and not action.car and (ph.arm.get_child(0) as Camera3D).current and ph.arm.get_hit_length() < 2.6, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
+			check.call(ph.visible and not ui.hud.visible and not action.car and ((ph.arm.get_child(0) as Camera3D).current or (_cine_cam and _cine_cam.current)) and ph.arm.get_hit_length() < 2.6, "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
 		return
 	if "--flyover" in OS.get_cmdline_user_args():  # trailer: the title fly-over with no menu on top, 24 s
