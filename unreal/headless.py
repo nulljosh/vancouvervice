@@ -28,6 +28,11 @@ else:
         exec(open(os.path.join(HERE, "menu_setup.py")).read())
     except Exception:
         print("HEADLESS menu_setup failed\n" + traceback.format_exc())
+    try:  # the drive-by's hit count, used by missions_graph.dsl; does nothing if BP_Missions already has it
+        BEL = unreal.BlueprintEditorLibrary
+        BEL.add_member_variable(unreal.load_asset("/Game/VancouverVice/BP_Missions"), "CopHits", BEL.get_basic_type_by_name("int"))
+    except Exception:
+        print("HEADLESS CopHits failed\n" + traceback.format_exc())
     for ref, f in GRAPHS.items():
         try:
             code = re.sub(r"^\s*; @include (\S+)\s*$", lambda m: open(os.path.join(HERE, m.group(1))).read(),

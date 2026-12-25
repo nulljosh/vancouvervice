@@ -86,6 +86,10 @@
           (HUD|DrawRect :RectColor "(R=0.300000,G=0.700000,B=0.330000,A=1.000000)" :ScreenX (+ left 2.0) :ScreenY (+ top 255.0)
             :ScreenW (* 1.25 (Math|Float|Clamp(Float) (Class|BPMissions|GetHealth m) 0.0 100.0)) :ScreenH 5.0)
           (HUD|DrawRect :RectColor "(R=0.080000,G=0.140000,B=0.240000,A=1.000000)" :ScreenX (+ left 129.0) :ScreenY (+ top 255.0) :ScreenW 125.0 :ScreenH 5.0)
+          ; drive-by crosshair: a white dot mid-screen in the car, bigger for a moment on each shot
+          (bind dot (select (> (Class|BPMissions|GetPunchT m) 0.0) 10.0 5.0))
+          (if (== (Game|GetPlayerPawn 0) (Actor|GetActorOfClass :ActorClass "/Game/VehicleTemplate/Blueprints/SportsCar/BP_VehicleAdvSportsCar.BP_VehicleAdvSportsCar_C"))
+            (HUD|DrawRect :RectColor "(R=1.000000,G=1.000000,B=1.000000,A=1.000000)" :ScreenX (- (* SizeX 0.5) (* 0.5 dot)) :ScreenY (- (* SizeY 0.5) (* 0.5 dot)) :ScreenW dot :ScreenH dot))
           ; GTA V help box, top-left: the tutorial step (BP_Missions.Help), black box, white text
           (bind help (Class|BPMissions|GetHelp m))
           (if (> (Utilities|String|Len help) 0)
