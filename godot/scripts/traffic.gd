@@ -146,10 +146,10 @@ func tick(dt: float) -> void:
 	var me: Vector2 = action.here()
 	_spawn_t -= dt
 	if _spawn_t <= 0.0:
-		_spawn_t = 0.5
+		_spawn_t = 0.25
 		for c in cars.duplicate():
 			if not c.get("flee", false) and Vector2(c.node.global_position.x, c.node.global_position.z).distance_to(me) > NEAR: c.node.queue_free(); cars.erase(c)
-		populate(me, 2)
+		populate(me, 1)  # one at a time: two in a frame is a hitch
 	for c in cars: _step(c, dt)
 	for c in cars.duplicate():  # a jam that never clears: _step marks the stuck car, out of sight, that leaves the map
 		if c.get("gone", false): c.node.queue_free(); cars.erase(c)
