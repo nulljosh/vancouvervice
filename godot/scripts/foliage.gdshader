@@ -43,7 +43,7 @@ void fragment() {
 	c *= mix(hue, vec3(1.0), bloom);
 	c *= mix(0.5, 1.08, clamp(lp.y / 3.0 + 0.25, 0.0, 1.0));   // shade under the crown
 	if (!FRONT_FACING) c *= 0.45;
-	c *= LIT; ALBEDO = c; EMISSION = bounced(c, 0.5) * 0.7;
+	c = toned(c); ALBEDO = c; EMISSION = bounced(c, 0.5) * 0.7;
 	ROUGHNESS = 0.85; SPECULAR = 0.2;
 	BACKLIGHT = c * 0.45;
 }

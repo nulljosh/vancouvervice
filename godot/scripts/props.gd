@@ -75,10 +75,10 @@ func _mm(mesh: Mesh, xf: Array, see: float, data := []) -> void:
 		cells[k].append(i)
 	for k in cells:
 		var ids: Array = cells[k]; var mid := Vector3((k.x + 0.5) * CHUNK, 0, (k.y + 0.5) * CHUNK)
-		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = not data.is_empty(); mm.mesh = mesh; mm.instance_count = ids.size()
+		var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = not data.is_empty(); mm.use_colors = mm.use_custom_data; mm.mesh = mesh; mm.instance_count = ids.size()
 		for n in ids.size():
 			var t: Transform3D = xf[ids[n]]; mm.set_instance_transform(n, Transform3D(t.basis, t.origin - mid))
-			if not data.is_empty(): mm.set_instance_custom_data(n, data[ids[n]])
+			if not data.is_empty(): mm.set_instance_custom_data(n, data[ids[n]]); mm.set_instance_color(n, Color.WHITE)  # unset, the browser multiplies by black
 		var mi := MultiMeshInstance3D.new(); mi.multimesh = mm; mi.position = mid; mi.visibility_range_end = see + CHUNK * 0.5  # measured to the chunk's middle
 		if see < 300.0 or not data.is_empty(): mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mi)

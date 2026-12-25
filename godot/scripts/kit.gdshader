@@ -8,6 +8,6 @@ void vertex() {
 	COLOR.rgb = mix(COLOR.rgb, COLOR.rgb * (0.7 + 0.6 * INSTANCE_CUSTOM.y), UV.y);   // UV.y: how much a part takes the instance's own shade
 }
 void fragment() {
-	vec3 c = COLOR.rgb * LIT; ALBEDO = c; EMISSION = bounced(c, 0.6);
+	vec3 c = toned(COLOR.rgb); ALBEDO = c; EMISSION = bounced(c, 0.6);
 	ROUGHNESS = 0.7; SPECULAR = 0.3;
 }

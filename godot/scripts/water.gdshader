@@ -38,7 +38,7 @@ void fragment() {
 	float fres = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 5.0);
 	float mott = vnoise(p * 0.012 + TIME * 0.01) * 0.5 + vnoise(p * 0.05 - TIME * 0.03) * 0.5;
 	vec3 body = mix(lin(deep), lin(mid), mott);
-	ALBEDO = mix(body, lin(sky), clamp(fres * 0.7, 0.0, 0.7)) * LIT;
+	ALBEDO = toned(mix(body, lin(sky), clamp(fres * 0.7, 0.0, 0.7)));
 	ROUGHNESS = mix(0.22, 0.10, calm);   // rougher far off, for the ripples too small to draw
 	SPECULAR = 0.7;
 	METALLIC = 0.0;

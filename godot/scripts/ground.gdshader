@@ -42,7 +42,7 @@ void fragment() {
 		c *= 1.0 - 0.18 * smoothstep(0.5, 0.85, vnoise(p * 0.8));
 		col = mix(col, c * (1.0 - 0.35 * wet), slabs);
 	}
-	col *= LIT;
+	col = toned(col);
 	ALBEDO = col; EMISSION = bounced(col, 1.0) * 0.6;
 	ROUGHNESS = mix(0.96, 0.4, wet * slabs);
 	SPECULAR = 0.25;

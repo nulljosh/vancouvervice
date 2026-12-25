@@ -73,7 +73,7 @@ void fragment() {
 		if (close > 0.01) {
 			c *= 1.0 + close * 0.26 * (h2(floor(p * 34.0)) - 0.5);
 			float a = abs(vnoise(p * 0.38 + 2.2 * vec2(vnoise(p * 0.9), vnoise(p * 0.9 + 40.0))) - 0.5);
-			c *= 1.0 - 0.5 * close * (1.0 - smoothstep(0.004, 0.011, a)) * smoothstep(0.5, 0.62, vnoise(p * 0.07 + 11.0));
+			c *= 1.0 - 0.3 * close * (1.0 - smoothstep(0.002, 0.007, a)) * smoothstep(0.56, 0.7, vnoise(p * 0.07 + 11.0)) * smoothstep(0.4, 0.6, vnoise(p * 0.8 + 3.0));   // cracks, broken up so they never close into rings
 		}
 		if (marks > 0.5) {
 			float white = 0.0, yellow = 0.0;
@@ -130,5 +130,5 @@ void fragment() {
 		float pool = smoothstep(0.35, 0.7, vnoise(p * 0.13 + 5.0) * 0.7 + vnoise(p * 0.7) * 0.3);
 		c *= mix(1.0, 0.62, wet); rough = mix(rough, mix(0.55, 0.12, pool), wet);
 	}
-	c *= LIT; ALBEDO = c; EMISSION = bounced(c, 1.0) * 0.6; ROUGHNESS = rough; SPECULAR = mix(0.25, 0.5, wet);
+	c = toned(c); ALBEDO = c; EMISSION = bounced(c, 1.0) * 0.6; ROUGHNESS = rough; SPECULAR = mix(0.25, 0.5, wet);
 }

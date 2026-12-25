@@ -9,7 +9,7 @@ void vertex() {
 	if (shy > 0.0 && distance(CAMERA_POSITION_WORLD.xz, MODEL_MATRIX[3].xz) < shy) VERTEX = vec3(0.0);
 }
 void fragment() {
-	vec3 c = lin(COLOR.rgb * tone) * LIT;
+	vec3 c = toned(lin(COLOR.rgb * tone));
 	ALBEDO = c; EMISSION = bounced(c, 0.6) * 0.8;
 	ROUGHNESS = 0.9; SPECULAR = 0.2;
 }

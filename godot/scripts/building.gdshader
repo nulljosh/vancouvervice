@@ -85,11 +85,11 @@ void fragment() {
 			float course = 0.8 + 0.2 * smoothstep(0.0, 0.12, fract(wpos.y * 4.0));
 			ALBEDO = base * (0.85 + 0.15 * n) * course; ROUGHNESS = 0.9;
 		}
-		ALBEDO *= LIT; EMISSION = bounced(ALBEDO, 1.0) * 0.5;
+		ALBEDO = toned(ALBEDO); EMISSION = bounced(ALBEDO, 1.0) * 0.5;
 	} else if (top < 0.0) {  // lift housings, air handlers and a tower's crown: grey metal louvres
 		float lv = fract(wpos.y / 0.3); float f = fwidth(wpos.y / 0.3);
 		ALBEDO = mix(vec3(0.17, 0.18, 0.19), vec3(0.26, 0.27, 0.28), h1(seed + 3.0)) * mix(0.72 + 0.28 * smoothstep(0.1, 0.5, lv), 0.88, smoothstep(0.2, 0.6, f));
-		ROUGHNESS = 0.8; SPECULAR = 0.3; ALBEDO *= LIT; EMISSION = bounced(ALBEDO, 1.0);
+		ROUGHNESS = 0.8; SPECULAR = 0.3; ALBEDO = toned(ALBEDO); EMISSION = bounced(ALBEDO, 1.0);
 	} else {
 		vec2 tang = normalize(vec2(-wn.z, wn.x));
 		float along = dot(wpos.xz, tang);
@@ -238,7 +238,7 @@ void fragment() {
 		}
 		// Feet: the bottom of a wall is splashed and gets the least light; a street canyon sees less sky than a roof.
 		col *= mix(0.55, 1.0, smoothstep(0.0, 0.5, y)) * mix(0.80, 1.0, smoothstep(0.0, 3.0, y)) * mix(0.84, 1.0, smoothstep(2.0, 24.0, y)) * cao;
-		col *= LIT; ALBEDO = col;
+		col = toned(col); ALBEDO = col;
 		EMISSION += bounced(col, smoothstep(0.0, 18.0, y)) * (1.0 - 0.5 * g);
 		ROUGHNESS = mix(0.85, 0.16, g);
 		SPECULAR = mix(0.35, 0.6, g);
