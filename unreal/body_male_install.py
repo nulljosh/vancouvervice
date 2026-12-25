@@ -14,13 +14,26 @@ unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
 mesh = unreal.load_asset(D + "/SKM_BodyMale"); print("mesh", mesh)
 assert mesh, "joshua_body_v4.fbx did not import"
 # the baked VT skin comes through grey on an imported mesh, so a plain skin material (same tone as body_male.py's renders)
+# with the freckles from unreal/freckles.py laid over it
+import runpy
+runpy.run_path(REPO + "/unreal/freckles.py", run_name="__main__")  # writes unreal/assets/freckles.png
+t = unreal.AssetImportTask(); t.filename = REPO + "/unreal/assets/freckles.png"
+t.destination_path = D; t.destination_name = "T_Freckles"; t.automated = True; t.replace_existing = True; t.save = True
+unreal.AssetToolsHelpers.get_asset_tools().import_asset_tasks([t])
+tex = unreal.load_asset(D + "/T_Freckles"); assert tex, "freckles.png did not import"
 mel = unreal.MaterialEditingLibrary
-if unreal.EditorAssetLibrary.does_asset_exist(D + "/M_SkinPlain"):
-    mat = unreal.load_asset(D + "/M_SkinPlain")
+if unreal.EditorAssetLibrary.does_asset_exist(D + "/M_SkinFreckled"):
+    mat = unreal.load_asset(D + "/M_SkinFreckled")
 else:
-    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_SkinPlain", D, unreal.Material, unreal.MaterialFactoryNew())
-    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
-    c.set_editor_property("constant", unreal.LinearColor(0.85, 0.68, 0.58, 1)); mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
+    mat = unreal.AssetToolsHelpers.get_asset_tools().create_asset("M_SkinFreckled", D, unreal.Material, unreal.MaterialFactoryNew())
+    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -600, 0)
+    c.set_editor_property("constant", unreal.LinearColor(0.85, 0.68, 0.58, 1))
+    s = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -600, 300); s.set_editor_property("texture", tex)
+    mix = mel.create_material_expression(mat, unreal.MaterialExpressionLinearInterpolate, -300, 0)
+    mel.connect_material_expressions(c, "", mix, "A")
+    mel.connect_material_expressions(s, "RGB", mix, "B")
+    mel.connect_material_expressions(s, "A", mix, "Alpha")
+    mel.connect_material_property(mix, "", unreal.MaterialProperty.MP_BASE_COLOR)
     r = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 200); r.set_editor_property("r", 0.6)
     mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
     mel.recompile_material(mat); unreal.EditorAssetLibrary.save_loaded_asset(mat, False)
