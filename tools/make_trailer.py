@@ -28,10 +28,10 @@ ACT1 = [(None, "", 0, 0, 1, "", [(0, "This is", "small", .5, .5)]),
         (None, "", 0, 0, 1, "", [(0, "costs more than", "small", .5, .5)]),
         ("crash", "boom", 0, -0.3, 3, "full", [(0, "CRIME.", "red", .5, .82)]),
         (None, "", 0, 0, 2, "", [(0, "So one family", "small", .5, .44), (1, "went into business.", "small", .5, .54)])]
-ACT2 = [("Joshua", "boom", 0, 3.2, 3, "inset", [(0, "JOSHUA", "big", .5, .87)]),
-        ("Ben", "step_pickup", 0, 0.2, 2, "inset", [(0, "BEN", "big", .5, .87)]),
-        ("Brian", "step_kill", 0, 1.3, 3, "inset", [(0, "DAD", "big", .5, .87)]),
-        ("Sarah", "step_pickup", 0, 0.05, 2, "inset", [(0, "SARAH", "big", .5, .87)]),
+ACT2 = [("card-Joshua", "card", 0, 2.5, 3, "full", [(0, "JOSHUA", "big", .5, .79)]),
+        ("card-Ben", "card", 0, 2.5, 3, "full", [(0, "BEN", "big", .5, .79)]),
+        ("card-Dad", "card", 0, 2.5, 3, "full", [(0, "DAD", "big", .5, .79)]),
+        ("card-Sarah", "card", 0, 2.5, 3, "full", [(0, "SARAH", "big", .5, .79)]),
         (None, "", 0, 0, 1, "", [(0, "You can", "small", .5, .5)]),
         ("Joshua", "step_drive_to", 0, 25.0, 2, "full", [(0, "DRIVE", "big", .5, .82)]),
         ("Joshua", "kill_thief", 0, -0.9, 2, "full", [(0, "FIGHT", "big", .5, .84)]),
@@ -107,7 +107,7 @@ def words(ws, beat):
         font, size, col = (LIGHT, 44, "white") if style == "small" else (FONT, 176 if y < .8 else 84, "white" if style == "big" else RED)
         if len(text) > 12 and style != "small": size = 150
         if len(text) > 30: size = 30
-        out += (f",drawtext=fontfile={font}:textfile={f}:fontcolor={col}:fontsize={size}"
+        out += (f",drawtext=fontfile={font}:textfile={f}:fontcolor={col}:fontsize={size}:shadowcolor=black@0.45:shadowx=0:shadowy={max(2, size // 40)}"
                 f":x=w*{x}-tw/2:y=h*{y}-th/2:enable='gte(t,{at * beat:.3f})'")
     return out
 
@@ -120,7 +120,7 @@ def shot(i, s, beat):
         sh("ffmpeg", "-y", "-f", "lavfi", "-i", black, "-f", "lavfi", "-t", f"{dur:.3f}", "-i", "anullsrc=r=44100:cl=stereo", "-vf", "null" + words(ws, beat), *enc); clips.append(out); return
     ts = M[src].get(ev, []); t0, sc = pick(path, src, (ts[min(nth, len(ts) - 1)] if ts else 20.0) + off, dur)
     print(f"shot {i:02d} {src} {ev}{'' if ts else ' (no mark)'} at {t0:.1f}s, look {sc:.2f}")
-    base = "scale=1280:720,setsar=1,fps=30" + (",eq=brightness=-0.06" if ws and look != "inset" else "")  # words over a picture need it a shade darker
+    base = "scale=1280:720,setsar=1,fps=30" + (",eq=brightness=-0.03" if ws and look != "inset" else "")  # words over a picture need it a shade darker
     if look == "inset": g = f"[0:v]scale=880:496,setsar=1,fps=30[v];[1:v][v]overlay=(W-w)/2:64:shortest=1{words(ws, beat)}[o]"
     elif look == "doors": g = (f"[0:v]{base}[v];[1:v]crop=640:720:0:0,split[l][r];[v][l]overlay=x='-640*min(1,(t/{beat:.3f})*(t/{beat:.3f}))':y=0[a];"
                                f"[a][r]overlay=x='640+640*min(1,(t/{beat:.3f})*(t/{beat:.3f}))':y=0{words(ws, beat)}[o]")
@@ -136,7 +136,7 @@ lst = os.path.join(TMP, "list.txt"); open(lst, "w").write("".join(f"file '{c}'\n
 video = os.path.join(TMP, "video.mp4"); sh("ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", video)
 
 # The score: the cruise cue, the first chase stem under the crew, every stem for the cops, silence for Mom, the cruise cue home.
-a = lambda n: os.path.join(AUD, f"music_{n}.ogg"); quiet = 3 * SLOW
+a = lambda n: os.path.join(AUD, f"music_{n}.ogg"); quiet = END[0][4] * SLOW  # Mom talks, the music stops
 fc = (f"[0:a]atrim=0:{a1:.3f},afade=t=in:d=0.4[c];[1:a]aloop=loop=-1:size=2e6,atrim=0:{a2 + a3:.3f}[s1];"
       f"[2:a]aloop=loop=-1:size=2e6,atrim=0:{a2 + a3:.3f},volume=0:enable='lt(t,{a2 / 2:.3f})'[s2];"
       f"[3:a]aloop=loop=-1:size=2e6,atrim=0:{a2 + a3:.3f},volume=0:enable='lt(t,{a2:.3f})'[s3];"

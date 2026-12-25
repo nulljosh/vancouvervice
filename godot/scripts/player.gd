@@ -62,6 +62,7 @@ var _hands: Array[int] = []
 ## Lowers arms that a clip leaves in an A/T-pose and swings them against the legs, after the animation runs.
 class ArmFix extends SkeletonModifier3D:
 	var arms := []   # [upper arm, forearm, thigh, calf] bone indices per side
+	var wide := 0.2  # how far they hang from the body: more for puffy sleeves
 	func _process_modification_with_delta(_dt: float) -> void:
 		var sk := get_skeleton()
 		if not sk: return
@@ -75,7 +76,7 @@ class ArmFix extends SkeletonModifier3D:
 			out = out.normalized() if out.length() > 0.001 else Vector3.ZERO
 			# opposite leg drives the swing: right thigh forward, left arm forward
 			var leg := (sk.get_bone_global_pose(a[3]).origin - sk.get_bone_global_pose(a[2]).origin).normalized()
-			var target := (down + out * 0.2 + fwd * clampf(-leg.dot(fwd) * 1.1, -0.45, 0.45)).normalized()
+			var target := (down + out * wide + fwd * clampf(-leg.dot(fwd) * 1.1, -0.45, 0.45)).normalized()
 			g.basis = Basis(Quaternion(dir, target)) * g.basis
 			sk.set_bone_global_pose(a[0], g)
 
@@ -331,8 +332,9 @@ func _ground_feet(k: float) -> void:
 	lift = lerpf(lift, clampf(sole - lowest, -0.6, 0.6), k)
 	model.position.y = lift
 
+var arm_fix: SkeletonModifier3D
 func _arm_fix() -> void:
-	var fix := ArmFix.new(); skel.add_child(fix)
+	var fix := ArmFix.new(); fix.wide = map.get("arms_wide", 0.2); skel.add_child(fix); arm_fix = fix
 	var B := func(names: Array) -> int:
 		for n in names:
 			var i := skel.find_bone(n)
@@ -454,6 +456,9 @@ func _process(dt: float) -> void:
 	shake = move_toward(shake, 0.0, 1.6 * dt)
 	cam.h_offset = randf_range(-1.0, 1.0) * shake * 0.18 * shake_scale; cam.v_offset = randf_range(-1.0, 1.0) * shake * 0.18 * shake_scale
 	if model and not driving: model.visible = arm.get_hit_length() > 0.8  # a wall right behind you pulls the camera into your head: hide the body, don't show the inside of it
+	if arm_fix and is_instance_valid(arm_fix) and anim:  # only while standing, walking or running: a gun, a jump or a fall has its own arms
+		var plain: bool = anim.current_animation in [map.get("idle", ""), map.get("walk", ""), map.get("run", "")] and not aiming and shoot_t <= 0.0
+		arm_fix.influence = move_toward(arm_fix.influence, 1.0 if plain else 0.0, 7.0 * dt)
 	if aimer and is_instance_valid(aimer):
 		if aiming: aimer.aim_dir = -cam.global_transform.basis.z
 		aimer.influence = move_toward(aimer.influence, 1.0 if (shoot_t > 0.0 or aiming) else 0.0, 7.0 * dt)

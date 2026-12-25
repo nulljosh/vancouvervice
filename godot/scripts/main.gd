@@ -13,7 +13,7 @@ const HEROES := {
 		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "hat": "#0d4a87", "hat_back": true, "hat_fit": Vector3(0.885, 0.9, 0.955), "hat_tilt": 0.24, "hat_ahead": -0.012, "hair_fit": 1.08}},
 	# Joshua's sister: the West End, long brown hair. Same rig again.
 	"Sarah": {"scene": "res://assets/sarah.glb", "at": Vector2(-959, 579),
-		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb"}},
+		"anims": {"idle": "Idle", "walk": "Casual_Walk", "run": "Run_02", "jump": "Regular_Jump", "shoot": "Walk_Forward_While_Shooting_inplace", "anims_from": "res://assets/joshua.glb", "arms_down": true, "arms_wide": 0.3}},
 }
 # QA only (`--demo --as Ben`): Ben has no missions yet, so the demo drives him around on the step runner.
 var SAVE := "user://save.json"  # the current slot's file; QA runs use their own file so they never touch a real save
@@ -2235,7 +2235,7 @@ func _closeup(ph: CharacterBody3D) -> void:
 	var up := Vector3.UP
 	if not _cine_cam:
 		_cine_cam = Camera3D.new(); _cine_cam.fov = 38.0; _cine_cam.far = 4000.0; add_child(_cine_cam)
-		var fill := OmniLight3D.new(); fill.light_color = Color("#ffe9d2"); fill.light_energy = 0.9; fill.omni_range = 5.0; fill.shadow_enabled = false; fill.position = Vector3(-0.8, 0.5, 0.0); _cine_cam.add_child(fill)
+		var fill := OmniLight3D.new(); fill.light_color = Color("#ffe9d2"); fill.light_energy = 0.9; fill.name = "Fill"; fill.omni_range = 5.0; fill.shadow_enabled = false; fill.position = Vector3(-0.8, 0.5, 0.0); _cine_cam.add_child(fill)
 		var p := Vector2(ph.global_position.x, ph.global_position.z); var to_sun: Vector3 = sun.global_transform.basis.z; var best := -INF
 		var lane: Array = city.lane_near(p, Vector2(to_sun.x, to_sun.z), 90.0)
 		var a: Vector2 = lane[0] if lane.size() == 2 else p; var b: Vector2 = lane[1] if lane.size() == 2 else p + city.drive_dir(p) * 30.0
@@ -2254,6 +2254,10 @@ func _closeup(ph: CharacterBody3D) -> void:
 		var start: Vector2 = get_meta("card_at"); ph.global_position = Vector3(start.x, 0.3, start.y); ph.reset_physics_interpolation()
 		if ph.gun: ph.gun.visible = false
 		mark("card")
+	if int(get_meta("card_n", 0)) % 6 == 0:  # the lens light is only for shade: in the sun it burns the face out
+		var chest := ph.global_position + up * 1.4; var q := PhysicsRayQueryParameters3D.create(chest, chest + sun.global_transform.basis.z * 160.0); q.exclude = [ph.get_rid()]; q.collision_mask = 1
+		set_meta("card_lit", get_world_3d().direct_space_state.intersect_ray(q).is_empty())
+	var fl := _cine_cam.get_node("Fill") as OmniLight3D; fl.light_energy = move_toward(fl.light_energy, 0.0 if get_meta("card_lit", false) else 1.3, 0.05); sun.light_energy = minf(sun.light_energy, 1.35)
 	var dir: Vector3 = get_meta("card_dir"); var side := Vector3(-dir.z, 0, dir.x); var at: Vector3 = ph.get_global_transform_interpolated().origin
 	ph.yaw = atan2(-dir.x, -dir.z); ph.qa_forward = true  # his own walk, not a pose
 	for n: Node3D in action.cars + action.traffic.cars.map(func(c: Dictionary) -> Node3D: return c.node) + action.peds.map(func(w: Dictionary) -> Node3D: return w.node):
@@ -2420,6 +2424,10 @@ func _demo(dt: float) -> void:
 		ph.arm.spring_length = 2.1
 		if walks: _closeup(ph)
 		if qa_t > 12.0:
+			if walks and ph.arm_fix:
+				var sk: Skeleton3D = ph.skel; var ua: int = ph.arm_fix.arms[0][0]; var fa: int = ph.arm_fix.arms[0][1]
+				var hang: Vector3 = (sk.global_transform * sk.get_bone_global_pose(fa).origin) - (sk.global_transform * sk.get_bone_global_pose(ua).origin)
+				check.call(rad_to_deg(hang.angle_to(Vector3.DOWN)) < 32.0, "%s's arms hang by the sides (%d degrees out)" % [who, rad_to_deg(hang.angle_to(Vector3.DOWN))])
 			if walks: check.call(ph.global_position.distance_to(Vector3(get_meta("card_at").x, 0, get_meta("card_at").y)) > 6.0 and _cine_cam.current, "%s walks at the camera (%.1f m so far)" % [who, ph.global_position.distance_to(Vector3(get_meta("card_at").x, 0, get_meta("card_at").y))])
 			check.call(ph.visible and not ui.hud.visible and not action.car and ((ph.arm.get_child(0) as Camera3D).current or (_cine_cam and _cine_cam.current)) and (walks or ph.arm.get_hit_length() < 2.6), "portrait of %s, on foot, close (%.1f m), facing the camera" % [who, ph.arm.get_hit_length()])
 			print("QA ", "FAILED" if has_meta("failed") else "ALL PASS"); get_tree().quit(1 if has_meta("failed") else 0)
