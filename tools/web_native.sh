@@ -5,6 +5,7 @@ set -e
 cd "$(dirname "$0")/../godot"
 G="${GODOT:-$HOME/Applications/Godot.app/Contents/MacOS/Godot}"
 mkdir -p export/web && "$G" --headless --path . --export-release "Web" export/web/index.html
+cp ../tools/web_boot.js export/web/boot.js
 OUT=../site/native; rm -rf "${OUT:?}"; mkdir -p "$OUT"
 for f in export/web/*; do case "$f" in *.wasm|*.pck|*.import) ;; *) cp "$f" "$OUT/";; esac; done
 for f in index.wasm index.pck; do split -b 20m -a 1 "export/web/$f" "$OUT/$f.part" ; done

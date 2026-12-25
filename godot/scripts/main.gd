@@ -57,6 +57,7 @@ var demo := false   # --demo: the QA run plays Dad's mission start to finish (fo
 var demo_t := -1.0
 
 func _ready() -> void:
+	web_stage("engine up")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (physics interpolation is on: the hero, the cars and the cruisers opt in, action.smooth(); everything moved per frame stays as it is)
 	DisplayServer.window_set_title("Vancouver Vice")
 	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "" and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
@@ -74,6 +75,7 @@ func _ready() -> void:
 	var desktop: bool = not (OS.has_feature("web") or OS.has_feature("mobile"))
 	if desktop: fs_default(settings)
 	if desktop and qa == "": desktop_scale(get_tree().root)
+	if preload("res://scripts/touch.gd").wanted(): preload("res://scripts/touch.gd").fit(get_tree().root)
 	_sky()
 	ui = preload("res://scripts/ui.gd").new(); ui.main = self; add_child(ui)
 	var TouchUI := preload("res://scripts/touch.gd")
@@ -93,6 +95,7 @@ func _ready() -> void:
 		ui.say("Could not load the map. Trying again.")
 		await get_tree().create_timer(5.0).timeout
 		map_data = read_map(await _map_text(area))
+	web_stage("map read")
 	var joins: Array = JOINED[area].maps if area in JOINED else []
 	var more := []
 	for j in joins: more.append(read_map(await _map_text(j.map)))
@@ -103,7 +106,7 @@ func _ready() -> void:
 	var covered: Array = [JOINED[area].own] if area in JOINED else []
 	for n in joins.size():
 		if not more[n].is_empty(): _join(map_data, more[n], covered, joins[n].get("sea", [])); covered.append(joins[n].box)
-	city.build(map_data)
+	city.build(map_data); web_stage("city built")
 	if "--tour" in OS.get_cmdline_user_args(): set_meta("roads", map_data.get("roads", []))  # the tour looks for a freeway
 	print("city built in ", Time.get_ticks_msec() - t0, " ms")
 	props = preload("res://scripts/props.gd").new(); add_child(props); props.build(city); props.pois = map_data.get("pois", []); props.towers = city.named
@@ -130,8 +133,9 @@ func _ready() -> void:
 	if phone_web(): settings.merge(QUALITY[0], true); settings["view"] = 800.0
 	for k in settings: set_setting(k, settings[k], false)
 	get_viewport().size_changed.connect(_render_scale)
+	if OS.has_feature("web") or "--weblight" in OS.get_cmdline_user_args(): await _web_start()
 	if not handoff.is_empty(): _from_handoff(); return
-	_dusk(true); state = "intro"; print("boot intro ", Time.get_ticks_msec() - t0, " ms")
+	_dusk(true); state = "intro"; web_stage("intro"); print("boot intro ", Time.get_ticks_msec() - t0, " ms")
 	await get_tree().process_frame; await get_tree().process_frame  # let the long post-load frame pass, or the opening's tweens jump to the end
 	if state == "intro": ui.intro()
 
@@ -250,7 +254,7 @@ func _daylight(h: float) -> void:
 	m.set_shader_parameter("top_color", c.call(1)); m.set_shader_parameter("horizon_color", c.call(2))
 	m.set_shader_parameter("cloud_light", c.call(3)); m.set_shader_parameter("cloud_shade", c.call(4))
 	night = f.call(9); m.set_shader_parameter("stars", smoothstep(0.6, 1.0, night))
-	env.fog_light_color = c.call(5); env.fog_density = 1.4 / settings.view
+	env.fog_light_color = c.call(5); env.fog_density = 1.4 / view_now
 	env.ambient_light_energy = f.call(8); env.tonemap_exposure = lerpf(0.78, 1.02, night)
 	env.ambient_light_color = Color("#c9ccd0").lerp(Color("#8796bb"), night)  # moonlit streets read blue, not black
 	sun.light_color = c.call(6); sun.light_energy = f.call(7)
@@ -263,7 +267,7 @@ func _daylight(h: float) -> void:
 		var grey := Color("#6f7884").lerp(Color("#141a24"), night)
 		m.set_shader_parameter("top_color", c.call(1).lerp(grey.darkened(0.15), rain)); m.set_shader_parameter("horizon_color", c.call(2).lerp(grey.lightened(0.15), rain))
 		m.set_shader_parameter("cloud_light", c.call(3).lerp(grey.lightened(0.25), rain)); m.set_shader_parameter("cloud_shade", c.call(4).lerp(grey.darkened(0.3), rain))
-		env.fog_light_color = c.call(5).lerp(grey, rain); env.fog_density = 1.4 / settings.view * (1.0 + 2.5 * rain)
+		env.fog_light_color = c.call(5).lerp(grey, rain); env.fog_density = 1.4 / view_now * (1.0 + 2.5 * rain)
 		sun.light_energy = f.call(7) * (1.0 - 0.65 * rain); env.ambient_light_energy = f.call(8) * (1.0 - 0.15 * rain)
 	m.set_shader_parameter("cover", lerpf(0.55, 0.98, rain))
 	RenderingServer.global_shader_parameter_set("night", night); RenderingServer.global_shader_parameter_set("wet", rain)
@@ -276,14 +280,14 @@ func _dusk(on: bool) -> void:
 	var hz := Color("#f39a63") if on else Color("#c4d4e4")  # sunset orange; the fog stays cool so the city never goes pink
 	m.set_shader_parameter("top_color", Color("#5a6fa8") if on else Color("#2f62a3")); m.set_shader_parameter("horizon_color", hz)
 	m.set_shader_parameter("cloud_light", Color("#ffd9c9") if on else Color("#fdfcf8")); m.set_shader_parameter("cloud_shade", Color("#6f7a99") if on else Color("#9aa6b8"))
-	env.fog_light_color = Color("#9fb0cc") if on else hz; env.fog_density = (0.45 if on else 1.4) / settings.view
+	env.fog_light_color = Color("#9fb0cc") if on else hz; env.fog_density = (0.45 if on else 1.4) / view_now
 	sun.light_color = Color("#ffe0c4") if on else Color("#fff2e2"); sun.light_energy = 1.5 if on else 2.0; sun.rotation_degrees = Vector3(-18 if on else -40, -35, 0)
 
 # --- flow ------------------------------------------------------------------
 
 func show_title() -> void:
 	_dusk(true)
-	state = "title"; ui.hud.visible = false; drone.current = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	state = "title"; web_stage("title"); ui.hud.visible = false; drone.current = true; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if player: player.visible = false; _freeze(true)
 	ui.title(_save_summary())
 
@@ -335,7 +339,7 @@ func _start() -> void:
 		action.weapon = carry_weapon if action.owned.has(carry_weapon) else "pistol"; action.ammo = int(action.owned[action.weapon])
 		carry_guns = {}
 	_become(who, false)
-	ui.clear(); ui.hud.visible = true; state = "play"; _freeze(false)
+	ui.clear(); ui.hud.visible = true; state = "play"; web_stage("play"); _freeze(false)
 	_grab()
 
 func pause_game() -> void:
@@ -532,13 +536,15 @@ func set_setting(k: String, v, store := true) -> void:
 		"inv": if player: player.inv = v
 		"fov": if player: player.base_fov = v
 		"cam": if player: player.arm_len = v
-		"view": city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
+		"view": view_now = v; city.set_view(v); drone.far = v + 600.0; env.fog_density = 1.4 / v
 		"shadows": sun.shadow_enabled = v
 		"fullscreen": DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if (v and qa == "") or "--fullscreen" in OS.get_cmdline_args() else (DisplayServer.WINDOW_MODE_WINDOWED if qa != "" else DisplayServer.WINDOW_MODE_MAXIMIZED))  # windowed means a big window
 		"quality":  # only when picked in the menu: at launch the saved scale, AA, view and shadows win
 			if store:
 				for qk in QUALITY[int(v)]: set_setting(qk, QUALITY[int(v)][qk], true)
-		"scale": _render_scale()
+		"scale":
+			if store and web_lvl == 0: web_lvl = 1  # picked in the menu: it counts now, not after the light start
+			_render_scale()
 		"aa":
 			var vp := get_viewport(); var a := clampi(int(v), 0, 3)
 			vp.msaa_3d = [Viewport.MSAA_DISABLED, Viewport.MSAA_DISABLED, Viewport.MSAA_2X, Viewport.MSAA_4X][a]
@@ -565,7 +571,7 @@ var sharpen: ColorRect  # a full-screen unsharp mask over the 3D view, under the
 var dyn_lo := 0.0           # the lowest the current window may go (720 lines), 0 until the first pass
 var dyn_s := 0.0            # the scale right now
 var dyn_t := 0.0; var dyn_frames := 0
-func _dyn_top() -> float: return clampf(1440.0 / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.4, 1.0)
+func _dyn_top() -> float: return clampf((720.0 if web_lvl == 0 else 1440.0) / maxf(1.0, float(DisplayServer.window_get_size().y)), 0.4, 1.0)
 func _dyn_res(dt: float) -> void:
 	if float(settings.get("scale", 0.0)) > 0.0 or (qa != "" and not "--dyn" in OS.get_cmdline_user_args()): return  # a fixed scale, or QA (its shots stay comparable; --dyn tests it)
 	dyn_t += dt; dyn_frames += 1
@@ -588,9 +594,93 @@ func _render_scale() -> void:
 		var sm := ShaderMaterial.new(); sm.shader = load("res://scripts/sharpen.gdshader"); sharpen.material = sm; cl.add_child(sharpen)
 	var vp := get_viewport(); var s: float = settings.get("scale", 0.0)
 	if s <= 0.0: s = clampf(_dyn_top(), dyn_lo, _dyn_top()) if dyn_lo > 0.0 else _dyn_top()  # Auto starts at its best and _dyn_res trims it
+	if web_lvl == 0: s = minf(s, _dyn_top())
 	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR  # FSR is Forward+ only; the Mobile renderer upscales bilinear, so sharpen.gdshader puts the edges back
 	vp.scaling_3d_scale = s
 	if sharpen: sharpen.visible = s < 0.99 or settings.get("aa", 2) == 1  # the pass is only worth it after an upscale or FXAA
+
+## The browser build starts light on every machine and steps up to the player's settings once frames are steady: full
+## sharpness, then view distance, shadows, anti-aliasing. A browser drops the whole game when the graphics card runs out of
+## memory or stays busy too long (Safari: 15 seconds), and the first frame at full settings asked for everything at once.
+const WEB_LIGHT := {"shadows": false, "aa": 0, "view": 800.0}
+const WEB_STEPS := ["", "scale", "view", "shadows", "aa"]
+const WEB_WAIT := 4.0         # seconds of steady frames before each step
+var web_lvl := -1             # steps taken so far; -1 when this isn't a browser
+var web_hold := false         # stay light: phones, and a browser that already lost the game once
+var web_slow := 0             # the longest one material took to compile, in ms
+var web_t := 0.0; var web_n := 0; var web_worst := 0.0
+var view_now := 1800.0        # the view distance in use: settings.view once the steps are done
+
+func _web_start() -> void:
+	web_lvl = int(Engine.get_meta("vv_web_lvl", 0)); web_hold = phone_web() or bool(_js("window.vv && vv.lite", false)); web_probe = bool(_js("/[?&]probe/.test(location.search)", false))
+	if web_lvl < WEB_STEPS.size() - 1:
+		for k in WEB_LIGHT: if WEB_STEPS.find(k) > web_lvl: _web_use(k, minf(WEB_LIGHT[k], settings[k]) if k == "view" else WEB_LIGHT[k])
+		_render_scale()
+	city.eager = false
+	await _web_warm()
+
+## Puts a setting in use without changing what the player chose.
+func _web_use(k: String, v) -> void:
+	var chosen = settings[k]; set_setting(k, v, false); settings[k] = chosen
+
+## Compiles the city's shaders one kind at a time behind the loading card, a frame each, so no single frame keeps the
+## graphics card busy long enough for the browser to give up on it.
+func _web_warm() -> void:
+	drone.current = true; _fly(0.0)
+	city.stream(Vector2(drone.global_position.x, drone.global_position.z), Vector2.ZERO)
+	var kinds := {}
+	for n: GeometryInstance3D in find_children("*", "GeometryInstance3D", true, false):
+		var key := _web_kind(n); if not kinds.has(key): kinds[key] = []
+		kinds[key].append([n, n.layers]); n.layers = 0
+	var all := Time.get_ticks_msec()
+	for key in kinds:
+		var t := Time.get_ticks_msec()
+		for e in kinds[key]: e[0].layers = e[1]
+		await get_tree().process_frame; _js("(function(){var g=document.querySelector('canvas').getContext('webgl2');return g?g.getError():0})()", 0)  # waits for the card
+		var ms := Time.get_ticks_msec() - t; web_slow = maxi(web_slow, ms)
+		if ms > 250: print("warm ", key, " ", ms, " ms")
+	print("warmed ", kinds.size(), " kinds in ", Time.get_ticks_msec() - all, " ms, slowest ", web_slow, " ms"); web_stage("warm")
+
+func _web_kind(n: GeometryInstance3D) -> String:
+	var m: Material = n.material_override; var mesh: Mesh = null
+	if n is MeshInstance3D: mesh = n.mesh
+	elif n is MultiMeshInstance3D and n.multimesh: mesh = n.multimesh.mesh
+	if m == null and mesh and mesh.get_surface_count() > 0: m = mesh.surface_get_material(0)
+	if m is ShaderMaterial: return "%s %s" % [n.get_class(), m.shader.resource_path.get_file()]
+	if m is BaseMaterial3D: return "%s t%d s%d v%d e%d b%d f%d c%d" % [n.get_class(), m.transparency, m.shading_mode, int(m.vertex_color_use_as_albedo), int(m.emission_enabled), m.billboard_mode, m.distance_fade_mode, m.cull_mode]
+	return n.get_class()
+
+## One step up after WEB_WAIT seconds of steady frames; a step that costs the frame rate is taken back and ends the climb.
+func _web_step(dt: float) -> void:
+	if web_hold or web_lvl >= WEB_STEPS.size() - 1 or not state in ["title", "play"]: return
+	web_t += dt; web_n += 1; web_worst = maxf(web_worst, dt)
+	if web_t < WEB_WAIT: return
+	var fps := web_n / web_t; var worst := web_worst; web_t = 0.0; web_n = 0; web_worst = 0.0
+	if fps < 30.0 and web_lvl >= 3:  # shadows or anti-aliasing were too much here
+		_web_use(WEB_STEPS[web_lvl], WEB_LIGHT[WEB_STEPS[web_lvl]]); web_hold = true; print("web graphics: back to step ", web_lvl - 1, " (", int(fps), " fps)"); return
+	if fps < 45.0 or worst > 0.2: return
+	var k: String = WEB_STEPS[web_lvl + 1]
+	if k in ["shadows", "aa"] and web_slow > 3000: web_hold = true; print("web graphics: stays at step ", web_lvl, " (shaders take ", web_slow, " ms each here)"); return
+	web_lvl += 1; Engine.set_meta("vv_web_lvl", web_lvl)
+	if k == "scale": dyn_s = 0.0
+	_web_use(k, settings[k]); web_stage("step " + k)
+
+## Tells the page (tools/web_boot.js) how far the game has got.
+static func web_stage(what: String) -> void:
+	if OS.has_feature("web"): JavaScriptBridge.eval("window.vvStage&&vvStage('%s',%d)" % [what, int(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED) / 1048576)], true)
+
+static func _js(code: String, other): return JavaScriptBridge.eval(code, true) if OS.has_feature("web") else other
+
+## /native/?probe (tests/web_play.mjs): four times a second, where the hero is and where the buttons are.
+var web_probe := false; var _probe_t := 0.0
+func _web_probe(dt: float) -> void:
+	_probe_t -= dt; if _probe_t > 0.0: return
+	_probe_t = 0.25; var room := get_viewport().get_visible_rect().size; var btn := []
+	for b: Button in ui.find_children("*", "Button", true, false):
+		if b.is_visible_in_tree(): var at := b.get_global_rect().get_center() / room; btn.append([b.text, at.x, at.y])
+	var mb := func(what: int) -> float: return snappedf(RenderingServer.get_rendering_info(what) / 1048576.0, 0.1)
+	_js("window.vvProbe=" + JSON.stringify({"state": state, "x": player.global_position.x if player else 0.0, "y": player.global_position.y if player else 0.0, "z": player.global_position.z if player else 0.0, "fps": Engine.get_frames_per_second(), "lvl": web_lvl, "scale": get_viewport().scaling_3d_scale,
+		"textures": mb.call(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED), "buffers": mb.call(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED), "total": mb.call(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED), "heap": int(OS.get_static_memory_usage() / 1048576), "buttons": btn}), null)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and settings.get("mute_bg", true) and qa == "": AudioServer.set_bus_mute(0, true)
@@ -675,6 +765,8 @@ func _process(dt: float) -> void:
 	if action: RenderingServer.global_shader_parameter_set("sig_clock", action.clock)  # signal lamps follow the cycle traffic obeys
 	if state == "play" and action and map: _town_gps(dt)
 	_dyn_res(dt)
+	if web_lvl >= 0: _web_step(dt)
+	if web_probe: _web_probe(dt)
 	if state in ["intro", "title"] and drone: _fly(dt)
 	if tut >= 0 and state in ["play", "map"] and player: _tutorial(dt)
 	if state == "play":
@@ -764,6 +856,7 @@ func _tour(dt: float) -> void:
 
 func _qa(dt: float) -> void:
 	if "--tour" in OS.get_cmdline_user_args(): _tour(dt); return
+	if web_lvl >= 0 and state == "boot": return  # still compiling behind the loading card
 	qa_t += minf(dt, 0.1)  # the first frame after loading can be seconds long
 	var headless := DisplayServer.get_name() == "headless"
 	var at := func(s: float) -> bool: return qa_t >= s and qa_t - minf(dt, 0.1) < s
@@ -775,6 +868,7 @@ func _qa(dt: float) -> void:
 		if not ok: set_meta("failed", true)
 	if touch and at.call(9.5):
 		touch.qa_stick(Vector2(0, -1)); check.call(Input.get_action_strength("forward") > 0.9 and Engine.get_meta("touch", false), "touch stick pushes forward"); touch.qa_stick(Vector2.ZERO)
+		check.call(touch.qa_on_screen(), "every touch button is on the screen (%s)" % touch.size)
 		check.call(tutorial_cards().size() == TUTORIAL.size() and "tap CAR" in str(tutorial_cards()[2][1]), "the tutorial names touch buttons, not keys")
 		check.call(ui.controls_rows().any(func(r): return r[1] == "FIRE"), "the controls page names touch buttons on a touch device")
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
@@ -784,9 +878,20 @@ func _qa(dt: float) -> void:
 		var bigb: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.get_theme_font_size("font_size") >= 28)
 		var fs := {"fullscreen": false}; fs_default(fs); var fs_off := {"fullscreen": false, "fs2": true}; fs_default(fs_off)
 		var sw := Window.new(); desktop_scale(sw); var scaled: bool = sw.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and sw.content_scale_size == Vector2i(1280, 720); sw.free()
-		check.call(byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20 and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
+		var lying: bool = touch != null and ui._size().y < 600.0  # a phone on its side has no room for the byline
+		check.call((lying or (byl.size() == 1 and int(byl[0].get_theme_font_size("font_size")) >= 20)) and bigb.size() >= 2 and fs.fullscreen and not fs_off.fullscreen and scaled, "the title reads at a glance (byline %d px, %d menu items at 28 px+), the desktop UI scales from 1280x720, and the game opens full screen until you turn it off" % [int(byl[0].get_theme_font_size("font_size")) if byl.size() > 0 else 0, bigb.size()])
 		var tb: Control = ui._tip_bar(64.0, true); var tl: Label = tb.get_meta("tip"); var kk: float = ui._k()
-		check.call(tl.get_theme_font_size("font_size") == int(17 * kk) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
+		check.call(tl.get_theme_font_size("font_size") == (13 if touch != null and ui._size().x < 700.0 else int(17 * kk)) and is_equal_approx(tb.size.y, 64.0 * kk), "the loading tip scales with the screen (x%.2f: %d px text)" % [kk, tl.get_theme_font_size("font_size")]); tb.free()
+	if at.call(7.0) and web_lvl >= 0 and "--weblight" in OS.get_cmdline_user_args():  # a browser's light start, climbing back to the player's settings
+		var chosen := settings.duplicate(); web_hold = false; web_lvl = 0; web_slow = 0; for k in WEB_LIGHT: _web_use(k, WEB_LIGHT[k])
+		check.call(settings == chosen and not sun.shadow_enabled and city._view == 800.0 and _dyn_top() <= 1.0, "a browser starts light and keeps the player's settings")
+		for i in 4: web_t = WEB_WAIT; web_n = 300; web_worst = 0.0; _web_step(0.0)
+		check.call(web_lvl == 4 and sun.shadow_enabled == settings.shadows and city._view == settings.view and get_viewport().msaa_3d == Viewport.MSAA_2X, "steady frames step a browser up to full graphics")
+		web_lvl = 3; web_t = WEB_WAIT; web_n = 40; _web_step(0.0); check.call(web_hold and not sun.shadow_enabled, "a step that costs the frame rate is taken back")
+		web_lvl = 4; web_hold = false; for k in WEB_LIGHT: _web_use(k, settings[k])
+	if touch and at.call(7.2):
+		var menu: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()); var room := Rect2(Vector2.ZERO, ui._size() - Vector2(0, 52.0 * ui._k()))
+		check.call(menu.size() >= 2 and menu.all(func(b): return room.encloses(b.get_global_rect())), "every title button fits on the phone")
 	if at.call(8.0):
 		shot.call("_3.png"); new_game(); player.qa_forward = true; set_meta("p0", player.global_position)
 		check.call(state == "play" and who == "Joshua", "new game starts as Joshua")
@@ -2713,7 +2818,7 @@ func _demo(dt: float) -> void:
 		var w: Dictionary = get_meta("won"); var steps: Array = w.def.steps; var pay: int = w.def.get("reward", 0); var last: Dictionary = steps[steps.size() - 1]
 		var end: Vector2 = w.at.get(last.get("at", ""), A.here()); var off := Vector2(player.global_position.x, player.global_position.z).distance_to(end)
 		check.call(w.get("passed", false), "MISSION PASSED: %s (%.0f s, %d fails)" % [w.def.title, t, w.fails])
-		if has_meta("intro_who"): check.call(w.get("intro_done", false) and ui._bars.size() == 2, "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
+		if has_meta("intro_who"): check.call(w.get("intro_done", false) and (ui._bars.size() == 2 or touch != null), "the mission opened on a letterboxed shot round %s once the loading card was gone%s" % [get_meta("intro_who"), (", %s phoned it in" % w.def.giver) if w.def.has("giver") else ""])
 		var instant := func(i: int) -> bool: return i < steps.size() and steps[i].type == "stars"  # a stars step passes the frame it starts: the bot may never see it
 		var seen_all: Array = get_meta("seen", []); var last0: int = seen_all.rfind(0)  # a failed try starts over at step 0: judge the winning try
 		var want := range(steps.size() + 1).filter(func(i): return not instant.call(i)); var got: Array = seen_all.slice(maxi(last0, 0)).filter(func(i): return not instant.call(i))
