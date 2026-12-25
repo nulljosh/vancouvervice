@@ -301,14 +301,14 @@ func _frame(hole := Rect2()) -> Control:
 ## The bottom strip every loading screen has: TIP tag, the joke, and on the right a spinner, a word and a bar.
 ## UI sized in pixels reads tiny full screen on a 4K or 5K display: k scales the loading card with the screen height (1 at 720p and below).
 func _k() -> float:
-	return clampf(minf(_size().y / 720.0, _size().x / 1000.0), 1.0, 3.0)
+	return clampf(_size().y / 720.0 if main.touch == null else minf(_size().y / 720.0, _size().x / 1000.0), 1.0, 3.0)
 
 func _tip_bar(h: float, loading: bool) -> Control:
 	var s := _size(); var k := _k(); h *= k
 	var bar := Control.new(); bar.position = Vector2(0, s.y - h); bar.size = Vector2(s.x, h); bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := ColorRect.new(); bg.color = Color(0, 0, 0, .82); bg.set_anchors_preset(Control.PRESET_FULL_RECT); bg.mouse_filter = Control.MOUSE_FILTER_IGNORE; bar.add_child(bg)
 	var row := HBoxContainer.new(); row.position = Vector2(28 * k, 0); row.size = Vector2(s.x - 56 * k, h); row.add_theme_constant_override("separation", int(16 * k)); row.alignment = BoxContainer.ALIGNMENT_BEGIN
-	var slim := s.x < 700.0; if slim: row.position.x = 12; row.size.x = s.x - 24  # a phone held upright
+	var slim := main.touch != null and s.x < 700.0; if slim: row.position.x = 12; row.size.x = s.x - 24  # a phone held upright
 	var tag := _tag("TIP", 15 if slim else int(20 * k)); tag.size_flags_vertical = Control.SIZE_SHRINK_CENTER; row.add_child(tag)
 	var tip := _label(TIPS[_tip], 13 if slim else int(17 * k), PAPER, HORIZONTAL_ALIGNMENT_LEFT); tip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tip.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; tip.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; tip.size_flags_vertical = Control.SIZE_FILL
@@ -460,7 +460,7 @@ func title(continue_text: String) -> void:
 	mode = "title"; _title_text = continue_text; var root := _blank(); var s := _size()
 	var g := 10.0; var tip_h := 52.0 * _k(); var left := clampf(s.x * 0.34, 400.0, 560.0)
 	var bottom := s.y - tip_h - g; var split := g + (bottom - g) * 0.6
-	var live := Rect2(left + g, g, s.x - left - 2 * g, split - g); var top := g; var tall := s.y > s.x; var short := s.y < 600.0
+	var live := Rect2(left + g, g, s.x - left - 2 * g, split - g); var top := g; var tall: bool = main.touch != null and s.y > s.x; var short: bool = main.touch != null and s.y < 600.0
 	if tall: left = s.x - g; top = bottom * 0.38 + g; live = Rect2(g, g, s.x - 2 * g, top - 2 * g)  # held upright: the city above, the menu below
 	root.add_child(_frame(live))
 	var keyline := Panel.new(); keyline.position = live.position; keyline.size = live.size; keyline.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -532,7 +532,7 @@ func settings(back: Callable, first := "GRAPHICS") -> void:
 	v.add_child(_rule(180))
 	var cc := CenterContainer.new(); var card := _card(); cc.add_child(card); v.add_child(cc)
 	var box := VBoxContainer.new(); box.add_theme_constant_override("separation", 18); card.add_child(box)
-	var tall := _size().y > _size().x; var tabs: Container = HFlowContainer.new() if tall else HBoxContainer.new()
+	var tall: bool = main.touch != null and _size().y > _size().x; var tabs: Container = HFlowContainer.new() if tall else HBoxContainer.new()
 	tabs.set("alignment", 1); for sep in ["separation", "h_separation", "v_separation"]: tabs.add_theme_constant_override(sep, 10)
 	if tall: tabs.custom_minimum_size.x = 480
 	box.add_child(tabs)
@@ -558,7 +558,7 @@ func was_playing() -> bool:
 func tutorial(step: Array, i: int, n: int) -> void:
 	if tut_card: tut_card.queue_free(); tut_card = null
 	if step.is_empty(): return
-	tut_card = PanelContainer.new(); tut_card.position = Vector2(22, 112 if _size().x < 700.0 else 50)  # under the stars and ammo on a narrow screen
+	tut_card = PanelContainer.new(); tut_card.position = Vector2(22, 112 if main.touch != null and _size().x < 700.0 else 50)  # under the stars and ammo on a narrow screen
 	var sb := StyleBoxFlat.new(); sb.bg_color = Color(0.05, 0.06, 0.08, 0.82); sb.set_corner_radius_all(8); sb.set_content_margin_all(14); sb.border_color = Color("#e8323c"); sb.border_width_left = 4
 	tut_card.add_theme_stylebox_override("panel", sb)
 	var v := VBoxContainer.new(); v.add_theme_constant_override("separation", 4); tut_card.add_child(v)
