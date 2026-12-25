@@ -173,3 +173,7 @@ See `docs/LOOP-HANDOFF.md` for the restart prompt and how to test. Every change 
 ## Ingested 2026-12-17
 - [ ] (Note "Vancouver vice") "Can we get this quality": https://x.com/threejs/status/2132517980106113184
 - [ ] (Note "Vancouver vice") Reference, no comment given: https://x.com/xikhar/status/2131710174582960467
+
+## Ingested 2026-12-25
+- [ ] (Note "Vancouver vice") Play in your browser doesn't work at all, at least on mobile.
+- [ ] (Note "Vancouver vice") New character with a story, script and model. Details are in the wiki, `vancouvervice.md`; waits on a profile from Joshua.
