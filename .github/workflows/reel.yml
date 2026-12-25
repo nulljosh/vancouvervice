@@ -47,6 +47,7 @@ jobs:
               - { name: 29-guest-wifi, args: "--demo --as Sarah --mission guest_wifi --hour 14" }  # Sarah's story, one to three
               - { name: 30-two-factor, args: "--demo --as Sarah --mission two_factor --hour 16.5" }
               - { name: 31-exit-interview, args: "--demo --as Sarah --mission exit_interview --hour 9.5" }
+              - { name: 34-sarah-first-look, args: "--demo --as Sarah --mission exit_interview --hour 15", engine: "--quit-after 3300" }  # her last job alone, without the checks after it
               - { name: 32-portrait-sarah, args: "--demo --as Sarah --portrait --hour 16.5", timeout: 20, res: "1080x1350" }
               - { name: 33-brookswood-streets, args: "--area brookswood --demo --as Brian --drive-to langley --hour 16", engine: "--quit-after 3600" }  # round Dad's streets at full speed
               - { name: flyover, args: "--demo --flyover" }  # from here to the drive: the trailer's takes, no HUD, moving cameras (tools/make_trailer.py)
