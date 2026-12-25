@@ -92,7 +92,7 @@ func _build(o: Dictionary, id: String) -> void:
 	var A: Node3D = main.action; var n: Node3D
 	if o.drive: n = Node3D.new(); n.add_child(A.car_body())
 	else:
-		var path: String = A.PEDS[absi(hash(id)) % A.PEDS.size()]  # the same person every time you see them
+		var path: String = A.PEDS[A.who(absi(hash(id)) % A.PEDS.size())]  # the same person every time you see them
 		n = (load(path) as PackedScene).instantiate()
 		var found := n.find_children("*", "AnimationPlayer", true, false)
 		if found.size() > 0: o.anim = found[0]; A._clips(found[0])

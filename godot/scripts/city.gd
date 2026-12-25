@@ -4,6 +4,7 @@ extends Node3D
 ## roads get concrete sidewalks, asphalt and painted lines; parks, water and parking lots are flat polygons.
 ## Also answers "is this spot inside a building" and "what street is this" from small spatial grids.
 
+const Slice := preload("res://scripts/slice.gd")
 const CHUNK := 250.0
 const GRID := 50.0
 const WET_GRID := 250.0   # water polygons can be whole bays: a coarse grid keeps the index small
@@ -58,23 +59,28 @@ func build(d: Dictionary) -> void:
 	brookswood = origin.is_equal_approx(Vector2(49.0757, -122.6688)) and not d.has("scale")  # the half-scale corridor shares this origin
 	span = 10000.0
 	for r in d.get("roads", []):
+		if Slice.due(): await Slice.rest()
 		for q in r.p: span = maxf(span, maxf(absf(q[0]), absf(q[1])))
 	_wall_mat = ShaderMaterial.new(); _wall_mat.shader = load("res://scripts/building.gdshader")
 	_flat_mat = StandardMaterial3D.new(); _flat_mat.vertex_color_use_as_albedo = true; _flat_mat.vertex_color_is_srgb = true
 	_flat_mat.roughness = 0.92; _flat_mat.metallic_specular = 0.2
 	_ground()
-	_flats(d.get("fields", []), Color("#7d8d4c"), Y_FIELD)   # farms, meadows, golf courses: a lighter, yellower green
-	_flats(d.get("woods", []), Color("#3b5230"), Y_FIELD)    # forest floor, dark under the trees props.gd plants
+	await _flats(d.get("fields", []), Color("#7d8d4c"), Y_FIELD)   # farms, meadows, golf courses: a lighter, yellower green
+	await _flats(d.get("woods", []), Color("#3b5230"), Y_FIELD)    # forest floor, dark under the trees props.gd plants
 	_forest.clear()
-	for src in d.get("woods", []): _index(_poly(src), _forest)
-	_flats(d.get("water", []), Color("#2d5a78"), Y_WATER, _water_mat())
+	for src in d.get("woods", []):
+		_index(_poly(src), _forest)
+		if Slice.due(): await Slice.rest()
+	await _flats(d.get("water", []), Color("#2d5a78"), Y_WATER, _water_mat())
 	_wet.clear()
-	for src in d.get("water", []): _index(_poly(src), _wet)
-	_flats(d.get("parks", []), Color("#55804a"), Y_PARK)
-	_flats(d.get("lots", []), Color("#4b5056"), Y_LOT)
-	_roads(d.get("roads", []))
+	for src in d.get("water", []):
+		_index(_poly(src), _wet)
+		if Slice.due(): await Slice.rest()
+	await _flats(d.get("parks", []), Color("#55804a"), Y_PARK)
+	await _flats(d.get("lots", []), Color("#4b5056"), Y_LOT)
+	await _roads(d.get("roads", []))
 	_port_mann(d.get("roads", []))
-	_buildings(d.get("buildings", []))
+	await _buildings(d.get("buildings", []))
 	print("city ", stats)
 
 func _key(x: float, z: float, size: float) -> Vector2i:
@@ -112,6 +118,7 @@ func _water_mat() -> ShaderMaterial:
 func _flats(polys: Array, col: Color, y: float, mat: Material = null) -> void:
 	var chunks := {}
 	for src in polys:
+		if Slice.due(): await Slice.rest()
 		var poly := _poly(src)
 		if poly.size() < 3: continue
 		var t := _tris(poly); var pp: PackedVector2Array = t[0]; var idx: PackedInt32Array = t[1]
@@ -122,7 +129,9 @@ func _flats(polys: Array, col: Color, y: float, mat: Material = null) -> void:
 		for i in range(0, idx.size(), 3):
 			_tri(v, Vector3(pp[idx[i]].x, y, pp[idx[i]].y), Vector3(pp[idx[i + 1]].x, y, pp[idx[i + 1]].y), Vector3(pp[idx[i + 2]].x, y, pp[idx[i + 2]].y), Vector3.UP)
 		chunks[k] = v
-	for k in chunks: _flat_mesh(chunks[k], col, mat)
+	for k in chunks:
+		_flat_mesh(chunks[k], col, mat)
+		if Slice.due(): await Slice.rest()
 
 func _flat_mesh(v: PackedVector3Array, col: Color, mat: Material = null) -> void:
 	if v.is_empty(): return
@@ -136,10 +145,13 @@ func _flat_mesh(v: PackedVector3Array, col: Color, mat: Material = null) -> void
 func _chunked(v: PackedVector3Array, col: Color) -> void:
 	var chunks := {}
 	for i in range(0, v.size(), 3):
+		if i % 3072 == 0 and Slice.due(): await Slice.rest()
 		var k := _key(v[i].x, v[i].z, CHUNK * 2)
 		if not chunks.has(k): chunks[k] = PackedVector3Array()
 		var c: PackedVector3Array = chunks[k]; c.append(v[i]); c.append(v[i + 1]); c.append(v[i + 2]); chunks[k] = c
-	for k in chunks: _flat_mesh(chunks[k], col)
+	for k in chunks:
+		_flat_mesh(chunks[k], col)
+		if Slice.due(): await Slice.rest()
 
 func _roads(roads: Array) -> void:
 	var asphalt := PackedVector3Array(); var walk := PackedVector3Array(); var yellow := PackedVector3Array(); var white := PackedVector3Array()
@@ -147,6 +159,7 @@ func _roads(roads: Array) -> void:
 	# Junctions: nodes that two or more drivable roads share. Paint stops short of them.
 	var hits := {}
 	for r in roads:
+		if Slice.due(): await Slice.rest()
 		if r.get("k", "residential") in FOOT: continue
 		var seen := {}
 		for p in r.p:
@@ -160,6 +173,7 @@ func _roads(roads: Array) -> void:
 		if not junc.has(c): junc[c] = []
 		junc[c].append(p)
 	for r in roads:
+		if Slice.due(): await Slice.rest()
 		var kind: String = r.get("k", "residential")
 		var foot := kind in FOOT
 		var w: float = ROAD_W.get(kind, 2.5) if foot or kind == "service" else float(r.get("w", ROAD_W.get(kind, 8.0)))
@@ -232,11 +246,11 @@ func _roads(roads: Array) -> void:
 					if not _streets.has(k): _streets[k] = []
 					_streets[k].append(seg)
 				if kind in ["primary", "secondary", "tertiary", "residential"] and len > 20.0: _road_pts.append((a + b) * 0.5)
-	_chunked(walk, Color("#7f8488"))
-	_chunked(asphalt, Color("#363a3e"))
-	_chunked(yellow, Color("#d9b23c"))
-	_chunked(white, Color("#e4e6e8"))
-	if not deck.is_empty(): _chunked(deck, Color("#9a9c9a"))
+	await _chunked(walk, Color("#7f8488"))
+	await _chunked(asphalt, Color("#363a3e"))
+	await _chunked(yellow, Color("#d9b23c"))
+	await _chunked(white, Color("#e4e6e8"))
+	if not deck.is_empty(): await _chunked(deck, Color("#9a9c9a"))
 	stats.road_tris = (walk.size() + asphalt.size() + yellow.size() + white.size()) / 3
 
 var pm_towers := 0  # the Port Mann's towers built, for QA
@@ -579,11 +593,12 @@ func _buildings(list: Array) -> void:
 	var seen := {}  # footprint key -> true, to skip duplicate footprints
 	var fronts := []  # [a, c, out, h, seed] walls of low and mid-rise blocks, for awnings and balconies
 	for b in list:
+		if Slice.due(): await Slice.rest()
 		var poly := _poly(b.p)
 		if poly.size() < 3: continue
 		var h: float = max(float(b.get("h", 9.0)), 3.0)
-		var seed := rng.randf()
-		var pick := rng.randi()
+		var seed: float = b.rs if b.has("rs") else rng.randf()  # (a browser builds the streets round you first: tools/web_maps.gd writes down each building's draw, so it looks the same in both)
+		var pick: int = int(b.rp) if b.has("rp") else rng.randi()
 		if String(b.get("n", "")) in HALLS: _hall(poly, h, String(b.n)); continue  # walk-in landmarks get a hollow hall instead of a block
 		var area := 0.0
 		for i in poly.size(): area += poly[i].cross(poly[(i + 1) % poly.size()])
@@ -635,7 +650,7 @@ func _buildings(list: Array) -> void:
 				var g := Vector2i(gx, gz)
 				if not _blocks.has(g): _blocks[g] = []
 				_blocks[g].append(poly)
-	_dressing(fronts)
+	await _dressing(fronts)
 
 ## Streaming: building meshes and their collision exist only within the view distance, so a bigger city costs no more to
 ## draw or to collide with. The look-ups above always cover the whole map.
@@ -646,14 +661,14 @@ var _live := {}          # Vector2i -> [mesh, collision body], the chunks that a
 var _todo: Array[Vector2i] = []  # chunks to put up, nearest last
 var _at := Vector2i.MAX  # the camera's chunk when _todo was made
 var _view := 1800.0
-var eager := true        # a new view distance fills at once; off in a browser, where it streams in behind the game
+var eager := true        # the whole view fills at once; off in a browser, where it streams in behind the game
 
 func _mid(k: Vector2i) -> Vector2: return (Vector2(k) + Vector2(0.5, 0.5)) * CHUNK
 
 ## Every frame, from main.gd: puts up the chunks coming into view and frees those well past it. The first call after a
 ## build (or a new view distance) fills the whole view at once, while the loading card is still up.
 func stream(eye: Vector2, hero: Vector2) -> void:
-	var first := _at == Vector2i.MAX and (eager or _live.is_empty()); var t0 := Time.get_ticks_msec()
+	var first := _at == Vector2i.MAX and eager; var t0 := Time.get_ticks_msec()
 	near(hero)
 	var c := _key(eye.x, eye.y, CHUNK)
 	if c != _at:
@@ -731,6 +746,7 @@ var balconies := 0
 func _dressing(fronts: Array) -> void:
 	var aw := {}; var bal := {}  # chunk -> [[Transform3D, Color]] / [Transform3D]
 	for f in fronts:
+		if Slice.due(): await Slice.rest()
 		var a: Vector2 = f[0]; var c: Vector2 = f[1]; var out3: Vector3 = f[2]; var h: float = f[3]; var sd: float = f[4]
 		var o := Vector2(out3.x, out3.z); var mid := (a + c) * 0.5
 		if blocked(mid + o * 0.3): o = -o  # the stored normal points in on some windings

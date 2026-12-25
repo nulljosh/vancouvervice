@@ -167,15 +167,16 @@ static func sig_state(off: float, axis: int, t: float) -> int:  # 0 green, 1 amb
 static func sig_cell(p: Vector2) -> Vector2i: return Vector2i(floori(p.x / 30.0), floori(p.y / 30.0))
 static func sig_off(p: Vector2) -> float: return float(hash(sig_cell(p)) % 240) / 10.0
 var _cells := {}  # 30 m cell -> its first junction's reference direction, built once like props.furniture's poles
+static func sig_add(g: AStar2D, j: int, cells: Dictionary) -> void:
+	var cn := g.get_point_connections(j)
+	if cn.size() < 3: return
+	var cp := g.get_point_position(j); var k := sig_cell(cp)
+	if not cells.has(k): cells[k] = (g.get_point_position(cn[0]) - cp).normalized()
 func sig_ref(id: int):
 	var g := _g()
 	if _cells.is_empty():
 		_cells["built"] = true
-		for j in g.get_point_ids():
-			var cn := g.get_point_connections(j)
-			if cn.size() < 3: continue
-			var cp := g.get_point_position(j); var k := sig_cell(cp)
-			if not _cells.has(k): _cells[k] = (g.get_point_position(cn[0]) - cp).normalized()
+		for j in g.get_point_ids(): sig_add(g, j, _cells)
 	if g.get_point_connections(id).size() < 3: return null
 	return _cells.get(sig_cell(g.get_point_position(id)))
 ## Metres to the stop line of a red (or amber it can stop for) on the next two pieces of road, or INF.

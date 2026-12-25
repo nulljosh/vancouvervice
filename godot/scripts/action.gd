@@ -244,9 +244,15 @@ func _clips(ap: AnimationPlayer) -> void:
 	if ap.has_animation_library(""): ap.remove_animation_library("")
 	ap.add_animation_library("", _lib)
 
+## This walker, or one that is here already while the browser build is still fetching the others (web.gd).
+func who(i: int) -> int:
+	if ResourceLoader.exists(PEDS[i]): return i
+	var here_now := range(PEDS.size()).filter(func(k): return ResourceLoader.exists(PEDS[k]))
+	return here_now[i % here_now.size()]
+
 const CREW := [1, 2, 3]  # Pierce's people (thieves, runners): the hoodie, the bomber, the suit. Never the hi-vis worker, the grandma or the teen
 func add_ped(at: Vector2, role := "") -> Dictionary:
-	var pick: int = CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size()
+	var pick := who(CREW[randi() % CREW.size()] if role != "" else randi() % PEDS.size())
 	var n: Node3D = (load(PEDS[pick]) as PackedScene).instantiate(); add_child(n)
 	n.global_position = Vector3(at.x, 0.0, at.y); n.scale = Vector3.ONE * randf_range(0.92, 1.06)
 	var d := street_dir(at) * (1.0 if randf() < 0.5 else -1.0)
@@ -1425,6 +1431,7 @@ func hero_changed(hero_name: String) -> void:
 	var h := hero()
 	if h and h.has_method("set_gun"): h.set_gun(weapon)  # wear() rebuilt a pistol; show the gun in hand
 	if main.area != "downtown": return  # the story is downtown for now
+	if main.web and main.web.hold_missions(): return  # a browser: the job starts once the whole city is up and you have clicked in
 	if not mission.is_empty() and mission.def.get("hero", "") != hero_name and not hero_name in mission.def.get("crew", []) and not mission.get("passed", false): end_mission()  # (a crew job keeps running across a switch step)
 	if mission.is_empty() or mission.get("passed", false):
 		var id := next_for(hero_name)
