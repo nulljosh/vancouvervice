@@ -751,7 +751,7 @@ function frame(now) {
     if (!solidAny(nx, nz)) S.p.set(nx, nz); play(sp > 0 ? "run" : sp < 0 ? "walk" : "idle", sp);
   }
   if (window.SIG) { const ph = Math.floor(now / 1000) % 12, on = ph < 5 ? 2 : ph < 7 ? 1 : 0; SIG.forEach((l, k) => l.material.color.setHex(k === on ? [0xff3b30, 0xffc400, 0x34c759][k] : 0x222222)); }
-  WN.offset.set(now * 1.1e-5, now * .7e-5); netTick(); copTick(dt, now); trainTick(dt); jobTick(); walkTick(dt); portal();
+  WN.offset.set(now * 1.1e-5, now * .7e-5); netTick(); copTick(dt, now); trainTick(dt); jobTick(); missionTick(); walkTick(dt); portal();
   for (const c of traffic) { c.d += c.v * dt * c.dir; if (c.l.r.ow && (c.d > c.l.L || c.d < 0)) { recycle(c); continue; } if (c.d > c.l.L) { c.d = c.l.L; c.dir = -1; } if (c.d < 0) { c.d = 0; c.dir = 1; } const q = laneAt(c.l, c.d, c.dir, c.side);
     if (Math.hypot(q.x - S.p.x, q.z - S.p.y) > 1200) { recycle(c); continue; } c.g.position.set(q.x, inRoom ? -100 : Y(q.x, q.z, q.a), q.z); c.g.rotation.y = -q.a; drawCar(c);
     if (S.driving && Math.abs(S.car.v) > 12 && Math.hypot(q.x - S.p.x, q.z - S.p.y) < 3) { S.car.v *= -.3; c.v = 0; setTimeout(() => placeCar(c, c.l, c.d), 4000); P.stars = Math.max(P.stars, 1); P.starT = 20; toast("Crash! One star"); }
@@ -767,7 +767,7 @@ function frame(now) {
   for (const a of actors) { if (a.dead) continue; const dx = S.p.x - a.m.position.x, dz = S.p.y - a.m.position.z, d = Math.hypot(dx, dz);
     if (a.role === "drunk" || a.role === "robber") { a.m.rotation.y = -Math.atan2(dz, dx); if (d > 1.1 && d < 9) { a.m.position.x += dx / d * 1.6 * dt; a.m.position.z += dz / d * 1.6 * dt; } else if (d <= 1.1 && (a.cool -= dt) <= 0) { a.cool = 1.2; P.hp -= a.role === "robber" ? 12 : 6; if (P.hp <= 0) { P.hp = 100; P.cash = Math.floor(P.cash / 2); toast("Knocked out. Lost half your cash"); leave(); break; } } } }
   if (P.starT > 0 && (P.starT -= dt) <= 0) { P.stars = Math.max(0, P.stars - 1); if (P.stars) P.starT = 15; } if (toastT > 0 && (toastT -= dt) <= 0) document.getElementById("toast").style.display = "none";
-  document.getElementById("hud").textContent = `${others.size ? others.size + 1 + " online   " : ""}$${P.cash}   ${"★".repeat(P.stars)}   HP ${P.hp}\n` + (inRoom ? `Inside ${inRoom.name} (${KIND[inRoom.kind] || "Lobby"})` : `${street(S.p.x, S.p.y)}, ${AREA_NAME}`) + hint + `\n${S.driving ? Math.round(Math.abs(S.car.v) * 3.6) + " km/h" : "On foot"}\nW A S D, Shift run, mouse look, E car or door, F punch, G rob the till, R radio, T go anywhere` + (JOB?.line ? "\n" + JOB.line : "");
+  document.getElementById("hud").textContent = `${others.size ? others.size + 1 + " online   " : ""}$${P.cash}   ${"★".repeat(P.stars)}   HP ${P.hp}\n` + (inRoom ? `Inside ${inRoom.name} (${KIND[inRoom.kind] || "Lobby"})` : `${street(S.p.x, S.p.y)}, ${AREA_NAME}`) + hint + `\n${S.driving ? Math.round(Math.abs(S.car.v) * 3.6) + " km/h" : "On foot"}\nW A S D, Shift run, mouse look, E car or door, F punch, G rob the till, R radio, T go anywhere` + (JOB?.line ? "\n" + JOB.line : "") + (MISSION ? "\n" + MISSION.line : "");
   window.GS_CAMHOOK?.(cam); composer ? composer.render() : R.render(scene, cam); requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -839,6 +839,25 @@ function jobTick() { const now = performance.now();
   if (P.stars) return; const i = JOBS.indexOf(JOB);
   if (now - (P.bustedAt || 0) < 1500) { toast(JOB.lose); beacons[i].visible = true; } else { P.cash += JOB.pay; toast(JOB.win); try { localStorage.setItem("vv-job-" + JOB.id, "1"); } catch {} }
   JOB = null; }
+// the first play.html mission on the real streets: Deliver a car. A beacon shows up 300 to 700 m away on a downtown road;
+// get in a car and drive it there. Done once per browser, like the jobs.
+const DELIVER = { pay: 250, done: "vv-mission-deliver" }; let MISSION = null;
+function missionStart() {
+  if (AREA !== "vancouver") return;
+  try { if (localStorage.getItem(DELIVER.done) === "1") return; } catch {}
+  const far = []; for (const l of lanes) for (let d = 0; d < l.L; d += 40) { const q = laneAt(l, d, 1, 0), dd = Math.hypot(q.x - S.p.x, q.z - S.p.y); if (dd > 300 && dd < 700) far.push(q); }
+  if (!far.length) return;
+  const at = far[Math.floor(Math.random() * far.length)], g = new THREE.Group(), fire = new THREE.Mesh(new THREE.ConeGeometry(.6, 1.2, 24), new THREE.MeshBasicMaterial({ color: 0xff9a2e })); fire.position.y = .6; g.add(fire);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.2, 1.2, 60, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0xffd23a, transparent: true, opacity: .28, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 30; g.add(beam);
+  g.position.set(at.x, 0, at.z); scene.add(g); MISSION = { at, g, line: "Deliver a car to the beacon" };
+  toast(`Mission: get in a car and drive it to the beacon. Pays $${DELIVER.pay}`);
+}
+function missionTick() {
+  const M = MISSION; if (!M || !S.driving || Math.hypot(S.p.x - M.at.x, S.p.y - M.at.z) > 20) return;
+  MISSION = null; scene.remove(M.g); P.cash += DELIVER.pay; toast(`Mission passed. The car is delivered. +$${DELIVER.pay}`);
+  try { localStorage.setItem(DELIVER.done, "1"); } catch {}
+}
+missionStart();
 function copTick(dt, now) {
   const want = [0, 1, 2, 3, 5, 7][P.stars]; while (cops.length < want) spawnCop(); while (cops.length > want) scene.remove(cops.pop().g);
   let seen = false;
