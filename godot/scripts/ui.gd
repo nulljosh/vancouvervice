@@ -191,8 +191,8 @@ func _big(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_CEN
 
 func _wordmark(size: int, align := HORIZONTAL_ALIGNMENT_CENTER) -> VBoxContainer:
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -int(size * 0.36))
-	v.add_child(_big("VANCOUVER", size, INK, align))
-	v.add_child(_big("VICE", int(size * 1.25), RED, align))
+	v.add_child(_big("CRIME", int(size * 1.25), RED, align))
+	v.add_child(_big("COUVER", size, INK, align))
 	return v
 
 func _rule(w := 260) -> Control:
@@ -428,7 +428,7 @@ func intro() -> void:
 		p.pivot_offset = p.size / 2; p.modulate.a = 0; grid.add_child(p); panels.append(p)
 	var red := Control.new(); red.position = Vector2(1032, 592) * k; red.size = Vector2(552, 292) * k; red.modulate.a = 0; red.pivot_offset = red.size / 2
 	var rb := ColorRect.new(); rb.color = RED; rb.set_anchors_preset(Control.PRESET_FULL_RECT); red.add_child(rb)
-	var pres := _big("JAYBULB\nPRESENTS", int(64 * k.y), INK); pres.set_anchors_preset(Control.PRESET_FULL_RECT); pres.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var pres := _big("SCOLD\nPRESENTS", int(64 * k.y), INK); pres.set_anchors_preset(Control.PRESET_FULL_RECT); pres.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pres.add_theme_constant_override("line_spacing", -int(18 * k.y)); red.add_child(pres); grid.add_child(red); panels.append(red)
 	var place := _tag("VANCOUVER, BRITISH COLUMBIA", 30); place.position = Vector2(48, s.y - 110); place.modulate.a = 0; root.add_child(place)
 	var scrim := ColorRect.new(); scrim.color = Color(0, 0, 0, .48); scrim.set_anchors_preset(Control.PRESET_FULL_RECT); scrim.modulate.a = 0; root.add_child(scrim)
@@ -489,7 +489,7 @@ func title(continue_text: String) -> void:
 	var edge := Panel.new(); edge.position = col.position; edge.size = col.size; edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.add_theme_stylebox_override("panel", sb); root.add_child(edge)
 	var v := VBoxContainer.new(); var pad := Vector2(36, 14 if short else 30); v.position = col.position + pad; v.size = col.size - pad * 2.0; v.add_theme_constant_override("separation", 6)
 	root.add_child(v)
-	if not short: v.add_child(_label("A  JAYBULB  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
+	if not short: v.add_child(_label("A  SCOLD  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
 	var size := int(minf(clampf(col.size.x * 0.21, 72.0, 120.0), minf((col.size.x - 72.0) / 4.6, s.y * 0.14))); v.add_child(_wordmark(size, HORIZONTAL_ALIGNMENT_LEFT))
 	if not short and not tall:
 		var line := _label("Welcome to Vancouver. Don't get caught.", 22, FOG, HORIZONTAL_ALIGNMENT_LEFT); line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(line)

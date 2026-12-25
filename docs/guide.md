@@ -1,4 +1,4 @@
-# Vancouver Vice: the walkthrough
+# Crimecouver: the walkthrough
 
 Every story mission, hero by hero (Joshua, Ben, Sarah, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.
 The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_demo`); `python3 tools/make_guide.py` rewrites this page from the mission table.

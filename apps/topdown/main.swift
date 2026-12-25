@@ -501,5 +501,5 @@ func runQA() -> Never {
         NSWorkspace.shared.runningApplications.filter { $0.executableURL?.lastPathComponent == "vancouvervice" && $0.processIdentifier != me }.forEach { $0.forceTerminate() }
         NSApp.applicationIconImage = appIcon(); Sound.start()
         if let out = ProcessInfo.processInfo.environment["GS_ICON"] { let rep = NSBitmapImageRep(data: appIcon().tiffRepresentation!)!; try? rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: out)); exit(0) }; DispatchQueue.main.async { NSApp.activate(ignoringOtherApps: true) } }
-    var body: some Scene { WindowGroup("Vancouver Vice") { GameView().frame(minWidth: 900, minHeight: 600) } }
+    var body: some Scene { WindowGroup("Crimecouver") { GameView().frame(minWidth: 900, minHeight: 600) } }
 }

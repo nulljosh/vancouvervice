@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Car radio for Vancouver Vice: twelve original stations, synthesized from scratch (CC0), standard library plus ffmpeg.
+"""Car radio for Crimecouver: twelve original stations, synthesized from scratch (CC0), standard library plus ffmpeg.
 
 Every groove, progression and melody here is generated for this game from a small recipe per station (tempo, key, chords,
 drums, bass, keys, lead); nothing is taken from any real song. Reuses make_music's instruments and its -16 LUFS finish.

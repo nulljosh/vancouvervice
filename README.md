@@ -1,5 +1,5 @@
-<p align="center"><img src="docs/img/icon.png" width="96" alt="Vancouver Vice icon"></p>
-<h1 align="center">Vancouver Vice</h1>
+<p align="center"><img src="docs/img/icon.png" width="96" alt="Crimecouver icon"></p>
+<h1 align="center">Crimecouver</h1>
 <p align="center"><b>Welcome to Vancouver. Don't get caught.</b></p>
 <p align="center">
 <a href="https://github.com/nulljosh/vancouvervice/releases/latest"><img src="https://img.shields.io/badge/download-free-c0392b?style=flat-square" alt="Download"></a>
@@ -9,7 +9,7 @@
 <img src="https://img.shields.io/badge/license-Apache_2.0-555?style=flat-square" alt="Apache 2.0">
 </p>
 
-<p align="center"><img src="docs/img/render-getaway.jpg" alt="Vancouver Vice key art: three people in a speedboat race under a bridge at night, police lights above them and downtown behind"></p>
+<p align="center"><img src="docs/img/render-getaway.jpg" alt="Crimecouver key art: three people in a speedboat race under a bridge at night, police lights above them and downtown behind"></p>
 
 Rent is four grand and it rains nine months a year. Steal a car on Granville, rob the 7-Eleven, lose the cops on the Burrard Bridge.
 

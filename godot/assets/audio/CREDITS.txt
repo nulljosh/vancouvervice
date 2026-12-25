@@ -1,4 +1,4 @@
-Vancouver Vice native build: audio credits
+Crimecouver native build: audio credits
 
 Every sound in this folder is original and synthesized from scratch by tools/make_audio.py
 (wavetable oscillators, filtered noise, envelopes; no samples, no third-party recordings).

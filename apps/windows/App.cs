@@ -14,7 +14,7 @@ public class App : Application
     protected override async void OnStartup(StartupEventArgs e)
     {
         var web = new WebView2();
-        var win = new Window { Title = "Vancouver Vice", Width = 1280, Height = 800, WindowState = WindowState.Maximized, WindowStyle = WindowStyle.None, Content = web };
+        var win = new Window { Title = "Crimecouver", Width = 1280, Height = 800, WindowState = WindowState.Maximized, WindowStyle = WindowStyle.None, Content = web };
         win.KeyDown += (_, k) => { if (k.Key == Key.F11) win.WindowStyle = win.WindowStyle == WindowStyle.None ? WindowStyle.SingleBorderWindow : WindowStyle.None; };
         win.Show();
         await web.EnsureCoreWebView2Async();

@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
         splash.setBackgroundColor(Color.rgb(17, 17, 17));
         ImageView icon = new ImageView(this);
         icon.setImageResource(R.drawable.brand);
-        icon.setContentDescription("Vancouver Vice");
+        icon.setContentDescription("Crimecouver");
         int size = Math.round(96 * getResources().getDisplayMetrics().density);
         splash.addView(icon, new LinearLayout.LayoutParams(size, size));
         TextView status = new TextView(this);

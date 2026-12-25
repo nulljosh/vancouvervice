@@ -4,7 +4,7 @@
 
 static void activate(GtkApplication *app, gpointer data) {
     GtkWidget *win = gtk_application_window_new(app);
-    gtk_window_set_title(GTK_WINDOW(win), "Vancouver Vice");
+    gtk_window_set_title(GTK_WINDOW(win), "Crimecouver");
     gtk_window_set_default_size(GTK_WINDOW(win), 1280, 800);
     WebKitWebView *web = WEBKIT_WEB_VIEW(webkit_web_view_new());
     WebKitSettings *s = webkit_web_view_get_settings(web);

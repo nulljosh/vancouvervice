@@ -20,7 +20,7 @@ rows = max(len(c) for c in chains.values())
 H = top + rows * (bh + gap) + 90
 o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{W}" height="{H}" viewBox="0 0 {W} {H}" font-family="-apple-system, Helvetica, Arial, sans-serif">',
      f'<rect width="{W}" height="{H}" fill="#ffffff"/>',
-     f'<text x="{W//2}" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Vancouver Vice: the story ({sum(len(c) for c in chains.values())} missions, {len(LANES)} heroes)</text>',
+     f'<text x="{W//2}" y="38" font-size="20" font-weight="700" fill="#111" text-anchor="middle">Crimecouver: the story ({sum(len(c) for c in chains.values())} missions, {len(LANES)} heroes)</text>',
      f'<text x="{W//2}" y="62" font-size="13" fill="#5d7489" text-anchor="middle">Each hero\'s missions unlock in order. Tab switches hero any time; play the chains in any mix.</text>']
 cw = 290
 for li, (k, name, arc) in enumerate(LANES):

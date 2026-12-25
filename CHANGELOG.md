@@ -3,6 +3,7 @@
 All the releases, newest first. Every version is tagged on GitHub with builds attached.
 
 ## 6.0.0: Sarah
+New name: Vancouver Vice is now Crimecouver. Your saved games come with you.
 New: the browser game starts on the streets round you in seconds, and the rest of the city builds behind you while you play.
 Fix: in the browser you can switch to anyone with Tab as soon as you're in the street. It used to wait for the whole city to finish building.
 Fix: on a very slow computer the rest of the city now finishes building in the browser. It could take more than 15 minutes.

@@ -1,5 +1,5 @@
 extends Node3D
-## Vancouver Vice, native. Builds the real downtown map, plays the opening over it, then the title screen.
+## Crimecouver, native. Builds the real downtown map, plays the opening over it, then the title screen.
 ## In game: Tab switches between Joshua and Dad, Esc pauses. Saves and settings live in user://.
 ## QA: Godot --path godot -- --qa /tmp/shot   (walks through intro, title, play and pause, writes _1.._6.png, quits)
 
@@ -63,7 +63,7 @@ var demo_t := -1.0
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (physics interpolation is on: the hero, the cars and the cruisers opt in, action.smooth(); everything moved per frame stays as it is)
-	DisplayServer.window_set_title("Vancouver Vice")
+	DisplayServer.window_set_title("Crimecouver")
 	if OS.has_feature("web") or "--weblight" in OS.get_cmdline_user_args(): web = preload("res://scripts/web.gd").new(); web.main = self; add_child(web)
 	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "" and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)  # recording QA: keep the window out of sight
@@ -804,7 +804,7 @@ func _qa(dt: float) -> void:
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0):
 		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
-		var byl: Array = ui.find_children("*", "Label", true, false).filter(func(l): return l.text == "A  JAYBULB  GAME")
+		var byl: Array = ui.find_children("*", "Label", true, false).filter(func(l): return l.text == "A  SCOLD  GAME")
 		var bigb: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.get_theme_font_size("font_size") >= 28)
 		var fs := {"fullscreen": false}; fs_default(fs); var fs_off := {"fullscreen": false, "fs2": true}; fs_default(fs_off)
 		var sw := Window.new(); desktop_scale(sw); var scaled: bool = sw.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and sw.content_scale_size == Vector2i(1280, 720); sw.free()
@@ -957,6 +957,7 @@ func _qa(dt: float) -> void:
 		var Pj := preload("res://scripts/parody.gd"); var real := ["Starbucks Reserve", "Tim Hortons", "TD Canada Trust", "TD", "McDonald’s", "RBC Royal Bank", "Apple Store"]
 		check.call(real.all(func(n): return Pj.shop(n) != n and Pj.shop(Pj.shop(n)) == Pj.shop(n)) and ["Bell Street Cafe", "Lee's Donuts", "Vancity Barber Shop", "Fairmont Medical Building"].all(func(n): return Pj.shop(n) == n), "chains get joke names, local shops keep theirs (%s)" % ", ".join(real.map(func(n): return Pj.shop(n))))
 		check.call(Pj.tower("Royal Bank Tower") == "Royal Bunk Tower" and Pj.tower("Marine Building") == "Marine Building" and Pj.tower("Waterfront Station") == "Waterfront Station", "bank towers too, landmarks not")
+		if not OS.has_feature("mobile"): check.call(OS.get_user_data_dir().ends_with("odot/app_userdata/Vancouver Vice"), "saves from before the new name are still found (%s)" % OS.get_user_data_dir().get_file())
 		var left: Array = props.pois.filter(func(q): return Pj.shop(str(q[3])) != str(q[3])).map(func(q): return q[3])
 		check.call(props.pois.size() > 100 and left.is_empty(), "no real chain left on this map's %d shops %s" % [props.pois.size(), str(left.slice(0, 5))])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")

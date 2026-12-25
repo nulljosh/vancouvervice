@@ -12,7 +12,7 @@ TYPE = {"steal": "Get in", "drive_to": "Drive", "kill": "Fight", "pickup": "Grab
         "stars": "Heat", "lose_stars": "Lose the cops", "go_to": "Go", "goto": "Go", "follow": "Follow", "chase": "Chase", "photo": "Photo", "walk_to": "Walk", "hold": "Hold"}
 def s(pat, b, d=""):
     m = re.search(pat, b); return m.group(1).replace('\\"', '"') if m else d
-out = ["# Vancouver Vice: the walkthrough", "",
+out = ["# Crimecouver: the walkthrough", "",
        "Every story mission, hero by hero (Joshua, Ben, Sarah, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.",
        "The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_demo`); `python3 tools/make_guide.py` rewrites this page from the mission table.", "",
        "## Controls", "",

@@ -1390,7 +1390,7 @@ const MISSIONS := {
 			["BEN", "\"Vance's showhome door is still off its track. Net 90.\""],
 			["BRIAN", "\"The drive goes in the safe. The safe goes in the garage. The garage door, I installed.\""],
 			["MOM", "\"Dinner's at six. All three of you. Wipe your feet.\""],
-			["VANCOUVER VICE", "Thanks for playing. The city's still yours."],
+			["CRIMECOUVER", "Thanks for playing. The city's still yours."],
 		],
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
