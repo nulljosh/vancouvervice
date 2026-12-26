@@ -5,6 +5,7 @@ All the releases, newest first. Every version is tagged on GitHub with builds at
 ## 6.0.0: Sarah
 New name: Vancouver Vice is now Crimecouver. Your saved games come with you.
 New address: crimecouver.jaybulb.com. The old address still works, and saves made there in a browser stay there.
+Fix: Ben's cap sits properly on his head in the game. It was tipped back, with his hair out in front.
 Fix: Ben's cap on the website is plain blue, as it is in the game, and the trailer ends on the new name.
 New: a let's play on the website. Sarah walks you through the first mission, the police, the shops and switching between the family.
 New: play with a controller. Xbox, PlayStation and Switch Pro pads and the Steam Deck work everywhere: walking, driving, shooting, the menus, the map and shop counters. The prompts name the buttons on the pad in your hands, and it rumbles when you shoot, crash or get hit.

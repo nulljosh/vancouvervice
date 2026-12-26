@@ -233,24 +233,27 @@ func mag_in(yes: bool) -> void:
 
 ## Where things sit on his head: [head bone, its transform, top of the head (y), front of the head], in model space.
 ## Empty with no head bone.
-func _head_fit() -> Array:
+## level: measured with the head as it was modelled, not as he holds it now. Ben stands with his chin down 12 degrees, and a cap
+## fitted level onto that sat tipped back with his hair out in front.
+func _head_fit(level := false) -> Array:
 	if not skel: return []
 	var head := -1
 	for i in skel.get_bone_count():
 		if skel.get_bone_name(i).to_lower() == "head": head = i
 	if head < 0: return []
+	var at := func(i: int) -> Transform3D: return skel.get_bone_global_rest(i) if level else skel.get_bone_global_pose(i)
 	# Skinned mesh bounds live in bind space, so measure the skull from the rig's own markers instead.
 	var inv := model.global_transform.affine_inverse(); var to_model := inv * skel.global_transform
-	var hb: Transform3D = to_model * skel.get_bone_global_pose(head)   # head bone, model space
+	var hb: Transform3D = to_model * at.call(head)   # head bone, model space
 	var tip_i := skel.find_bone("head_end"); var front_i := skel.find_bone("headfront")
-	var tip: Vector3 = (to_model * skel.get_bone_global_pose(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
-	var front: Vector3 = (to_model * skel.get_bone_global_pose(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
+	var tip: Vector3 = (to_model * at.call(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
+	var front: Vector3 = (to_model * at.call(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
 	return [head, hb, tip.y, front]
 
 ## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
 ## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
 func _hat(col: Color) -> void:
-	var f := _head_fit()
+	var f := _head_fit(map.has("hat_fit"))  # a hero's own fit is made on the level head
 	if f.is_empty(): return
 	var head: int = f[0]; var hb: Transform3D = f[1]; var top: float = f[2]; var front: Vector3 = f[3]
 	# The cap itself is modelled in Blender (tools/snapback.py): six panels, eyelets, button, flat brim, snap strap.

@@ -903,6 +903,9 @@ func _qa(dt: float) -> void:
 		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face
 		var hat: Node = player.model.find_child("Hat", true, false) if player.model else null
 		check.call(who == "Ben" and player.model != null and hat != null, "Ben plays, in his blue snapback")
+		if hat != null:  # how far the cap leans on his level head: his own hat_tilt, however he is standing when it goes on
+			var hsk: Skeleton3D = player.skel; var lean: float = ((hsk.global_transform.basis * hsk.get_bone_global_rest(hsk.find_bone("Head")).basis * (hat as Node3D).transform.basis).y.normalized()).angle_to(player.model.global_transform.basis.y.normalized())
+			check.call(absf(lean - float(HEROES["Ben"].anims.hat_tilt)) < 0.03, "Ben's cap sits as it was fitted, not tipped back off his hair (leans %.2f)" % lean)
 		check.call(next_hero() == "Sarah", "Tab goes from Ben to Sarah")
 		_become("Sarah"); check.call(player.model != null and player.anim != null and player.anim.has_animation("Run_02") and player.gun != null, "Sarah plays, with the moves and the gun of the others")
 		check.call(next_hero() == "Joshua", "Tab goes from Sarah back to Joshua"); _become("Ben")
