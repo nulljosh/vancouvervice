@@ -13,6 +13,7 @@ command = "test -s site/native/index.wasm.part0 && { test -s site/native/index.p
 [assets]
 directory = "./site"
 binding = "ASSETS"
+run_worker_first = ["/*.mp4", "/film/*.mp4"]  # films go through worker.js, which can send a piece of one
 
 [[durable_objects.bindings]]
 name = "WORLD"
