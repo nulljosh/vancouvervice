@@ -1,5 +1,5 @@
 extends Node3D
-## Vancouver Vice, native. Builds the real downtown map, plays the opening over it, then the title screen.
+## Crimecouver, native. Builds the real downtown map, plays the opening over it, then the title screen.
 ## In game: Tab switches between Joshua and Dad, Esc pauses. Saves and settings live in user://.
 ## QA: Godot --path godot -- --qa /tmp/shot   (walks through intro, title, play and pause, writes _1.._6.png, quits)
 
@@ -28,6 +28,7 @@ const CFG := "user://settings.json"
 var city: Node3D
 var player: CharacterBody3D
 var touch: Control  # on-screen controls, only on touch devices
+var pad: Node  # controllers (pad.gd)
 var ui: CanvasLayer
 var web: Node      # web.gd, in the browser build only: light start, streets first and the rest of the city behind, the page around it
 var audio: Node
@@ -40,7 +41,7 @@ var who := "Joshua"
 var spots := {}
 var hero_areas := {}  # which town each hero is in (their spot is in that town's coordinates)
 var settings := {"sens": 1.0, "view": 1800.0, "shadows": true, "fullscreen": false, "master": 0.8, "music": 0.7, "sfx": 0.8, "inv": false, "fov": 70.0, "cam": 4.2, "minimap": true,
-	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false, "live_weather": true, "online": false}
+	"quality": 1, "scale": 0.0, "aa": 2, "fps": 0, "vsync": true, "showfps": false, "shake": 1.0, "assist": true, "rumble": true, "hud": true, "mute_bg": true, "engine": 0.8, "radio": 0, "tutorial_done": false, "live_weather": true, "online": false}
 ## Graphics presets: render scale (0 = auto), anti-aliasing, shadows, view distance.
 const QUALITY := [{"scale": 0.67, "aa": 1, "shadows": false, "view": 1000.0}, {"scale": 0.0, "aa": 2, "shadows": true, "view": 1800.0}, {"scale": 1.0, "aa": 3, "shadows": true, "view": 2800.0}]
 var view_now := 1800.0  # the view distance in use: settings.view, or less while a browser build is still stepping up (web.gd)
@@ -63,7 +64,7 @@ var demo_t := -1.0
 
 func _ready() -> void:
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF  # (physics interpolation is on: the hero, the cars and the cruisers opt in, action.smooth(); everything moved per frame stays as it is)
-	DisplayServer.window_set_title("Vancouver Vice")
+	DisplayServer.window_set_title("Crimecouver")
 	if OS.has_feature("web") or "--weblight" in OS.get_cmdline_user_args(): web = preload("res://scripts/web.gd").new(); web.main = self; add_child(web)
 	if "--qa" in OS.get_cmdline_user_args() and Engine.get_write_movie_path() != "" and DisplayServer.window_get_mode() != DisplayServer.WINDOW_MODE_FULLSCREEN:
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_MINIMIZED)  # recording QA: keep the window out of sight
@@ -118,6 +119,7 @@ func _ready() -> void:
 	map = preload("res://scripts/minimap.gd").new(); ui.add_child(map); ui.move_child(map, 0); map.build(map_data, self)
 	print("boot map ", Time.get_ticks_msec() - t0, " ms")
 	net = preload("res://scripts/net.gd").new(); net.main = self; add_child(net)
+	pad = preload("res://scripts/pad.gd").new(); pad.main = self; add_child(pad)
 	props.furniture(map.astar, city)
 	print("boot furniture ", Time.get_ticks_msec() - t0, " ms")
 	for h in HEROES: spots[h] = city.open_spot(HEROES[h].at)
@@ -203,9 +205,9 @@ func _weather(dt: float) -> void:
 		(r.material_override as ShaderMaterial).set_shader_parameter("amount", rain)
 	if audio and audio.bed and state == "play" and rain > 0.0: audio.bed.volume_db = lerpf(-6.0, -1.0, rain)  # dry it stays where audio.gd left it
 
-## The real Vancouver's weather from Open-Meteo, the service the browser game uses: asked once the city is up and every
-## 15 minutes after. -1 until it answers. QA never asks.
-const WX_URL := "https://api.open-meteo.com/v1/forecast?latitude=49.2827&longitude=-123.1207&current=precipitation,weather_code&timezone=America%2FVancouver"
+## The real Vancouver's weather from Environment Canada (free for games that are sold too, with a credit): asked once the
+## city is up and every 15 minutes after. -1 until it answers. QA never asks.
+const WX_URL := "https://api.weather.gc.ca/collections/citypageweather-realtime/items/bc-74?f=json"
 var live_rain := -1.0
 func _live_weather() -> void:
 	var http := HTTPRequest.new(); http.timeout = 10.0; add_child(http)
@@ -218,17 +220,19 @@ func _live_weather() -> void:
 	var ask := func() -> void: if settings.live_weather: http.request(WX_URL)
 	var t := Timer.new(); t.wait_time = 900.0; t.autostart = true; t.timeout.connect(ask); add_child(t); ask.call()
 
-## Open-Meteo's answer as rain from 0 to 1: drizzle starts at a third, 5 mm an hour is a downpour. The
-## reading covers `interval` seconds (15 minutes), not an hour. -1 if it isn't an answer.
+## Environment Canada's words for the sky as rain from 0 to 1: "Light Rain" is a third, "Heavy Rain" is a downpour,
+## cloud, fog and mist are dry. -1 if it isn't an answer.
 static func rain_from(text: String) -> float:
 	var js := JSON.new(); if js.parse(text) != OK: return -1.0  # (parse_string prints an engine error, and those fail the web build)
-	var j = js.data
-	if not (j is Dictionary and j.get("current") is Dictionary): return -1.0
-	var cur: Dictionary = j.current; var mm = cur.get("precipitation"); var code = cur.get("weather_code")
-	if not (mm is float and code is float): return -1.0
-	if mm <= 0.0 and code < 51.0: return 0.0  # codes 51 and up are drizzle, rain, snow and storms
-	var an_hour: float = mm * 3600.0 / maxf(60.0, float(cur.get("interval", 3600.0)))
-	return clampf(0.35 + an_hour / 5.0 * 0.65, 0.35, 1.0)
+	var at = js.data
+	for k in ["properties", "currentConditions", "condition", "en"]:
+		if not at is Dictionary: return -1.0
+		at = at.get(k)
+	if not at is String or at == "": return -1.0  # the station left it blank: keep what we had
+	var sky: String = at.to_lower()
+	if not ["rain", "drizzle", "shower", "snow", "sleet", "hail", "flurr", "pellets", "storm", "precipitation"].any(func(w): return w in sky): return 0.0
+	if "heavy" in sky or "storm" in sky: return 1.0
+	return 0.35 if "light" in sky or "drizzle" in sky or "flurr" in sky else 0.65
 
 func _rain_build() -> void:
 	for k in 2:  # a near and a far ring of streaks: parallax sells the depth
@@ -433,6 +437,7 @@ static func read_map(text: String) -> Dictionary:
 	var js := JSON.new(); if js.parse(text) != OK or not js.data is Dictionary: return {}
 	for k in ["origin", "buildings", "roads", "water", "parks"]:
 		if not js.data.get(k) is Array: return {}
+	preload("res://scripts/parody.gd").rename(js.data)  # no real chain on a sign
 	return js.data
 
 ## Writes a user:// file. False when it can't (a full or locked disk, browser storage blocked): writing to the
@@ -631,7 +636,24 @@ const TUTORIAL_TOUCH := [
 	["THE MAP", "Tap MAP to open it: drag to move, tap to set a waypoint, CLOSE to go back."],
 	["STAY ALIVE", "Blue rings are guns, green rings are food. SWAP switches hero, II pauses. Welcome to Vancouver."]]
 
-func tutorial_cards() -> Array: return TUTORIAL_TOUCH if touch else TUTORIAL
+## And on a controller.
+const TUTORIAL_PAD := [
+	["WALK", "Left stick to walk, hold {A} to run. Running uses stamina, the yellow bar."],
+	["LOOK AND SHOOT", "Right stick to look. Hold {LT} to aim, {RT} to shoot. {LB} and {RB} change guns."],
+	["GET A CAR", "Walk up to a car and press {Y}. Press {Y} again to get out."],
+	["DRIVE", "{RT} for gas, {LT} to brake, left stick to steer. Left and right on the D-pad change the station."],
+	["THE MAP", "{View} opens the map: left stick to move, {LT} and {RT} to zoom, {A} sets a waypoint."],
+	["STAY ALIVE", "Blue rings are guns, green rings are food. Up on the D-pad switches hero, {Menu} pauses. Welcome to Vancouver."]]
+
+func tutorial_cards() -> Array:
+	if pad and pad.on: return TUTORIAL_PAD.map(func(c): return [c[0], pad.names(c[1])])
+	return TUTORIAL_TOUCH if touch else TUTORIAL
+
+## He picked up the controller, or went back to the keys: everything on screen that names a button changes with him.
+func pad_changed() -> void:
+	if tut >= 0 and tut < TUTORIAL.size(): ui.tutorial(tutorial_cards()[tut], tut, TUTORIAL.size())
+	if shops: shops.pad_mark(pad.row)
+	if ui.settings_on == "CONTROLS" and String(ui.mode).begins_with("settings_"): ui.settings_tab.call_deferred("CONTROLS")
 
 func tutorial_start() -> void:
 	tut = 0; tut_t = 0.0; tut_from = player.global_position if player else Vector3.ZERO; ui.tutorial(tutorial_cards()[0], 0, TUTORIAL.size())
@@ -661,7 +683,7 @@ func _unhandled_input(e: InputEvent) -> void:
 	if state == "map" and e is InputEventKey and e.pressed and not e.echo and (e as InputEventKey).keycode == KEY_T: next_town(); get_viewport().set_input_as_handled(); return
 	if state != "play": return
 	if e.is_action_pressed("map"): open_map(); get_viewport().set_input_as_handled(); return
-	if e.is_action_pressed("ui_cancel"): pause_game(); get_viewport().set_input_as_handled()
+	if e.is_action_pressed("ui_cancel") and not e is InputEventJoypadButton: pause_game(); get_viewport().set_input_as_handled()
 	elif e is InputEventMouseButton and e.pressed: _grab()
 	elif e.is_action_pressed("swap"): switch_to(next_hero())
 
@@ -803,7 +825,7 @@ func _qa(dt: float) -> void:
 	if at.call(2.0): shot.call("_1.png"); check.call(state == "intro", "opening plays after the city loads")
 	if at.call(6.0):
 		shot.call("_2.png"); show_title(); check.call(state == "title" and ui.mode == "title", "title screen shows")
-		var byl: Array = ui.find_children("*", "Label", true, false).filter(func(l): return l.text == "A  JAYBULB  GAME")
+		var byl: Array = ui.find_children("*", "Label", true, false).filter(func(l): return l.text == "A  SCOLD  GAME")
 		var bigb: Array = ui.find_children("*", "Button", true, false).filter(func(b): return b.get_theme_font_size("font_size") >= 28)
 		var fs := {"fullscreen": false}; fs_default(fs); var fs_off := {"fullscreen": false, "fs2": true}; fs_default(fs_off)
 		var sw := Window.new(); desktop_scale(sw); var scaled: bool = sw.content_scale_mode == Window.CONTENT_SCALE_MODE_CANVAS_ITEMS and sw.content_scale_size == Vector2i(1280, 720); sw.free()
@@ -881,6 +903,9 @@ func _qa(dt: float) -> void:
 		_become("Ben"); Input.action_press("look_back"); set_meta("arm", player.arm_len); player.arm_len = 1.5; player.pitch = -0.05  # close-up of his face
 		var hat: Node = player.model.find_child("Hat", true, false) if player.model else null
 		check.call(who == "Ben" and player.model != null and hat != null, "Ben plays, in his blue snapback")
+		if hat != null:  # how far the cap leans on his level head: his own hat_tilt, however he is standing when it goes on
+			var hsk: Skeleton3D = player.skel; var lean: float = ((hsk.global_transform.basis * hsk.get_bone_global_rest(hsk.find_bone("Head")).basis * (hat as Node3D).transform.basis).y.normalized()).angle_to(player.model.global_transform.basis.y.normalized())
+			check.call(absf(lean - float(HEROES["Ben"].anims.hat_tilt)) < 0.03, "Ben's cap sits as it was fitted, not tipped back off his hair (leans %.2f)" % lean)
 		check.call(next_hero() == "Sarah", "Tab goes from Ben to Sarah")
 		_become("Sarah"); check.call(player.model != null and player.anim != null and player.anim.has_animation("Run_02") and player.gun != null, "Sarah plays, with the moves and the gun of the others")
 		check.call(next_hero() == "Joshua", "Tab goes from Sarah back to Joshua"); _become("Ben")
@@ -952,7 +977,19 @@ func _qa(dt: float) -> void:
 		_join(jd, south, [[-100.0, -100.0, 100.0, 100.0]], []); _join(jd, west, [[-100.0, -100.0, 100.0, 100.0], [-100.0, 0.0, 100.0, 300.0]], [])
 		check.call(jd.roads.size() == 3 and jd.roads[1].p[0] == [0.0, 110.0] and jd.pois.size() == 1 and jd.water.size() == 1 and jd.water[0].all(func(q): return q[1] > 99.9), "maps join on any side, one after another: nothing twice, road ends meet, water cut at the seam (%d roads, %d shops, %d water)" % [jd.roads.size(), jd.pois.size(), jd.water.size()])
 		check.call(["lots", "woods", "fields"].all(func(l): return jd[l].size() == 1 and jd[l][0][0] == [0.0, 140.0]), "a joined map brings its parking lots, woods and fields, once each")
+		# No real chain on a sign: jokes instead, the same after a second pass, and local shops, streets and stations left alone
+		var Pj := preload("res://scripts/parody.gd"); var real := ["Starbucks Reserve", "Tim Hortons", "TD Canada Trust", "TD", "McDonald’s", "RBC Royal Bank", "Apple Store", "Louis Vuitton", "Zara", "Holiday Inn Express & Suites Langley", "BMW Langley", "Bank of Montreal", "Tesla Vancouver"]
+		check.call(real.all(func(n): return Pj.shop(n) != n and Pj.shop(Pj.shop(n)) == Pj.shop(n)) and ["Bell Street Cafe", "Lee's Donuts", "Vancity Barber Shop", "Fairmont Medical Building", "Omega Cafe", "Pandora Apartments", "The Salvation Army"].all(func(n): return Pj.shop(n) == n), "chains get joke names, local shops keep theirs (%s)" % ", ".join(real.map(func(n): return Pj.shop(n))))
+		check.call(Pj.tower("Royal Bank Tower") == "Royal Bunk Tower" and Pj.tower("Marine Building") == "Marine Building" and Pj.tower("Waterfront Station") == "Waterfront Station", "bank towers too, landmarks not")
+		if not OS.has_feature("mobile"): check.call(OS.get_user_data_dir().ends_with("odot/app_userdata/Vancouver Vice"), "saves from before the new name are still found (%s)" % OS.get_user_data_dir().get_file())
+		var left: Array = props.pois.filter(func(q): return Pj.shop(str(q[3])) != str(q[3])).map(func(q): return q[3])
+		check.call(props.pois.size() > 100 and left.is_empty(), "no real chain left on this map's %d shops %s" % [props.pois.size(), str(left.slice(0, 5))])
 		open_map(); check.call(state == "map" and map.full, "M opens the big map")
+		# (With no window the screen is 64 px, so the check sets a real size.) Close up, the part you look at is drawn again at the screen's own sharpness; zoomed right out it isn't needed
+		var zm: float = map.zoom; var was_size: Vector2 = map.size; map.size = Vector2(1280, 720); map.zoom = 400.0; map._process(0.0); var close: float = map.fine_mpp; var over: Rect2 = map.fine_at
+		map.pan = Vector2(900, 0); map._process(0.0); var moved_on: bool = map.fine_at != over and map.fine_at.has_point(action.here() + map.pan)
+		map.zoom = 9000.0; map._process(0.0); var far_out: float = map.fine_mpp; map.pan = Vector2.ZERO; map.zoom = zm; map.size = was_size; map._process(0.0)
+		check.call(close > 0.0 and close < 0.5 and over.has_point(action.here()) and moved_on and far_out == 0.0 and map.fine.size.x <= map.FINE, "the big map is sharp close up (%.2f m a pixel, was %.1f)" % [close, map.mpp])
 		var z0: float = map.zoom; var wheel := InputEventMouseButton.new(); wheel.button_index = MOUSE_BUTTON_WHEEL_UP; wheel.pressed = true; map._input(wheel)
 		var pinch := InputEventMagnifyGesture.new(); pinch.factor = 2.0; map._input(pinch); var z1: float = map.zoom
 		var minus := InputEventKey.new(); minus.keycode = KEY_MINUS; minus.pressed = true; map._input(minus)
@@ -999,6 +1036,7 @@ func _qa(dt: float) -> void:
 		_qa_police(check)
 		_qa_stores(check)
 		_qa_online(check)
+		_qa_pad(check)
 		var ft: Array = get_meta("ft", [0.0]); var mean := 0.0; var peak := 0.0
 		for f in ft: mean += f / ft.size(); peak = maxf(peak, f)
 		print("BENCH play frames %.1f ms mean, %.1f ms worst over %d frames (wall clock, headless: scripts and physics)" % [mean, peak, ft.size()])
@@ -1214,8 +1252,9 @@ func _qa_runner(check: Callable) -> void:
 	var r_in := rain; _wx_t = 0.0; _weather(0.01)
 	check.call(r_in > 0.99 and rain_to == 1.0 and rain > 0.99, "a rain mission opens in the rain and the forecast can't dry it (%.2f, to %.1f)" % [r_in, rain_to])
 	A.end_mission(); rain = 0.0; rain_to = 0.0; _wx_t = 3.0; _weather(0.0)
-	var wx := [rain_from('{"current":{"precipitation":0.0,"weather_code":3}}'), rain_from('{"current":{"precipitation":0.0,"weather_code":51}}'), rain_from('{"current":{"interval":900,"precipitation":2.5,"weather_code":65}}'), snappedf(rain_from('{"current":{"interval":900,"precipitation":0.7,"weather_code":63}}'), 0.01), rain_from("<html>"), rain_from('{"error":true}')]
-	check.call(wx == [0.0, 0.35, 1.0, 0.71, -1.0, -1.0], "Vancouver's real weather: cloud is dry, drizzle is light, a storm pours, a bad answer is ignored (%s)" % str(wx))
+	var sky := func(w: String) -> float: return rain_from(JSON.stringify({"properties": {"currentConditions": {"condition": {"en": w}}}}))
+	var wx := [sky.call("Mostly Cloudy"), sky.call("Mist"), sky.call("Light Rainshower"), sky.call("Rain"), sky.call("Heavy Rain"), sky.call(""), rain_from("<html>"), rain_from('{"error":true}')]
+	check.call(wx == [0.0, 0.0, 0.35, 0.65, 1.0, -1.0, -1.0, -1.0], "Vancouver's real weather: cloud is dry, light rain is light, heavy rain pours, a bad answer is ignored (%s)" % str(wx))
 	# a hold step with a door: a parkade door goes up on the wall and rolls up as the hold runs, then stays up
 	A.run_mission({"title": "QA", "places": {"spot": "here"}, "steps": [{"type": "hold", "at": "spot", "r": 30.0, "s": 2.0, "door": true}, {"type": "hold", "at": "spot", "r": 30.0, "s": 99.0}]})
 	var door: Dictionary = A.mission.get("door", {}); var shut: float = door.panel.scale.y if door else 0.0
@@ -1404,6 +1443,36 @@ func _qa_stores(check: Callable) -> void:
 	A.owned = w0; A.pick_weapon(gun0); cash = c0; health = 100.0; player.global_position = p0; S._process(0.05)
 
 ## Other players, with the relay's messages handed in by hand (QA never goes online).
+## A controller, with made-up sticks and buttons: everything a key does has to work without one.
+func _qa_pad(check: Callable) -> void:
+	var held := func(a: String) -> bool: return InputMap.action_get_events(a).any(func(e): return e is InputEventJoypadButton)
+	var bare: Array = ["run", "jump", "reload", "use", "look_back", "map", "ui_accept", "ui_cancel"].filter(func(a): return not held.call(a))
+	check.call(bare.is_empty() and not pad.on, "every action has a controller button, and keys are named until he touches one (missing: %s)" % str(bare))
+	var keys_say: String = pad.prompt("Steal a car (E)"); pad._switch(true)
+	check.call(keys_say == "Steal a car (E)" and pad.prompt("Steal a car (E)") == "Steal a car (Y)" and "RT" in tutorial_cards()[1][1] and ui.controls_rows()[0][1] == "Left stick", "touching the controller changes the prompts, tutorial and controls page to its buttons")
+	var A := action; var car0 = A.car; var yaw0: float = player.yaw; var pitch0: float = player.pitch; var N := Vector2.ZERO
+	A.car = null; pad.tick(0.1, Vector2(0.5, -1), Vector2(1, 0), 1.0, 1.0, false)
+	check.call(Input.get_action_strength("forward") > 0.9 and absf(Input.get_action_strength("right") - 0.5) < 0.01 and Input.is_action_pressed("shoot") and player.pad_aim and player.yaw < yaw0 - 0.1, "on foot the sticks walk and look, the triggers aim and shoot")
+	A.car = Node3D.new(); pad.tick(0.1, Vector2(-1, -1), N, 0.0, 0.7, false)
+	var gas := Input.get_action_strength("forward"); var aimed: bool = player.pad_aim; var shot0 := Input.is_action_pressed("shoot"); pad.tick(0.1, N, N, 0.6, 0.0, true)
+	check.call(absf(gas - 0.7) < 0.01 and not aimed and not shot0 and Input.get_action_strength("back") > 0.5 and Input.get_action_strength("forward") == 0.0 and Input.is_action_pressed("shoot"), "in a car the triggers are gas and brake and LB shoots (gas %.2f)" % gas)
+	A.car.free(); A.car = car0; player.yaw = yaw0; player.pitch = pitch0; pad._let_go()
+	check.call(not Input.is_action_pressed("forward") and not Input.is_action_pressed("back") and not Input.is_action_pressed("shoot") and not player.pad_aim, "letting go lets go of everything")
+	pad.button(JOY_BUTTON_START); var p1 := state; pad.button(JOY_BUTTON_START); check.call(p1 == "pause" and state == "play", "Menu pauses and carries on")
+	var way0: Vector2 = map.waypoint; map.waypoint = Vector2.INF; open_map(); pad.tick(0.5, Vector2(1, 0), N, 0.0, 0.0, false); var over: Vector2 = A.here() + map.pan; var z0: float = map.zoom; pad.tick(0.2, N, N, 0.0, 1.0, false); pad.button(JOY_BUTTON_A)
+	check.call(map.pan.x > 50.0 and map.zoom < z0 and map.waypoint.distance_to(over) < 1.0, "on the map the stick moves, RT zooms in and A drops a waypoint on the crosshair")
+	map.waypoint = way0; map.zoom = z0; pad.button(JOY_BUTTON_START); check.call(state == "play" and not map.full, "Menu closes the map")
+	if shops:
+		var open0: bool = shops.open; var cash0 := cash; var bag: Dictionary = A.owned.duplicate(); cash = 9999; shops.open = true; shops._show(); pad.tick(0.0, N, N, 0.0, 0.0, false)
+		var n: int = shops.pad_rows().size(); pad.button(JOY_BUTTON_DPAD_DOWN); pad.button(JOY_BUTTON_A)
+		check.call(n >= 6 and pad.row == 1 and cash == 9999 - int(shops.GOODS[1][1]) and A.owned.has(shops.GOODS[1][0]), "at a counter the D-pad picks a row and A buys it (%d rows, row %d, $%d left)" % [n, pad.row, cash])
+		shops.open = open0; cash = cash0; A.owned = bag; shops._show()
+	pad._switch(false)
+	pause_game(); ui.settings(ui.pause); ui.next_tab(1); var tab: String = ui.settings_on; ui.credits(ui.pause)
+	var words := "\n".join(ui.screen.find_children("*", "Label", true, false).map(func(l): return l.text))
+	check.call(tab == "CONTROLS" and ["OpenStreetMap", "ODbL", "Environment and Climate Change Canada", "Higgsfield", "SIL Open Font License", "Permission is hereby granted"].all(func(w): return w in words), "the credits name the map, the weather, the AI tools, the font and Godot's licence (%d letters)" % words.length())
+	resume()
+
 func _qa_online(check: Callable) -> void:
 	check.call(net.ws == null and net.others.is_empty(), "a test run never goes online")  # (the setting itself comes from this machine's settings file)
 	if not areas.has("downtown"): return
@@ -1498,7 +1567,8 @@ func _qa_traffic(check: Callable) -> void:
 		elif c.get("queued", false): waiting += 1  # stopped at a red light, or in the queue behind one: working as meant
 		if city.blocked(p): inside += 1
 		for o in T.cars:
-			if o != c and Vector2(o.node.global_position.x, o.node.global_position.z).distance_to(p) < 2.2: close += 1
+			if o != c and Vector2(o.node.global_position.x, o.node.global_position.z).distance_to(p) < 2.2:
+				close += 1; print("  on top: ", p.round(), " going ", T._dir(c).snapped(Vector2(0.01, 0.01)), " at ", snappedf(c.v, 0.1), " m/s, moved ", snappedf(c.moved, 0.1), " m, edge ", c.a, ">", c.b, " and ", Vector2(o.node.global_position.x, o.node.global_position.z).round(), " going ", T._dir(o).snapped(Vector2(0.01, 0.01)), " edge ", o.a, ">", o.b, ", queued ", c.get("queued", false), "/", o.get("queued", false))  # this fails about one browser-mode run in several: say which two
 	check.call(n >= 8, "traffic spawns on the streets (%d cars)" % n)
 	check.call(moved + waiting >= ceili(n * 0.75), "traffic drives: %d of %d cars went 20 m+ in 10 s, %d more wait at a red" % [moved, n, waiting])
 	check.call(inside == 0, "no traffic car inside a building (%d)" % inside)

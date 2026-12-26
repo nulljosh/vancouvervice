@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Original music loops for Vancouver Vice, synthesized from scratch (CC0). Standard library only, needs ffmpeg.
+"""Original music loops for Crimecouver, synthesized from scratch (CC0). Standard library only, needs ffmpeg.
 
 Every progression, bass line and lead here was written for this game; nothing is taken from GTA or any real song.
 Cues (see docs/design/music.md for when each plays):

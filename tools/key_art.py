@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Draw the Vancouver Vice key art: a GTA cover grid of six flat Vancouver panels.
+"""Draw the Crimecouver key art: a GTA cover grid of six flat Vancouver panels.
 Writes docs/img/key-art.svg. Render it with tools/key_art.mjs."""
 import random
 from pathlib import Path
@@ -314,11 +314,11 @@ def title():
     w, h = 552, 292
     font = 'font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-weight="900" font-stretch="condensed"'
     b = [rect(0, 0, w, h, INK),
-         f'<text x="34" y="116" {font} font-size="96" letter-spacing="-1" fill="{CREAM}">VANCOUVER</text>',
-         f'<text x="30" y="226" {font} font-size="128" letter-spacing="-2" fill="{RED}">VICE</text>']
+         f'<text x="32" y="116" {font} font-size="112" letter-spacing="-2" fill="{RED}">CRIME</text>',
+         f'<text x="32" y="222" {font} font-size="112" letter-spacing="-2" fill="{CREAM}">COUVER</text>']
     for i in range(5):
         lit = i < 3
-        b.append(star(330 + i * 42, 186, 17, CREAM if lit else 'none',
+        b.append(star(372 + i * 37, 78, 15, CREAM if lit else 'none',
                       '' if lit else f'stroke="{CREAM}" stroke-width="2.5"'))
     b.append(f'<text x="36" y="264" font-family="Helvetica Neue, Helvetica, Arial, sans-serif" font-size="19" '
              f'fill="#9a9ea6">Welcome to Vancouver. Don\'t get caught.</text>')

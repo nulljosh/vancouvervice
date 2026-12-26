@@ -1,4 +1,4 @@
-// Vancouver Vice: static site plus one shared online world (/ws), a single Durable Object everyone joins.
+// Crimecouver: static site plus one shared online world (/ws), a single Durable Object everyone joins.
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
@@ -10,6 +10,7 @@ export default {
     // ship as numbered 20 MB parts and get stitched back into one stream here.
     const big = url.pathname.match(/^\/native\/(index\.(?:wasm|pck))$/);
     if (big) return (big[1] === "index.wasm" && await squeezed(req, env, url)) || stitch(env, url, big[1]);
+    if (url.pathname.endsWith(".mp4") && req.headers.has("range")) return film(req, env);
     return env.ASSETS.fetch(req);
   },
 };
@@ -61,4 +62,17 @@ export class World {
   webSocketClose(ws) { this.leave(ws); }
   webSocketError(ws) { this.leave(ws); }
   leave(ws) { const [id] = this.state.getTags(ws); const out = JSON.stringify({ t: "bye", id }); for (const o of this.state.getWebSockets()) if (o !== ws) try { o.send(out); } catch {} }
+}
+
+// Safari plays and skips through a film by asking for pieces of it; the asset server only ever sends the whole file.
+async function film(req, env) {
+  const want = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get("range"));
+  const r = await env.ASSETS.fetch(new Request(req.url));
+  if (!r.ok || !want || !(want[1] || want[2])) return r;
+  const all = await r.arrayBuffer(), size = all.byteLength;
+  const from = want[1] ? +want[1] : Math.max(0, size - +want[2]), to = want[1] && want[2] ? Math.min(+want[2], size - 1) : size - 1;
+  const headers = new Headers(r.headers); headers.set("accept-ranges", "bytes"); headers.delete("content-length");
+  if (from > to) { headers.set("content-range", `bytes */${size}`); return new Response(null, { status: 416, headers }); }
+  headers.set("content-range", `bytes ${from}-${to}/${size}`);
+  return new Response(all.slice(from, to + 1), { status: 206, headers });
 }

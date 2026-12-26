@@ -637,7 +637,7 @@ func _hall(poly: PackedVector2Array, h: float, title: String) -> void:
 	var da := poly[door_i]; var db := poly[(door_i + 1) % n]; var dm := (da + db) * 0.5; var dout := (db - da).orthogonal().normalized()
 	if (dm - c).dot(dout) < 0.0: dout = -dout
 	var font: Font = load("res://assets/Anton.woff2")
-	for sgn in [[title.to_upper(), dm + dout * 0.3, DOOR_H + 2.2, 120, atan2(dout.x, dout.y)], ["SKYTRAIN  ·  SEABUS  ·  WEST COAST EXPRESS", dm - dout * 0.4, DOOR_H + 1.0, 64, atan2(-dout.x, -dout.y)]]:
+	for sgn in [[title.to_upper(), dm + dout * 0.3, DOOR_H + 2.2, 120, atan2(dout.x, dout.y)], ["TRAINS  ·  BOATS  ·  BAD DECISIONS", dm - dout * 0.4, DOOR_H + 1.0, 64, atan2(-dout.x, -dout.y)]]:
 		var lb := Label3D.new(); lb.font = font; lb.text = sgn[0]; lb.font_size = sgn[3]; lb.pixel_size = 0.01; lb.modulate = Color("#1d2833") if sgn[3] == 120 else Color("#f6f2e8")
 		lb.outline_size = 0 if sgn[3] == 120 else 10; lb.position = Vector3(sgn[1].x, sgn[2], sgn[1].y); lb.rotation.y = sgn[4]; lb.double_sided = false; add_child(lb)
 	stats.halls = stats.get("halls", 0) + 1

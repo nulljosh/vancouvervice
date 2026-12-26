@@ -135,15 +135,16 @@ for i in range(7):
     e = add("Stud%d" % i, bpy.ops.mesh.primitive_cylinder_add, STRAP, tuple(p), radius=0.0026, depth=0.0022, vertices=12)
     e.rotation_euler = n.to_track_quat("Z", "Y").to_euler()
 
-# Logo: an interlocked white "LA", Dodgers-cap style (Joshua asked for the real cap), stitched on the front panels.
-# Each letter is filled, triangulated, subdivided so it can bend, then every vertex is shot onto the crown and
+# Logo: a white "604", the area code, in our own Seawall face, stitched on the front panels. (It was the real Dodgers "LA"
+# until 6.0. A game for sale can't wear a team's logo.)
+# Each figure is filled, triangulated, subdivided so it can bend, then every vertex is shot onto the crown and
 # lifted 1.5 mm off the cloth.
 LOGO = mat("Logo", srgb("#f2f4f6"), 0.8)
 bvh = BVHTree.FromObject(crown, bpy.context.evaluated_depsgraph_get())
-font_file = "/System/Library/Fonts/Supplemental/Georgia Bold.ttf"
-for i, (ch, dx, dz, lift) in enumerate([("L", -0.008, -0.003, 0.0015), ("A", 0.0045, 0.004, 0.0019)]):
-    cu = bpy.data.curves.new("V%d" % i, "FONT"); cu.body = ch; cu.size = 0.052; cu.align_x = "CENTER"; cu.align_y = "CENTER"
-    if os.path.exists(font_file): cu.font = bpy.data.fonts.load(font_file)
+font_file = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brand", "Seawall.ttf")
+for i, (ch, dx, dz, lift) in enumerate([("6", -0.0215, 0.0, 0.0015), ("0", 0.0, 0.0, 0.0015), ("4", 0.0215, 0.0, 0.0015)]):
+    cu = bpy.data.curves.new("V%d" % i, "FONT"); cu.body = ch; cu.size = 0.036; cu.align_x = "CENTER"; cu.align_y = "CENTER"
+    cu.font = bpy.data.fonts.load(font_file)
     ob = bpy.data.objects.new("Logo%d" % i, cu); bpy.context.collection.objects.link(ob)
     ob.location = (dx, -0.4, 0.05 + dz); ob.rotation_euler = (math.pi / 2, 0, 0)
     bpy.ops.object.select_all(action="DESELECT"); ob.select_set(True); bpy.context.view_layer.objects.active = ob

@@ -22,7 +22,7 @@ breakdown, and Game Informer's GTA V character trailers.
    Dad's van, the garage door).
 3. 45 to 80 s, it goes wrong (chase stems, 1 then 2 then 3, a layer every 8 bars). Stars, cruisers, a roadblock,
    cops shooting, a car chase and a ram, a crash in slow motion, an explosion, a firefight, CANUCKED.
-4. 80 to 90 s, a hard stop, then the logo and "Free on Mac, Windows and Linux. vancouvervice.jaybulb.com".
+4. 80 to 90 s, a hard stop, then the logo and "Free on Mac, Windows and Linux. crimecouver.jaybulb.com".
 
 ## How it's made
 - `--demo --nohud` runs (the three heroes, `--crash` and `--police`) record with GodotQA at 1280x720 and 30 fps.

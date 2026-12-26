@@ -12,11 +12,11 @@ TYPE = {"steal": "Get in", "drive_to": "Drive", "kill": "Fight", "pickup": "Grab
         "stars": "Heat", "lose_stars": "Lose the cops", "go_to": "Go", "goto": "Go", "follow": "Follow", "chase": "Chase", "photo": "Photo", "walk_to": "Walk", "hold": "Hold"}
 def s(pat, b, d=""):
     m = re.search(pat, b); return m.group(1).replace('\\"', '"') if m else d
-out = ["# Vancouver Vice: the walkthrough", "",
+out = ["# Crimecouver: the walkthrough", "",
        "Every story mission, hero by hero (Joshua, Ben, Sarah, then Dad, whose chain ends on the finale), who gives it, what it pays, and each step as the game shows it.",
        "The QA bot plays these same steps on every build (see `godot/scripts/main.gd` `_demo`); `python3 tools/make_guide.py` rewrites this page from the mission table.", "",
        "## Controls", "",
-       "WASD move or drive, mouse look, E get in or out, left click shoot, right click aim, Shift run, Space jump or handbrake, Tab switch hero, M map, Esc pause. Phones get a stick and buttons.", ""]
+       "WASD move or drive, mouse look, E get in or out, left click shoot, right click aim, Shift run, Space jump or handbrake, Tab switch hero, M map, Esc pause. Phones get a stick and buttons. A controller works everywhere: left stick moves, right stick looks, the triggers aim and shoot (brake and gas in a car), Y gets in or out; the full list is in Settings > Controls.", ""]
 n = 0
 for mid, b in pairs:
     if '"steps"' not in b: continue

@@ -49,8 +49,8 @@ ACT3 = [(None, "", 0, 0, 1, "", [(0, "until", "small", .5, .5)]),
         ("police", "canucked", 0, -0.7, 5, "full", [])]
 END = [(None, "", 0, 0, 2, "", [(0, "Mom says", "small", .5, .5)]),
        (None, "", 0, 0, 3, "", [(0, "DINNER'S", "big", .5, .36), (1, "AT SIX.", "red", .5, .62)]),
-       ("flyover", "title", 0, 14.0, 7, "doors", [(1, "VANCOUVER VICE", "big", .5, .44), (3, "Free. Mac, Windows, Linux or your browser.", "small", .5, .62),
-                                                  (4, "vancouvervice.jaybulb.com", "small", .5, .70)])]
+       ("flyover", "title", 0, 14.0, 7, "doors", [(1, "CRIMECOUVER", "big", .5, .44), (3, "Free. Mac, Windows, Linux or your browser.", "small", .5, .62),
+                                                  (4, "crimecouver.jaybulb.com", "small", .5, .70)])]
 
 LIFT = {"card-Joshua": 1.35, "card-Ben": 1.15, "police": 1.22, "crash": 1.15}  # shaded and dusk takes, opened up a little
 

@@ -4,10 +4,10 @@
 <text x="655" y="62" font-size="13" fill="#5d7489" text-anchor="middle">Each hero's missions unlock in order. Tab switches hero any time; play the chains in any mix.</text>
 <rect x="30" y="84" width="290" height="48" rx="12" fill="#1a0b3d"/>
 <text x="175" y="104" font-size="16" font-weight="700" fill="#fff" text-anchor="middle">Joshua</text>
-<text x="175" y="123" font-size="11.5" fill="#c9c2e8" text-anchor="middle">Get his MacBook back from Pierce and FastFollow</text>
+<text x="175" y="123" font-size="11.5" fill="#c9c2e8" text-anchor="middle">Get his laptop back from Pierce and FastFollow</text>
 <rect x="45" y="150" width="260" height="54" rx="10" fill="#eef2f6" stroke="#5d7489" stroke-width="1.5"/>
 <text x="60" y="172" font-size="11" fill="#5d7489">1</text>
-<text x="175" y="174" font-size="14.5" font-weight="600" fill="#111" text-anchor="middle">Genius Bar</text>
+<text x="175" y="174" font-size="14.5" font-weight="600" fill="#111" text-anchor="middle">Brainiac Bar</text>
 <text x="175" y="192" font-size="12" fill="#3f8a3a" text-anchor="middle">$1,200</text>
 <path d="M175 204 L175 230" stroke="#b9c0c8" stroke-width="2"/>
 <rect x="45" y="230" width="260" height="54" rx="10" fill="#eef2f6" stroke="#5d7489" stroke-width="1.5"/>

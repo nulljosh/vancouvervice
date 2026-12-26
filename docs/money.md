@@ -9,7 +9,7 @@ GTA in the real Vancouver: every street, the Steam Clock, the Burrard Bridge at 
 
 | Product | Price | Where | Notes |
 |---|---|---|---|
-| Browser game (play.html) | Free | vancouvervice.jaybulb.com | The demo and word-of-mouth engine, with a "get the full game" button |
+| Browser game (play.html) | Free | crimecouver.jaybulb.com | The demo and word-of-mouth engine, with a "get the full game" button |
 | Native game, Act One (6 missions) | $9.99 | itch.io now, Steam once it's polished | Mac, Windows, Linux builds already come out of CI |
 | Full game (18 missions) | $19.99 | Steam, itch.io | Act One buyers get it free; early buyers feel rewarded |
 | Supporter pack | $5 | itch.io and Steam add-on | Your name on a building, a parody shop sign, soundtrack |

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><script src="js/app-only.js"></script><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Vancouver Vice: Real Streets</title><link rel="icon" href="icon.png">
+<title>Crimecouver: Real Streets</title><link rel="icon" href="icon.png">
 <style>
 html,body{margin:0;height:100%;overflow:hidden;background:#9ebddb;font:600 15px/1.45 -apple-system,Helvetica,Arial,sans-serif;color:#fff}
 #hud{position:fixed;left:14px;top:12px;white-space:pre;text-shadow:0 1px 3px #000;pointer-events:none}
@@ -786,7 +786,7 @@ function travelMenu() { const m = document.getElementById("tmenu"); if (m) retur
 addEventListener("keydown", e => { if (e.code === "KeyT" && !e.repeat) travelMenu(); if (e.code === "KeyE" && !e.repeat) toggle(); if (e.code === "KeyF" && !e.repeat) punch(); if (e.code === "KeyG" && !e.repeat) rob(); if (e.code === "KeyR" && !e.repeat) { radioCtx ??= new AudioContext(); radioCtx.resume(); RADIO.st = (RADIO.st + 1) % STATIONS.length; toast(RADIO.st ? "Radio: " + STATIONS[RADIO.st].name : "Radio off"); } if (e.code === "Escape") location.href = "play.html"; if (e.code === "Tab" && !e.repeat) { const next = AREA === "victoria" ? "vancouver" : "victoria"; document.body.insertAdjacentHTML("beforeend", `<div style="position:fixed;inset:0;background:#000;display:flex;align-items:center;justify-content:center;font-size:26px;z-index:9">Flying to ${next === "victoria" ? "Victoria" : "Vancouver"}...</div>`); setTimeout(() => location.search = "?area=" + next, 600); } S.keys.add(e.code); });
 addEventListener("keyup", e => S.keys.delete(e.code));
 // the Mac app (WKWebView, no "Safari/" in its UA) sends raw deltas through GS_mouse instead
-const IN_MAC_APP = /Vancouver ViceApp/.test(navigator.userAgent);
+const IN_MAC_APP = /VancouverViceApp/.test(navigator.userAgent);  // the name the Mac app gives itself
 window.GS_mouse = (dx) => { S.dx += dx; };
 addEventListener("mousemove", e => { if (IN_MAC_APP) return; S.dx += e.movementX; });
 R.domElement.addEventListener("click", () => R.domElement.requestPointerLock?.());

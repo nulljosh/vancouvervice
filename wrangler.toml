@@ -1,7 +1,8 @@
 name = "vancouvervice"
 main = "worker.js"
 compatibility_date = "2026-09-01"
-routes = [{ pattern = "vancouvervice.jaybulb.com", custom_domain = true }, { pattern = "rainjack.jaybulb.com", custom_domain = true }]
+# The game was Rainjack, then Vancouver Vice: both old addresses still serve it, and the Worker keeps its name (a new one would start a second online world).
+routes = [{ pattern = "crimecouver.jaybulb.com", custom_domain = true }, { pattern = "vancouvervice.jaybulb.com", custom_domain = true }, { pattern = "rainjack.jaybulb.com", custom_domain = true }]
 
 # The landing's story posters come from docs/img; copied before every deploy so there is one original of each.
 # The browser game (site/native/) isn't in git. A deploy without it takes Play down (white page, Dec 23), so refuse one:
@@ -12,6 +13,7 @@ command = "test -s site/native/index.wasm.part0 && { test -s site/native/index.p
 [assets]
 directory = "./site"
 binding = "ASSETS"
+run_worker_first = ["/*.mp4", "/film/*.mp4"]  # films go through worker.js, which can send a piece of one
 
 [[durable_objects.bindings]]
 name = "WORLD"

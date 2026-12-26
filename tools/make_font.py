@@ -1,4 +1,4 @@
-"""Seawall, the Vancouver Vice display face, inspired by Apple's San Francisco: an upright heavy grotesque with flat
+"""Seawall, the Crimecouver display face, inspired by Apple's San Francisco: an upright heavy grotesque with flat
 terminals and superellipse bowls.
 Every glyph is a few strokes (lines and superellipse arcs), stroked with square caps and sharp mitre joins, unioned, sheared, and written as
 a TrueType font. Caps only (lowercase maps to the capitals). Replaces Anton in the menus, wordmark and icon.
@@ -140,7 +140,7 @@ for n in order:  # fill left side bearings from the outlines
 fb.setupHorizontalMetrics(metrics); fb.setupHorizontalHeader(ascent=820, descent=-180)
 fb.setupNameTable({"familyName": "Seawall", "styleName": "Regular", "uniqueFontIdentifier": "Seawall-Regular-1.0",
                    "fullName": "Seawall", "psName": "Seawall-Regular", "version": "Version 1.000",
-                   "copyright": "Copyright 2026 Joshua Trommel. Made for Vancouver Vice."})
+                   "copyright": "Copyright 2026 Joshua Trommel. Made for Crimecouver."})
 fb.setupOS2(sTypoAscender=820, sTypoDescender=-180, usWinAscent=880, usWinDescent=200, achVendID="JTVV")
 fb.setupPost()
 out = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "brand", "Seawall.ttf")

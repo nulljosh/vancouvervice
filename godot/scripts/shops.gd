@@ -313,7 +313,7 @@ func serve(i: int) -> bool:
 func _way_in() -> String:
 	if front == "": return ""
 	if action.wanted >= 2: return "Lose the cops to go inside."
-	return "Tap CAR to go inside." if Engine.has_meta("touch") else "E to go inside."
+	return main.pad.names("{Y} to go inside.") if _on_pad() else "Tap CAR to go inside." if Engine.has_meta("touch") else "E to go inside."
 
 func _home(at: Vector2, pad: Vector2, dir: Vector2) -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.05; tm.outer_radius = 1.25
@@ -396,7 +396,7 @@ func _gas(kp: Vector2, out: Vector2) -> void:
 	sign.position = Vector3(0, 6.0, 4.0); sign.visibility_range_end = 260.0; root.add_child(sign)
 	var door3: Vector3 = root.to_global(Vector3(0, 0, 8.3)); var door := Vector2(door3.x, door3.z)
 	var st := {"at": door, "cool": 0.0, "take": 400 + absi(hash(Vector2i(door.round()))) % 600, "gas": true}
-	stores.append(st); _store(door, "GAS 24/7")
+	stores.append(st); _store(door, "OPEN LATE")
 	gas.append({"at": kp, "out": out, "store": st, "pumps": pumps})
 
 ## A round, a ram or a blast at `at`: blows the pump it hits (true), and the one beside it goes too.
@@ -420,7 +420,7 @@ func blast(at: Vector3) -> void:
 		for p in g.pumps:
 			if p.back <= 0.0 and p.at.distance_to(at) < 6.0: _blow(p)
 
-func _store(at: Vector2, word := "24/7", col := Color("#5fd35a")) -> void:
+func _store(at: Vector2, word := "OPEN LATE", col := Color("#5fd35a")) -> void:
 	var ring := MeshInstance3D.new(); var tm := TorusMesh.new(); tm.inner_radius = 1.0; tm.outer_radius = 1.15
 	var rm := StandardMaterial3D.new(); rm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED; rm.albedo_color = Color(1, 1, 1, 0.8); tm.material = rm
 	ring.mesh = tm; ring.position = Vector3(at.x, 0.12, at.y); ring.visibility_range_end = 160.0; add_child(ring)
@@ -434,7 +434,7 @@ func try_rob() -> bool:
 	var me: Vector2 = action.here()
 	for st in stores:
 		if me.distance_to(st.at) > 1.6: continue
-		if st.cool > action.clock: action._say("GASTOWN GAS" if st.get("gas", false) else "24/7", "Cleaned out. Come back later."); return true
+		if st.cool > action.clock: action._say("GASTOWN GAS" if st.get("gas", false) else "CORNER STORE", "Cleaned out. Come back later."); return true
 		robbing = st; rob_t = 0.0; rob_cash = 0.0; st.cool = action.clock + 600.0
 		if action.wanted < 1: action.crime(1)
 		action.react(Vector3(st.at.x, 1, st.at.y), 25.0, 0.7)
@@ -544,18 +544,28 @@ func _show() -> void:
 			var u: Array = UPGRADES[i]; var lvl := int(action.car.get_meta(u[0], 0))
 			_ubtns[i].text = "%d    %s%s    %s" % [i + 1, u[3], (" %d" % (lvl + 1)) if int(u[2]) > 1 else "", "fitted" if lvl >= int(u[2]) else main.ui.dollars(int(u[1]) * (lvl + 1))]
 	if bay_open and robbing.is_empty():
-		_title.text = "RESPRAY"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to fit, drive out to leave." if Engine.has_meta("touch") else "1 or 2 fits, drive out to leave."]
+		_title.text = "RESPRAY"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), _pick("fits it, drive out to leave.") if _on_pad() else "Tap to fit, drive out to leave." if Engine.has_meta("touch") else "1 or 2 fits, drive out to leave."]
 	elif wear_open and not open and robbing.is_empty():
-		_title.text = "RAIN CITY THREADS"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to try one on." if Engine.has_meta("touch") else "1 to 6 to try one on, walk out to leave."]
+		_title.text = "RAIN CITY THREADS"; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), _pick("tries it on, walk out to leave.") if _on_pad() else "Tap to try one on." if Engine.has_meta("touch") else "1 to 6 to try one on, walk out to leave."]
 	elif not robbing.is_empty():
 		_title.text = "HOLD-UP"; _foot.text = "%s of %s. Stay in the doorway." % [main.ui.dollars(int(rob_cash)), main.ui.dollars(int(robbing.take))]
 	elif counter != "":
-		_title.text = LOOK[counter][0]; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap a row." if Engine.has_meta("touch") else "1 to %d to pick one." % rows.size()]
+		_title.text = LOOK[counter][0]; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), _pick("picks one.") if _on_pad() else "Tap a row." if Engine.has_meta("touch") else "1 to %d to pick one." % rows.size()]
 	elif front != "" and not open:
 		_title.text = LOOK[front][0]; _foot.text = _way_in(); return
 	else:
-		_title.text = gun_name; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), "Tap to buy, walk out to leave." if Engine.has_meta("touch") else "1 to 6 buy, walk out to leave."]
+		_title.text = gun_name; _foot.text = "You have %s. %s" % [main.ui.dollars(main.cash), _pick("buys, walk out to leave.") if _on_pad() else "Tap to buy, walk out to leave." if Engine.has_meta("touch") else "1 to 6 buy, walk out to leave."]
 	if (open or wear_open) and robbing.is_empty() and front != "": _foot.text += "\n" + _way_in()
+
+## Controllers: the D-pad moves a highlight down the rows and A presses the one it is on (pad.gd).
+func _on_pad() -> bool: return main.pad != null and main.pad.on
+func _pick(what: String) -> String: return main.pad.names("D-pad to choose, {A} ") + what
+func pad_rows() -> Array: return (_btns + _ubtns + _cbtns + _sbtns).filter(func(b): return b.visible) if _panel and _panel.visible else []
+func pad_mark(i: int) -> void:
+	if _panel == null: return
+	_show()
+	var lit := StyleBoxFlat.new(); lit.bg_color = Color("#e0362c"); var rows := pad_rows(); var clear := StyleBoxEmpty.new()
+	for b in _btns + _ubtns + _cbtns + _sbtns: b.add_theme_stylebox_override("normal", lit if _on_pad() and rows.find(b) == mini(i, rows.size() - 1) else clear)
 
 ## A tap from touch.gd while the counter is open: buys the row under it. True when it landed on the panel.
 func tap(p: Vector2) -> bool:

@@ -1,4 +1,4 @@
-# Vancouver Vice, Godot build
+# Crimecouver, Godot build
 
 Godot 4.7, Mobile renderer, GL fallback. `main.tscn` is one Node3D running `main.gd`; every other node is built in code at runtime.
 Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design/style.md`. Missions to build: `docs/design/story.md`.
@@ -58,7 +58,7 @@ Deeper reference: `docs/tech/godot-architecture.md`. Look and feel: `docs/design
 - Every new feature gets a `check.call(ok, "what")` in `_qa()` or `_demo()`.
 
 ## Build and release
-- Local app: `sh tools/godot_app.sh` makes `godot/export/Vancouver Vice.app` (no export templates needed).
+- Local app: `sh tools/godot_app.sh` makes `godot/export/Crimecouver.app` (no export templates needed).
 - Release: bump `config/version` in `godot/project.godot`, `application/short_version`, `version`, `file_version` and `product_version` in `godot/export_presets.cfg`, add a `CHANGELOG.md` entry, then push a `v*` tag. `.github/workflows/release.yml` exports Mac, Windows and Linux with Godot 4.7.2, reruns the headless QA and attaches the zips.
 
 ## Rules

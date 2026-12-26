@@ -30,6 +30,7 @@ var base_fov := 70.0
 var arm_len := ARM          # camera distance on foot (settings, mouse wheel)
 var look_t := 99.0          # seconds since the mouse last moved the camera
 var aiming := false         # right mouse, Q, or any shot: over the shoulder, tighter view, he faces where you look
+var pad_aim := false        # a controller's left trigger is down (pad.gd)
 var aim_lock := false       # Q toggles aiming (a Magic Mouse can't hold right and click left at once)
 var aim_t := 0.0            # a shot keeps the gun up this long
 var driving := false
@@ -232,24 +233,27 @@ func mag_in(yes: bool) -> void:
 
 ## Where things sit on his head: [head bone, its transform, top of the head (y), front of the head], in model space.
 ## Empty with no head bone.
-func _head_fit() -> Array:
+## level: measured with the head as it was modelled, not as he holds it now. Ben stands with his chin down 12 degrees, and a cap
+## fitted level onto that sat tipped back with his hair out in front.
+func _head_fit(level := false) -> Array:
 	if not skel: return []
 	var head := -1
 	for i in skel.get_bone_count():
 		if skel.get_bone_name(i).to_lower() == "head": head = i
 	if head < 0: return []
+	var at := func(i: int) -> Transform3D: return skel.get_bone_global_rest(i) if level else skel.get_bone_global_pose(i)
 	# Skinned mesh bounds live in bind space, so measure the skull from the rig's own markers instead.
 	var inv := model.global_transform.affine_inverse(); var to_model := inv * skel.global_transform
-	var hb: Transform3D = to_model * skel.get_bone_global_pose(head)   # head bone, model space
+	var hb: Transform3D = to_model * at.call(head)   # head bone, model space
 	var tip_i := skel.find_bone("head_end"); var front_i := skel.find_bone("headfront")
-	var tip: Vector3 = (to_model * skel.get_bone_global_pose(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
-	var front: Vector3 = (to_model * skel.get_bone_global_pose(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
+	var tip: Vector3 = (to_model * at.call(tip_i)).origin if tip_i >= 0 else hb.origin + Vector3(0, 0.2, 0)
+	var front: Vector3 = (to_model * at.call(front_i)).origin if front_i >= 0 else hb.origin + Vector3(0, 0.1, 0.1)
 	return [head, hb, tip.y, front]
 
 ## A snapback on the head bone (snapback.glb, tinted to the hero's colour). Sized off the rig: the crown sits
 ## just over the hair and the brim points the way he faces (+Z), or behind him with hat_back.
 func _hat(col: Color) -> void:
-	var f := _head_fit()
+	var f := _head_fit(map.has("hat_fit"))  # a hero's own fit is made on the level head
 	if f.is_empty(): return
 	var head: int = f[0]; var hb: Transform3D = f[1]; var top: float = f[2]; var front: Vector3 = f[3]
 	# The cap itself is modelled in Blender (tools/snapback.py): six panels, eyelets, button, flat brim, snap strap.
@@ -426,15 +430,11 @@ func _process(dt: float) -> void:
 	p = Vector3(lerpf(p.x, target.x, minf(1.0, 16.0 * dt)), lerpf(p.y, target.y, minf(1.0, 8.0 * dt)), lerpf(p.z, target.z, minf(1.0, 16.0 * dt)))
 	if p.distance_to(target) > 6.0: p = target  # teleports and Tab swaps: cut, don't fly
 	cam_pivot.global_position = p
-	# gamepad right stick looks around too
-	var stick := Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if stick.length() > 0.15:
-		yaw -= stick.x * 2.6 * sens * dt; pitch = clamp(pitch - stick.y * 1.8 * sens * dt * (-1.0 if inv else 1.0), -1.1, 0.35); look_t = 0.0
 	look_t += dt
 	aim_t = maxf(0.0, aim_t - dt)
-	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)): aim_t = 2.0  # shooting raises the gun on its own
+	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (Engine.get_meta("touch", false) or Engine.get_meta("pad", false))): aim_t = 2.0  # shooting raises the gun on its own
 	if driving: aim_lock = false
-	var gun_up: bool = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or aim_t > 0.0) and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false))
+	var gun_up: bool = (Input.is_mouse_button_pressed(MOUSE_BUTTON_RIGHT) or aim_lock or pad_aim or aim_t > 0.0) and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (Engine.get_meta("touch", false) or Engine.get_meta("pad", false)))
 	aiming = gun_up and not driving; driveby = gun_up and driving
 	var back := PI if Input.is_action_pressed("look_back") else 0.0
 	var want_len := 1.9 if aiming else (6.6 + speed_kick * 0.14 if driving else arm_len)  # pulls back as the car speeds up

@@ -44,7 +44,7 @@ jobs:
             godot/export/VancouverVice-web.zip
       - uses: actions/upload-artifact@v4
         with: { name: mac-zip, path: godot/export/VancouverVice-mac.zip }
-  # The Mac app as a disk image: drag Vancouver Vice to Applications.
+  # The Mac app as a disk image: drag Crimecouver to Applications.
   dmg:
     needs: godot
     runs-on: macos-latest
@@ -60,7 +60,7 @@ jobs:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
           mkdir dmg && ditto -x -k VancouverVice-mac.zip dmg && ln -s /Applications dmg/Applications
-          APP="dmg/Vancouver Vice.app"; ID=""
+          APP="dmg/Crimecouver.app"; ID=""
           if [ -n "$P12" ]; then
             KC=$RUNNER_TEMP/sign.keychain-db; KP=$(uuidgen)
             echo "$P12" | base64 --decode > $RUNNER_TEMP/id.p12
@@ -75,7 +75,7 @@ jobs:
           else
             echo "::warning::No Developer ID secrets: the DMG is ad-hoc signed, so macOS asks players to allow it in Privacy & Security"
           fi
-          hdiutil create -volname "Vancouver Vice" -srcfolder dmg -ov -format UDZO VancouverVice.dmg
+          hdiutil create -volname "Crimecouver" -srcfolder dmg -ov -format UDZO VancouverVice.dmg
           if [ -n "$ID" ]; then
             codesign --timestamp -s "$ID" VancouverVice.dmg
             echo "$ASC_KEY_P8" > $RUNNER_TEMP/key.p8

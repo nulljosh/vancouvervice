@@ -1,5 +1,5 @@
 /apps/topdown/vancouvervice
-/apps/topdown/Vancouver Vice.app
+/apps/topdown/Crimecouver.app
 .wrangler
 .wrangler
 .env
@@ -29,3 +29,7 @@ unreal/.drive
 __pycache__/
 /site/native
 /site/img/story
+
+# The let's play: raw voice takes and cut films stay out of git
+tools/guide/raw/
+tools/guide/out/

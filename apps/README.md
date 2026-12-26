@@ -1,7 +1,7 @@
 # Native shells
 
 Both apps load `https://vancouvervice.heyitsmejosh.com/play.html` and show a local
-Vancouver Vice splash while connecting. Android offers a retry on load failure;
+Crimecouver splash while connecting. Android offers a retry on load failure;
 desktop shows a connection error. Launcher and installer icons come from
 `site/icon.png` (256 px source, resized for platform packaging).
 
@@ -54,5 +54,5 @@ and [electron-builder signing](https://www.electron.build/code-signing.html).
 
 `topdown/` is the original top-down Swift game in one file (`main.swift`), a
 SwiftUI app with its own map. `sh apps/topdown/build.sh` builds
-`apps/topdown/Vancouver Vice.app`. CI builds it and runs its QA with `GS_QA=1`.
+`apps/topdown/Crimecouver.app`. CI builds it and runs its QA with `GS_QA=1`.
 `site/play.html` began as its web port.

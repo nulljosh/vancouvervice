@@ -44,7 +44,7 @@ const TIPS := [
 	"Parking downtown takes cash, cards and a small piece of your soul.",
 	"The SkyTrain has no driver. The chase cars have three each.",
 	"Every new tower downtown is glass. Check your reflection before the heist.",
-	"A Canucks playoff run doubles the chaos in the city. Plan accordingly.",
+	"A hockey playoff run doubles the chaos in the city. Plan accordingly.",
 	"Raccoons in Stanley Park have seen more crime than you ever will.",
 	"Your landlord just raised the rent while you read this tip.",
 	"Tab switches between Joshua and Dad. Dad still has the garage door opener.",
@@ -142,7 +142,8 @@ func street_hud(wanted: int, objective: String, banner: String, hint: String) ->
 	for l in [stars, goal, big, keys, ammo, hp_bg]: l.visible = on
 	money.visible = false
 	stars.text = "★".repeat(wanted) if wanted > 0 else ""
-	if main.touch != null: objective = objective.replace("(E)", "(tap CAR)"); hint = ""  # no keys on a phone
+	if main.touch != null and not (main.pad and main.pad.on): objective = objective.replace("(E)", "(tap CAR)"); hint = ""  # no keys on a phone
+	if main.pad: objective = main.pad.prompt(objective)
 	if main.touch != null and mode in ["pause", "settings_pause"]: objective = ""  # the menu is on top of it
 	goal.text = objective; keys.text = hint
 	var parts := banner.split("\n")
@@ -191,8 +192,8 @@ func _big(text: String, size: int, col: Color, align := HORIZONTAL_ALIGNMENT_CEN
 
 func _wordmark(size: int, align := HORIZONTAL_ALIGNMENT_CENTER) -> VBoxContainer:
 	var v := VBoxContainer.new(); v.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_theme_constant_override("separation", -int(size * 0.36))
-	v.add_child(_big("VANCOUVER", size, INK, align))
-	v.add_child(_big("VICE", int(size * 1.25), RED, align))
+	v.add_child(_big("CRIME", int(size * 1.25), RED, align))
+	v.add_child(_big("COUVER", size, INK, align))
 	return v
 
 func _rule(w := 260) -> Control:
@@ -428,7 +429,7 @@ func intro() -> void:
 		p.pivot_offset = p.size / 2; p.modulate.a = 0; grid.add_child(p); panels.append(p)
 	var red := Control.new(); red.position = Vector2(1032, 592) * k; red.size = Vector2(552, 292) * k; red.modulate.a = 0; red.pivot_offset = red.size / 2
 	var rb := ColorRect.new(); rb.color = RED; rb.set_anchors_preset(Control.PRESET_FULL_RECT); red.add_child(rb)
-	var pres := _big("JAYBULB\nPRESENTS", int(64 * k.y), INK); pres.set_anchors_preset(Control.PRESET_FULL_RECT); pres.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var pres := _big("SCOLD\nPRESENTS", int(64 * k.y), INK); pres.set_anchors_preset(Control.PRESET_FULL_RECT); pres.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	pres.add_theme_constant_override("line_spacing", -int(18 * k.y)); red.add_child(pres); grid.add_child(red); panels.append(red)
 	var place := _tag("VANCOUVER, BRITISH COLUMBIA", 30); place.position = Vector2(48, s.y - 110); place.modulate.a = 0; root.add_child(place)
 	var scrim := ColorRect.new(); scrim.color = Color(0, 0, 0, .48); scrim.set_anchors_preset(Control.PRESET_FULL_RECT); scrim.modulate.a = 0; root.add_child(scrim)
@@ -489,7 +490,7 @@ func title(continue_text: String) -> void:
 	var edge := Panel.new(); edge.position = col.position; edge.size = col.size; edge.mouse_filter = Control.MOUSE_FILTER_IGNORE; edge.add_theme_stylebox_override("panel", sb); root.add_child(edge)
 	var v := VBoxContainer.new(); var pad := Vector2(36, 14 if short else 30); v.position = col.position + pad; v.size = col.size - pad * 2.0; v.add_theme_constant_override("separation", 6)
 	root.add_child(v)
-	if not short: v.add_child(_label("A  JAYBULB  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
+	if not short: v.add_child(_label("A  SCOLD  GAME", 20, PINK, HORIZONTAL_ALIGNMENT_LEFT, _spaced(body, 5)))
 	var size := int(minf(clampf(col.size.x * 0.21, 72.0, 120.0), minf((col.size.x - 72.0) / 4.6, s.y * 0.14))); v.add_child(_wordmark(size, HORIZONTAL_ALIGNMENT_LEFT))
 	if not short and not tall:
 		var line := _label("Welcome to Vancouver. Don't get caught.", 22, FOG, HORIZONTAL_ALIGNMENT_LEFT); line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; v.add_child(line)
@@ -555,14 +556,39 @@ func settings(back: Callable, first := "GRAPHICS") -> void:
 	for t in SETTINGS_TABS:
 		var b := _button(t, func(): settings_tab(t)); b.custom_minimum_size = Vector2(150, 40); tabs.add_child(b)
 	settings_tab(first)
-	var bc := CenterContainer.new(); var back_b := _button("Back", back); bc.add_child(back_b); v.add_child(bc); back_b.grab_focus.call_deferred()
+	var bc := CenterContainer.new(); var two := HBoxContainer.new(); two.add_theme_constant_override("separation", 12); bc.add_child(two); v.add_child(bc)
+	var back_b := _button("Back", back); var cred_b := _button("Credits", func(): credits(func(): mode = was; settings(back, settings_on)))
+	for x in [back_b, cred_b]: x.custom_minimum_size.x = 200; two.add_child(x)
+	back_b.grab_focus.call_deferred()
 	set_meta("back", back)
+
+## Who made what, and whose data is in it. Scrolls with the wheel, a finger or a stick.
+var credit_roll: ScrollContainer
+func credits(back: Callable) -> void:
+	mode = "credits"; var v := _screen(0.8); set_meta("back", back)
+	v.add_child(_big("CREDITS", 72, INK)); v.add_child(_rule(180))
+	var s := _size(); var w := minf(760.0, s.x - 60.0)
+	credit_roll = ScrollContainer.new(); credit_roll.custom_minimum_size = Vector2(w, maxf(160.0, s.y - 330.0)); credit_roll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; v.add_child(credit_roll)
+	var list := VBoxContainer.new(); list.add_theme_constant_override("separation", 8); credit_roll.add_child(list)
+	var C := preload("res://scripts/credits.gd"); var rows: Array = C.LINES + [["THE ENGINE", C.engine()]]
+	for r in rows:
+		list.add_child(_label(r[0], 22, Color("#ffd23f"), HORIZONTAL_ALIGNMENT_LEFT, display))
+		var t := _label(r[1], 13 if r[0] == "THE ENGINE" else 17, PAPER, HORIZONTAL_ALIGNMENT_LEFT); t.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART; t.custom_minimum_size.x = w - 20.0; list.add_child(t)
+	var bc := CenterContainer.new(); var b := _button("Back", back); bc.add_child(b); v.add_child(bc); b.grab_focus.call_deferred()
 
 const SETTINGS_TABS := ["GRAPHICS", "CONTROLS", "SOUND", "GAME", "SAVES"]
 const KEY_ROWS := [["Move", "W A S D"], ["Sprint", "Shift"], ["Aim", "Q or right-click"], ["Shoot", "Click or F"], ["Guns", "1 to 6, X"], ["Car", "E"], ["Radio", ", and ."], ["Switch hero", "Tab"], ["Look back", "C"], ["Pause", "Esc"], ["Map", "M"], ["Map: move", "Drag or arrows"], ["Map: zoom", "Scroll, pinch, + and -"], ["Map: waypoint", "Click"]]
 const TOUCH_ROWS := [["Walk", "Left stick"], ["Look", "Drag on the right"], ["Shoot", "FIRE"], ["Aim", "AIM"], ["Jump", "JUMP"], ["Sprint", "Hold RUN"], ["Car", "CAR"], ["Switch hero", "SWAP"], ["Pause", "II"], ["Map", "MAP, then CLOSE"], ["Map: move", "Drag"], ["Map: waypoint", "Tap"]]  # phones and tablets: the touch.gd buttons
 ## The CONTROLS page lists the bindings the player actually has: touch buttons on a touch device, keys otherwise.
-func controls_rows() -> Array: return TOUCH_ROWS if main.touch != null else KEY_ROWS
+func controls_rows() -> Array:
+	if main.pad and main.pad.on: return PAD_ROWS.map(func(r): return [r[0], main.pad.names(r[1])])
+	return TOUCH_ROWS if main.touch != null else KEY_ROWS
+const PAD_ROWS := [["Move, steer", "Left stick"], ["Look", "Right stick"], ["Aim, brake", "{LT}"], ["Shoot, gas", "{RT}"], ["Shoot from a car", "{LB}"], ["Guns", "{LB} and {RB}"], ["Run, go faster", "{A}"], ["Car, doors", "{Y}"], ["Jump", "{X}"], ["Reload", "{B}"], ["Radio", "D-pad left, right"], ["Switch hero", "D-pad up"], ["Look back", "Right stick click"], ["Map", "{View}"], ["Pause", "{Menu}"]]
+## The next settings page along, for a controller's shoulder buttons.
+func next_tab(step: int) -> void:
+	settings_tab(SETTINGS_TABS[posmod(SETTINGS_TABS.find(settings_on) + step, SETTINGS_TABS.size())])
+	for c in settings_grid.get_children():
+		if c is Control and c.focus_mode == Control.FOCUS_ALL: c.grab_focus.call_deferred(); return
 var settings_grid: GridContainer
 var tut_card: PanelContainer
 func was_playing() -> bool:
@@ -619,6 +645,7 @@ func settings_tab(tab: String) -> void:
 			toggle.call("Invert look", "inv")
 			slider.call("Camera distance", "cam", 2.0, 8.0, 0.1)
 			toggle.call("Aim assist", "assist")
+			if main.pad and main.pad.on: toggle.call("Rumble", "rumble")
 			for row in controls_rows():
 				g.add_child(_label(row[0], 18, PAPER, HORIZONTAL_ALIGNMENT_LEFT)); g.add_child(_label(row[1], 18, Color("#9aa3ad"), HORIZONTAL_ALIGNMENT_LEFT))
 		"SOUND":
@@ -655,11 +682,11 @@ func settings_tab(tab: String) -> void:
 				var ld := _button("Load", func(): main.load_from(i)); ld.custom_minimum_size = Vector2(110, 36); ld.disabled = info.is_empty(); g.add_child(ld)
 
 func _unhandled_input(e: InputEvent) -> void:
-	var key: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed) or (e is InputEventScreenTouch and e.pressed)
+	var key: bool = (e is InputEventKey and e.pressed and not e.echo) or (e is InputEventMouseButton and e.pressed) or ((e is InputEventScreenTouch or e is InputEventJoypadButton) and e.pressed)
 	if mode == "intro" and key:
 		if _intro: _intro.kill()
 		main.show_title(); get_viewport().set_input_as_handled()
-	elif mode.begins_with("settings_") and e.is_action_pressed("ui_cancel"):
+	elif (mode.begins_with("settings_") or mode == "credits") and e.is_action_pressed("ui_cancel"):
 		(get_meta("back") as Callable).call(); get_viewport().set_input_as_handled()
 	elif mode == "pause" and e.is_action_pressed("ui_cancel"):
 		main.resume(); get_viewport().set_input_as_handled()

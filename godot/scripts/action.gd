@@ -528,6 +528,7 @@ const VGH := Vector2(-334.0, 2357.0)   # Vancouver General Hospital, 49.2621, -1
 func hurt(n: float) -> void:
 	var soak := minf(main.armour, n); main.armour -= soak; n -= soak  # body armour takes it first
 	main.health = maxf(0.0, main.health - n)
+	if n > 1.0 and main.pad: main.pad.buzz(0.4, clampf(n / 30.0, 0.2, 1.0), 0.18)
 	if main.health > 0.0 or dying: return
 	_die()
 
@@ -583,7 +584,7 @@ func _home(p: Vector2) -> Vector2: return p if main.area == "downtown" else city
 const VPD := Vector2(269.0, 2013.0)    # 2120 Cambie St, 49.2652, -123.1150
 var book_t := 0.0
 func booked() -> void:
-	book_t = 0.0; _respawn(_home(VPD), 200, "BOOKED", "Released from VPD on Cambie. -$200" if main.area == "downtown" else "Released from the RCMP detachment. -$200")
+	book_t = 0.0; _respawn(_home(VPD), 200, "BOOKED", "Released from the station on Cambie. -$200" if main.area == "downtown" else "Released from the local detachment. -$200")
 
 var lives := 0
 func _respawn(where: Vector2, fee: int, title: String, sub: String) -> void:
@@ -649,6 +650,7 @@ func shoot() -> void:
 	if ammo <= 0: reload(); return
 	var W: Dictionary = WEAPONS[weapon]
 	cool = W.cool; ammo -= 1; owned[weapon] = ammo
+	if main.pad: main.pad.buzz(0.5, 0.15, 0.08)
 	react(hero().global_position, 35.0, 0.9)  # gunfire: people scatter
 	var h := hero()
 	var from: Vector3 = h.cam.global_position
@@ -987,6 +989,7 @@ func _car_audio_off() -> void:
 
 ## Both cars take the hit, the harder the faster: dents where they touched, sparks, glass, a crunch.
 func _crash(other: Node3D, at: Vector3, dir3: Vector3, sp: float) -> void:
+	if main.pad: main.pad.buzz(0.3, clampf(sp / 25.0, 0.2, 1.0), 0.25)
 	var dmg := maxf(3.0, (sp - 8.0) * 1.7)   # 20 m/s: about 20; three hard ones set it smoking, five burn it
 	D.hit(car, at, -dir3, dmg * 0.8); D.hit(other, at, dir3, dmg); D.crunch(at, sp)
 	if sp > 8.0: crime(0)
@@ -1156,21 +1159,21 @@ func _cruiser(q: Vector2) -> Dictionary:
 ## shown as it starts) and "text" (the objective line). A mission's "fail" lists the respawns that fail it.
 const MISSIONS := {
 	"genius_bar": {
-		"hero": "Joshua", "giver": "APPLE STORE", "title": "GENIUS BAR", "sub": "Your MacBook's ready. A guy in a vest picked it up an hour ago. He knew your name.",
-		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # Apple Store on Robson, FastFollow by the Steam Clock
+		"hero": "Joshua", "giver": "ORCHARD STORE", "title": "BRAINIAC BAR", "sub": "Your laptop's ready. A guy in a vest picked it up an hour ago. He knew your name.",
+		"places": {"store": [8, 16, "curb"], "clock": [715, -129], "loft": [715, -129, "curb"]},  # the Orchard Store on Robson, FastFollow by the Steam Clock
 		"car": ["store", "clock"], "reward": 1200, "passed": "Approved overnight. First week of sales: half the rent.",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "text": "Steal a car (E)"},
 			{"type": "drive_to", "at": "clock", "r": 16.0, "slow": 4.0, "text": "Drive to Pierce's app studio by the Steam Clock"},
 			{"type": "kill", "at": "loft", "n": 2, "text": "Take out Pierce's vests (red tags)", "say": ["FASTFOLLOW", "Pierce's app studio. Two vests are reading your code."]},
-			{"type": "chase", "at": "loft", "text": "Pierce has your MacBook. Wreck his car (red marker)", "say": ["HE'S RUNNING", "Pierce, in the car, with your MacBook. Ram him."]},
+			{"type": "chase", "at": "loft", "text": "Pierce has your laptop. Wreck his car (red marker)", "say": ["HE'S RUNNING", "Pierce, in the car, with your laptop. Ram him."]},
 			{"type": "kill", "at": "drop", "n": 1, "text": "Pierce is out and shooting. Drop him", "say": ["HE'S OUT", "\"It's a fork, not a copy!\""]},
-			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your MacBook", "say": ["GOT HIM", "Grab the MacBook."]},
+			{"type": "pickup", "at": "drop", "color": "#d6dade", "text": "Grab your laptop", "say": ["GOT HIM", "Grab the laptop."]},
 			{"type": "steal", "text": "Get back in the car (E)", "say": ["GOT IT", "Pierce ships his copy Friday. Ship yours first."]},
-			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Apple Store", "call": ["MOM", "Did you eat today? Your father says you're stealing cars now."]},
+			{"type": "drive_to", "at": "store", "r": 16.0, "slow": 4.0, "text": "Back to the Orchard Store", "call": ["MOM", "Did you eat today? Your father says you're stealing cars now."]},
 			{"type": "walk_to", "at": "store", "r": 3.0, "text": "Walk in for the free Wi-Fi"},
-			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to App Review. Stay in the store", "say": ["APPLE STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
+			{"type": "hold", "at": "store", "r": 6.0, "s": 8.0, "text": "Uploading to Orchard Review. Stay in the store", "say": ["ORCHARD STORE", "Free Wi-Fi. Build 1.0 (1), uploading."]},
 		],
 	},
 	"burrard_bridge": {
@@ -1205,7 +1208,7 @@ const MISSIONS := {
 		],
 	},
 	"demo_day": {
-		"giver": "BEN", "hero": "Joshua", "title": "DEMO DAY", "sub": "FastFollow is pitching investors at the convention centre. Slide 3 says \"We're Uber for apps that already exist.\"",
+		"giver": "BEN", "hero": "Joshua", "title": "DEMO DAY", "sub": "FastFollow is pitching investors at the convention centre. Slide 3 says \"We're a taxi app for apps that already exist.\"",
 		"places": {"start": "home", "hall": [552, -612, "curb"]},  # Canada Place and the convention centre
 		"car": ["start", "hall"], "reward": 1500, "film": 600.0, "limit": 1200.0,
 		"passed": "The investors fund your app instead. Pierce says it's \"a pivot\".",
@@ -1214,7 +1217,7 @@ const MISSIONS := {
 			{"type": "steal", "text": "Get in a car (E)"},
 			{"type": "drive_to", "at": "hall", "r": 18.0, "slow": 4.0, "time": 240.0, "text": "Get to the convention centre before the pitch", "call": ["MOM", "Are you wearing the nice shirt? Wear the nice shirt."]},
 			{"type": "walk_to", "at": "hall", "r": 3.0, "text": "Walk in like you're on the guest list"},
-			{"type": "hold", "at": "hall", "r": 6.0, "s": 8.0, "text": "Swap their pitch deck for your changelog", "say": ["DEMO DAY", "Slide 3: \"We're Uber for apps that already exist.\""]},
+			{"type": "hold", "at": "hall", "r": 6.0, "s": 8.0, "text": "Swap their pitch deck for your changelog", "say": ["DEMO DAY", "Slide 3: \"We're a taxi app for apps that already exist.\""]},
 			{"type": "stars", "n": 1, "text": "Lose the cops", "say": ["SECURITY", "Pierce's head of security is also his roommate. He called it in."]},
 			{"type": "lose_stars", "at": "hall", "text": "Lose the cops"},
 		],
@@ -1366,10 +1369,10 @@ const MISSIONS := {
 		],
 	},
 	"spring_tension": {
-		"giver": "MOM", "hero": "Brian", "title": "SPRING TENSION", "sub": "A torsion spring snapped on West 4th. There's a Tesla trapped behind the door and its owner is \"working from the car\".",
+		"giver": "MOM", "hero": "Brian", "title": "SPRING TENSION", "sub": "A torsion spring snapped on West 4th. There's a Wattson trapped behind the door and its owner is \"working from the car\".",
 		"places": {"garage": "home", "client": [-2400, 1532, "curb"]},  # a house on West 4th in Kits
 		"car": ["garage", "client"], "body": "van", "reward": 250, "film": 420.0, "limit": 900.0,
-		"passed": "The Tesla owner offers to pay in exposure. Dad invoices him anyway.",
+		"passed": "The Wattson owner offers to pay in exposure. Dad invoices him anyway.",
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
 			{"type": "steal", "this": true, "text": "Get in the van (E)"},
@@ -1390,7 +1393,7 @@ const MISSIONS := {
 			["BEN", "\"Vance's showhome door is still off its track. Net 90.\""],
 			["BRIAN", "\"The drive goes in the safe. The safe goes in the garage. The garage door, I installed.\""],
 			["MOM", "\"Dinner's at six. All three of you. Wipe your feet.\""],
-			["VANCOUVER VICE", "Thanks for playing. The city's still yours."],
+			["CRIMECOUVER", "Thanks for playing. The city's still yours."],
 		],
 		"fail": ["CANUCKED", "BOOKED"],
 		"steps": [
@@ -2017,7 +2020,7 @@ func _physics_process(dt: float) -> void:
 		reload_t -= dt
 		if reload_t <= 0.0: ammo = mag(); owned[weapon] = ammo
 	if Input.is_action_just_pressed("reload"): reload()
-	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or Engine.get_meta("touch", false)) or auto.get("shoot", false): shoot()
+	if Input.is_action_pressed("shoot") and (Input.mouse_mode == Input.MOUSE_MODE_CAPTURED or (Engine.get_meta("touch", false) or Engine.get_meta("pad", false))) or auto.get("shoot", false): shoot()
 	if auto.get("use", false): auto.erase("use"); use()
 	_police(dt)
 	_mission(dt)
